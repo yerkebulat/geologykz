@@ -257,6 +257,7 @@
     "legend200.search": { en: "Index", kk: "Индекс", ru: "Индекс" },
     "legend200.close": { en: "Close", kk: "Жабу", ru: "Закрыть" },
     "layer.geo200": { en: "Geological maps 1:200k", kk: "Геологиялық карталар 1:200 000", ru: "Геологические карты 1:200 000" },
+    "layer.geo500": { en: "Geological map 1:500k", kk: "Геологиялық карта 1:500 000", ru: "Геологическая карта 1:500 000" },
     "layer.geo200Sheets": { en: "{n} sheets", kk: "{n} парақ", ru: "{n} листов" },
     "layer.orocline": { en: "Kazakhstan orocline", kk: "Қазақстан ороклині", ru: "Казахстанский ороклин" },
     "layer.itm": { en: "Itmurundy zone", kk: "Итмурунды аймағы", ru: "Зона Итмурунды" },

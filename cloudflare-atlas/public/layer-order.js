@@ -33,7 +33,7 @@
     { re: /^eqazyna-/, band: "outline", tier: 4 },                             // licenses
     { re: /^process-/, type: "circle", band: "point", tier: 0.5 },             // process cluster dots
     { re: /^process-/, band: "outline", tier: 3 },                             // open to apply, at auction, PUGFN
-    { re: /^geo200-label/, band: "outline", tier: 2 },                         // 1:200k sheet names sit over outlines, under points
+    { re: /^geo\d+-label/, band: "outline", tier: 2 },                         // sheet-series names sit over outlines, under points
     { re: /^atlas-grid-line$/, band: "outline", tier: 1 },
     { re: /^atlas-grid-label$/, band: "outline", tier: 2 },
     { re: /^atlas-ov-mineral-kz-deposits(-|$)/, tier: 1 }                      // deposits stay on top of other points

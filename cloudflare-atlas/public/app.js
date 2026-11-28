@@ -167,7 +167,7 @@
   if (HASH && HASH.sat && SAT[HASH.sat]) satKind = HASH.sat;
   else if (SAVED_VIEW && SAVED_VIEW.sat && SAT[SAVED_VIEW.sat]) satKind = SAVED_VIEW.sat;
   function isBasemapLayer(id) {
-    return id && id !== 'sat' && !/^(atlas-|eqazyna-|process-|geo200-)/.test(id);
+    return id && id !== 'sat' && !/^(atlas-|eqazyna-|process-|geo\d+-)/.test(id);
   }
   function toQuadKey(z, x, y) {
     let q = '';
@@ -226,7 +226,7 @@
     applyAllState();
     orderLayers();
     if (window.atlasEqazyna) window.atlasEqazyna.syncOrder();
-    if (window.atlasGeo200 && window.atlasGeo200.refresh) window.atlasGeo200.refresh();
+    (window.atlasSheetKeys || ['geo200','geo500']).forEach(k => { const g = window['atlas' + k.charAt(0).toUpperCase() + k.slice(1)]; if (g && g.refresh) g.refresh(); });
     if (window.atlasCompare && window.atlasCompare.refresh) window.atlasCompare.refresh();
     queueHash();
     if (window.atlasMeasure && window.atlasMeasure.redraw) window.atlasMeasure.redraw();
@@ -1105,7 +1105,7 @@
   }
   function syncButtons() {
     document.querySelectorAll('.map-btn').forEach(b => {
-      if (b.id === 'eqazyna-toggle' || b.id === 'geo200-toggle' || b.id === 'fig1b-toggle' || b.id === 'itm-toggle' || (b.id && b.id.startsWith('process-'))) return;
+      if (b.id === 'eqazyna-toggle' || /^geo\d+-toggle$/.test(b.id) || b.id === 'fig1b-toggle' || b.id === 'itm-toggle' || (b.id && b.id.startsWith('process-'))) return;
       const on = b.dataset.ov ? ovOn.has(b.dataset.id) : mainsOn.has(b.dataset.id);
       b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
     });
@@ -1145,10 +1145,13 @@
     syncButtons(); syncList(); renderLegend();
   }
 
-  // Layer registry. Keys: 'm:<id>' main maps, 'ov:<id>' overlay layers, 'fig1b', 'geo200'.
+  const SHEET_KEYS = window.atlasSheetKeys || ['geo200', 'geo500'];
+  function isSheet(k) { return SHEET_KEYS.indexOf(k) >= 0; }
+  function sheetApi(k) { return window['atlas' + k.charAt(0).toUpperCase() + k.slice(1)]; }
+  // Layer registry. Keys: 'm:<id>' main maps, 'ov:<id>' overlay layers, 'fig1b', sheet series, 'itm'.
   function styleLayers() { return (map.getStyle() && map.getStyle().layers) || []; }
   function allKeys() {
-    return Object.keys(all).map(id => 'm:' + id).concat(Object.keys(ovs).filter(id => id !== DEP).map(id => 'ov:' + id), ['fig1b', 'geo200', 'itm']);
+    return Object.keys(all).map(id => 'm:' + id).concat(Object.keys(ovs).filter(id => id !== DEP).map(id => 'ov:' + id), ['fig1b'].concat(SHEET_KEYS, ['itm']));
   }
   const KZ_BBOX = [46.5, 40.6, 87.4, 55.5];
   function dataBbox(data) {
@@ -1182,7 +1185,7 @@
     if (k.startsWith('ov:')) return ovOn.has(k.slice(3)) && k.slice(3) !== DEP;
     if (k === 'fig1b') return fig1bOn;
     if (k === 'itm') return itmOn;
-    if (k === 'geo200') { const g = window.atlasGeo200; return !!(g && (g.isWanted ? g.isWanted() : g.isOn())); }
+    if (isSheet(k)) { const g = sheetApi(k); return !!(g && (g.isWanted ? g.isWanted() : g.isOn())); }
     return false;
   }
   function keyTitle(k) {
@@ -1194,7 +1197,7 @@
     if (k.startsWith('ov:')) return pickName(ovs[k.slice(3)] || {}, 'title') || k;
     if (k === 'fig1b') return t('layer.orocline');
     if (k === 'itm') return t('layer.itm');
-    if (k === 'geo200') return t('layer.geo200');
+    if (isSheet(k)) return t('layer.' + k);
     return k;
   }
   function keyLayers(k) {
@@ -1207,7 +1210,7 @@
     }
     if (k === 'fig1b') return map.getLayer(FIG1B.id) ? [FIG1B.id] : [];
     if (k === 'itm') return [ITM.id + '-img', ITM.id + '-pt'].filter(id => map.getLayer(id));
-    if (k === 'geo200') return styleLayers().map(l => l.id).filter(id => id === 'geo200-fill' || id === 'geo200-outline' || id.startsWith('geo200-scan-'));
+    if (isSheet(k)) return styleLayers().map(l => l.id).filter(id => id === k + '-fill' || id === k + '-outline' || id.startsWith(k + '-scan-'));
     return [];
   }
   function keyBbox(k) {
@@ -1219,7 +1222,7 @@
     if (k.startsWith('ov:')) return (ovs[k.slice(3)] || {}).bbox;
     if (k === 'fig1b') return [59.459664, 38.774749, 93.065433, 54.730814];
     if (k === 'itm') return [ITM.coords[0][0], ITM.coords[2][1], ITM.coords[1][0], ITM.coords[0][1]];
-    if (k === 'geo200') return window.atlasGeo200 && window.atlasGeo200.bbox ? window.atlasGeo200.bbox() : null;
+    if (isSheet(k)) { const g = sheetApi(k); return g && g.bbox ? g.bbox() : null; }
     return null;
   }
   function swatchOf(k) {
@@ -1229,7 +1232,7 @@
     if (k === 'pr:pugfn') return { c: '#d97706', g: '' };
     if (k === 'fig1b') return { c: '#a8cdf1', g: '' };
     if (k === 'itm') return { c: '#e11d2a', g: 'point' };
-    if (k === 'geo200') return { c: '#d6c09a', g: '' };
+    if (isSheet(k)) return { c: '#d6c09a', g: '' };
     const m = k.startsWith('m:') ? all[k.slice(2)] : k.startsWith('ov:') ? ovs[k.slice(3)] : null;
     const legend = m && Array.isArray(m.legend) ? m.legend : [];
     const rgb = c => {
@@ -1262,7 +1265,7 @@
   function applyKeyVis(k) {
     const vis = layerHid.has(k) ? 'none' : 'visible';
     let ids = keyLayers(k);
-    if (k === 'geo200') ids = ids.concat(styleLayers().map(l => l.id).filter(id => id.startsWith('geo200-label')));
+    if (isSheet(k)) ids = ids.concat(styleLayers().map(l => l.id).filter(id => id.startsWith(k + '-label')));
     ids.forEach(id => { try { map.setLayoutProperty(id, 'visibility', vis); } catch (e) {} });
   }
   function applyAllVis() {
@@ -1279,7 +1282,7 @@
   function applyKeyOpacity(k) {
     const v = opOf(k), main = k.startsWith('m:');
     let ids = keyLayers(k);
-    if (k === 'geo200') ids = ids.concat(styleLayers().map(l => l.id).filter(id => id.startsWith('geo200-label')));
+    if (isSheet(k)) ids = ids.concat(styleLayers().map(l => l.id).filter(id => id.startsWith(k + '-label')));
     ids.forEach(id => {
       const layer = map.getLayer(id); if (!layer) return;
       const typ = layer.type;
@@ -1298,8 +1301,8 @@
         }
         return;
       }
-      if (id === 'geo200-fill') { setPaint(id, 'fill-opacity', 0.18 * v); return; }
-      if (id === 'geo200-outline') { setPaint(id, 'line-opacity', v); return; }
+      if (/^geo\d+-fill$/.test(id)) { setPaint(id, 'fill-opacity', 0.18 * v); return; }
+      if (/^geo\d+-outline$/.test(id)) { setPaint(id, 'line-opacity', v); return; }
       if (typ === 'fill') {
         if (main) setPaint(id, 'fill-opacity', ['case', ['has', 'h'], v * 0.6, v]);
         else {
@@ -1315,7 +1318,7 @@
       }
       else if (typ === 'raster') setPaint(id, 'raster-opacity', v);
       else if (typ === 'symbol') {
-        const base = id === 'geo200-label-hi' ? 0.9 : 1;
+        const base = /geo\d+-label-hi$/.test(id) ? 0.9 : 1;
         setPaint(id, 'text-opacity', base * v);
         setPaint(id, 'text-halo-opacity', v);
         setPaint(id, 'icon-opacity', v);
@@ -1364,7 +1367,7 @@
     else if (k.startsWith('ov:')) { if (ovOn.has(k.slice(3))) toggleOverlay(k.slice(3)); }
     else if (k === 'fig1b') setFig1b(false);
     else if (k === 'itm') setItm(false);
-    else if (k === 'geo200' && window.atlasGeo200 && window.atlasGeo200.setOn) window.atlasGeo200.setOn(false);
+    else if (isSheet(k) && sheetApi(k) && sheetApi(k).setOn) sheetApi(k).setOn(false);
     else if (k === 'eq' && window.atlasEqazyna && window.atlasEqazyna.setOn) window.atlasEqazyna.setOn(false);
     else if (k.startsWith('pr:') && window.atlasProcess && window.atlasProcess.setOn) window.atlasProcess.setOn(k.slice(3), false);
   }
@@ -1743,14 +1746,14 @@
     activeKeys().filter(k => k.startsWith('m:')).forEach(k => { if (all[k.slice(2)]) shown.push(all[k.slice(2)]); });
     const eqOn = !!(window.atlasEqazyna && window.atlasEqazyna.isOn());
     const prOn = !!(window.atlasProcess && window.atlasProcess.anyOn && window.atlasProcess.anyOn());
-    const geoOn = !!(window.atlasGeo200 && window.atlasGeo200.isOn && window.atlasGeo200.isOn());
+    const sheetOn = SHEET_KEYS.filter(k => { const g = sheetApi(k); return !!(g && g.isOn && g.isOn()); });
     const pr = window.atlasProcess;
-    if (!shown.length && !eqOn && !prOn && !geoOn && !fig1bOn && !itmOn) { $('legend').hidden = true; return; }
+    if (!shown.length && !eqOn && !prOn && !sheetOn.length && !fig1bOn && !itmOn) { $('legend').hidden = true; return; }
     $('legend').hidden = false;
-    const extra = (eqOn ? 1 : 0) + (prOn ? 1 : 0) + (geoOn ? 1 : 0) + (fig1bOn ? 1 : 0) + (itmOn ? 1 : 0);
-    $('legend-title').textContent = (shown.length + extra) === 1 ? (shown[0] ? pickName(shown[0], 'title') : (geoOn ? t('layer.geo200') : (fig1bOn ? t('layer.orocline') : itmOn ? t('layer.itm') : t('layer.subsoil')))) : t('legend.title');
+    const extra = (eqOn ? 1 : 0) + (prOn ? 1 : 0) + sheetOn.length + (fig1bOn ? 1 : 0) + (itmOn ? 1 : 0);
+    $('legend-title').textContent = (shown.length + extra) === 1 ? (shown[0] ? pickName(shown[0], 'title') : (sheetOn[0] ? t('layer.' + sheetOn[0]) : (fig1bOn ? t('layer.orocline') : itmOn ? t('layer.itm') : t('layer.subsoil')))) : t('legend.title');
     let h = '';
-    if (geoOn && window.atlasGeo200.legendHtml) h += window.atlasGeo200.legendHtml() || '';
+    sheetOn.forEach(k => { const g = sheetApi(k); if (g && g.legendHtml) h += g.legendHtml() || ''; });
     if (prOn && window.atlasProcess.legendHtml) h += window.atlasProcess.legendHtml() || '';
     if (eqOn) h += (window.atlasEqazyna.legendHtml() || '');
     if (fig1bOn) h += fig1bLegendHtml(!h && !shown.length);
@@ -1759,7 +1762,7 @@
       if (shown.length > 1 || h) h += `<div class="lg-map">${esc(pickName(m, 'title'))}</div>`;
       h += legendRows(m, m.legend);
       // Soviet/VSEGEI-system scans share one master legend; any catalog layer flagged legendSystem "vsegei" gets the button.
-      if (m.legendSystem === 'vsegei' && !(geoOn && h.indexOf('data-legend200') >= 0)) h += `<div class="lg-row"><button type="button" class="lg-open200" data-legend200>${esc(t('legend200.open'))}</button></div>`;
+      if (m.legendSystem === 'vsegei' && h.indexOf('data-legend200') < 0) h += `<div class="lg-row"><button type="button" class="lg-open200" data-legend200>${esc(t('legend200.open'))}</button></div>`;
     });
     if (!h) { $('legend').hidden = true; return; }
     $('legend-body').innerHTML = h;
@@ -1868,12 +1871,14 @@
     });
   }
   const geology = $('groups').querySelector('[data-gid="geology"]');
-  const geo200Wrap = document.createElement('div');
-  geo200Wrap.innerHTML = layerBlock('<button type="button" class="map-btn ov-btn" id="geo200-toggle" aria-pressed="false"><span class="ov-box"></span>' + esc(t('layer.geo200')) + '</button>');
+  const geoWrap = document.createElement('div');
+  geoWrap.innerHTML = layerBlock('<button type="button" class="map-btn ov-btn" id="geo200-toggle" aria-pressed="false"><span class="ov-box"></span>' + esc(t('layer.geo200')) + '</button>') +
+    layerBlock('<button type="button" class="map-btn ov-btn" id="geo500-toggle" aria-pressed="false"><span class="ov-box"></span>' + esc(t('layer.geo500')) + '</button>');
   if (geology) {
     const firstBlock = geology.querySelector('.layer-block');
-    if (firstBlock) firstBlock.after(geo200Wrap.firstElementChild);
-    else geology.appendChild(geo200Wrap.firstElementChild);
+    const nodes = Array.from(geoWrap.children);
+    if (firstBlock) { let ref = firstBlock; nodes.forEach(n => { ref.after(n); ref = n; }); }
+    else nodes.forEach(n => geology.appendChild(n));
   }
   const mining = $('groups').querySelector('[data-gid="mining"]');
   const subWrap = document.createElement('div');
@@ -1899,7 +1904,7 @@
   }
   $('groups').addEventListener('click', e => {
     const b = e.target.closest('.map-btn'); if (!b) return;
-    if (b.id === 'eqazyna-toggle' || b.id === 'geo200-toggle' || b.id === 'fig1b-toggle' || b.id === 'itm-toggle' || (b.id && b.id.startsWith('process-'))) return;
+    if (b.id === 'eqazyna-toggle' || /^geo\d+-toggle$/.test(b.id) || b.id === 'fig1b-toggle' || b.id === 'itm-toggle' || (b.id && b.id.startsWith('process-'))) return;
     if (b.dataset.ov) { toggleOverlay(b.dataset.id); return; }
     toggleMain(b.dataset.id);
   });
@@ -2150,7 +2155,7 @@
       if (!map.getSource(SRC + '-pts')) map.addSource(SRC + '-pts', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       if (!map.getSource(SRC + '-poly')) map.addSource(SRC + '-poly', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       const layers = (map.getStyle() && map.getStyle().layers) || [];
-      const base = layers.find(l => l.type === 'symbol' && !/^(atlas-|eqazyna-|process-|geo200-)/.test(l.id));
+      const base = layers.find(l => l.type === 'symbol' && !/^(atlas-|eqazyna-|process-|geo\d+-)/.test(l.id));
       const before = base && base.id;
       const lineLayout = { 'line-join': 'round', 'line-cap': 'round' };
       if (!map.getLayer('atlas-measure-fill')) map.addLayer({ id: 'atlas-measure-fill', type: 'fill', source: SRC + '-poly',
@@ -2444,7 +2449,7 @@
       if (!map.getStyle() || !map.getStyle().layers) return;
       if (!map.getSource(SRC)) map.addSource(SRC, { type: 'geojson', data: fc() });
       const layers = (map.getStyle() && map.getStyle().layers) || [];
-      const base = layers.find(l => l.type === 'symbol' && !/^(atlas-|eqazyna-|process-|geo200-)/.test(l.id));
+      const base = layers.find(l => l.type === 'symbol' && !/^(atlas-|eqazyna-|process-|geo\d+-)/.test(l.id));
       const before = base && base.id;
       const layout = { 'line-join': 'round', 'line-cap': 'round' };
       if (!map.getLayer('atlas-sketch-halo')) map.addLayer({
@@ -2756,7 +2761,7 @@
     if (window.atlasEqazyna && window.atlasEqazyna.isOn && window.atlasEqazyna.isOn()) sp.push('eq');
     const pr = window.atlasProcess;
     if (pr && pr.isOn) ['open', 'auction', 'pugfn'].forEach(id => { if (pr.isOn(id)) sp.push('pr:' + id); });
-    if (window.atlasGeo200 && window.atlasGeo200.isOn && window.atlasGeo200.isOn()) sp.push('geo200');
+    SHEET_KEYS.forEach(k => { const g = sheetApi(k); if (g && g.isOn && g.isOn()) sp.push(k); });
     if (!ov.length) p.delete('ov'); else p.set('ov', ov.join(','));
     if (!mn.length) p.delete('m'); else p.set('m', mn.join(','));
     if (!sp.length) p.delete('l'); else p.set('l', sp.join(','));
@@ -2780,7 +2785,7 @@
     if (window.atlasEqazyna && window.atlasEqazyna.isOn && window.atlasEqazyna.isOn()) sp.push('eq');
     const pr = window.atlasProcess;
     if (pr && pr.isOn) ['open', 'auction', 'pugfn'].forEach(id => { if (pr.isOn(id)) sp.push('pr:' + id); });
-    if (window.atlasGeo200 && window.atlasGeo200.isOn && window.atlasGeo200.isOn()) sp.push('geo200');
+    SHEET_KEYS.forEach(k => { const g = sheetApi(k); if (g && g.isOn && g.isOn()) sp.push(k); });
     try {
       localStorage.setItem(VIEW_STORE, JSON.stringify({
         v: 1,
@@ -2838,7 +2843,7 @@
       if (!map.getSource(SRC)) map.addSource(SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       if (!map.getSource(SRC + '-pts')) map.addSource(SRC + '-pts', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       const layers = (map.getStyle() && map.getStyle().layers) || [];
-      const base = layers.find(l => l.type === 'symbol' && !/^(atlas-|eqazyna-|process-|geo200-)/.test(l.id));
+      const base = layers.find(l => l.type === 'symbol' && !/^(atlas-|eqazyna-|process-|geo\d+-)/.test(l.id));
       const before = base && base.id;
       if (!map.getLayer('atlas-profile-line')) map.addLayer({ id: 'atlas-profile-line', type: 'line', source: SRC,
         layout: { 'line-join': 'round', 'line-cap': 'round' },
@@ -3662,7 +3667,7 @@
     }
     function compareLayerIds(k) {
       let ids = keyLayers(k);
-      if (k === 'geo200') ids = ids.concat(styleLayers().map(l => l.id).filter(id => id.startsWith('geo200-label')));
+      if (isSheet(k)) ids = ids.concat(styleLayers().map(l => l.id).filter(id => id.startsWith(k + '-label')));
       return ids;
     }
     function applySides() {
@@ -3740,7 +3745,7 @@
       rightAgain = false;
       clearRight();
       const st = map.getStyle();
-      const before = (map2.getStyle().layers || []).find(l => l.type === 'symbol' && !/^(atlas-|eqazyna-|process-|geo200-)/.test(l.id));
+      const before = (map2.getStyle().layers || []).find(l => l.type === 'symbol' && !/^(atlas-|eqazyna-|process-|geo\d+-)/.test(l.id));
       if (basemap === 'sat') {
         const def = sourceDef('sat');
         if (def && !map2.getSource('sat')) {
@@ -3958,7 +3963,7 @@
       if (window.atlasEqazyna && window.atlasEqazyna.isOn && window.atlasEqazyna.isOn()) sp.push('eq');
       const pr = window.atlasProcess;
       if (pr && pr.isOn) ['open', 'auction', 'pugfn'].forEach(id => { if (pr.isOn(id)) sp.push('pr:' + id); });
-      if (window.atlasGeo200 && window.atlasGeo200.isOn && window.atlasGeo200.isOn()) sp.push('geo200');
+      SHEET_KEYS.forEach(k => { const g = sheetApi(k); if (g && g.isOn && g.isOn()) sp.push(k); });
       return sp;
     }
     function applySaved(s) {
@@ -3971,7 +3976,7 @@
       const sp = Array.isArray(s.special) ? s.special : [];
       if (window.atlasEqazyna && window.atlasEqazyna.setOn) window.atlasEqazyna.setOn(sp.includes('eq'));
       if (window.atlasProcess && window.atlasProcess.setOn) ['open', 'auction', 'pugfn'].forEach(id => window.atlasProcess.setOn(id, sp.includes('pr:' + id)));
-      if (window.atlasGeo200 && window.atlasGeo200.setOn) window.atlasGeo200.setOn(sp.includes('geo200'));
+      SHEET_KEYS.forEach(k => { const g = sheetApi(k); if (g && g.setOn) g.setOn(sp.includes(k)); });
       fly(s.center, s.zoom);
     }
     function saveCurrent() {
@@ -4430,7 +4435,7 @@
     function placeHillshade() {
       if (map.getLayer(HS_ID)) return;
       const layers = (map.getStyle() && map.getStyle().layers) || [];
-      const firstOurs = layers.find(l => /^(atlas-|eqazyna-|process-|geo200-)/.test(l.id) && l.id !== HS_ID);
+      const firstOurs = layers.find(l => /^(atlas-|eqazyna-|process-|geo\d+-)/.test(l.id) && l.id !== HS_ID);
       map.addLayer({
         id: HS_ID,
         type: 'hillshade',
@@ -4610,7 +4615,7 @@
     applyBasemap();
     if (typeof initAtlasEqazyna === 'function') initAtlasEqazyna(map, { onUpdate: () => { syncList(); renderLegend(); }, coordLine });
     if (typeof initAtlasProcess === 'function') initAtlasProcess(map, { onUpdate: () => { syncList(); renderLegend(); } });
-    if (typeof initAtlasGeo200 === 'function') initAtlasGeo200(map, { onUpdate: () => { syncList(); renderLegend(); }, isVisible: () => !layerHid.has('geo200'), applyVis: () => applyKeyVis('geo200') });
+    if (typeof initAtlasGeo200 === 'function') initAtlasGeo200(map, { onUpdate: () => { syncList(); renderLegend(); }, isVisible: k => !layerHid.has(k), applyVis: k => applyKeyVis(k) });
     const SPEC = (HASH && HASH.special) ? HASH.special : (SAVED_VIEW && Array.isArray(SAVED_VIEW.special) ? SAVED_VIEW.special : null);
     if (SPEC) {
       const has = k => SPEC.includes(k);
@@ -4618,7 +4623,7 @@
       ['open', 'auction', 'pugfn'].forEach(id => {
         if (has('pr:' + id) && window.atlasProcess && window.atlasProcess.setOn) window.atlasProcess.setOn(id, true);
       });
-      if (has('geo200') && window.atlasGeo200 && window.atlasGeo200.setOn) window.atlasGeo200.setOn(true);
+      SHEET_KEYS.forEach(k => { if (has(k) && sheetApi(k) && sheetApi(k).setOn) sheetApi(k).setOn(true); });
     }
     ensureSelLayers();
     try { if (localStorage.getItem(OV_STORE) === null) localStorage.setItem(OV_STORE, JSON.stringify([...ovOn])); } catch (e) {}
@@ -4656,7 +4661,7 @@
       const m = all[id] || ovs[id];
       if (m) setMapBtnLabel(btn, pickName(m, 'title'));
     });
-    setMapBtnLabel($('geo200-toggle'), t('layer.geo200'));
+    SHEET_KEYS.forEach(k => setMapBtnLabel($(k + '-toggle'), t('layer.' + k)));
     setMapBtnLabel($('process-open-toggle'), t('layer.openApply'));
     setMapBtnLabel($('process-auction-toggle'), t('layer.atAuction'));
     setMapBtnLabel($('eqazyna-toggle'), t('layer.licenses'));
