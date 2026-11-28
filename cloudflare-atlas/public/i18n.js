@@ -250,7 +250,7 @@
     "layer.atAuction": { en: "At auction", kk: "Аукционда", ru: "На аукционе" },
     "layer.pugfn": { en: "PUGFN: oil, gas, uranium", kk: "PUGFN: мұнай, газ, уран", ru: "ПУГФН: нефть, газ, уран" },
     "legend200.open": { en: "Geological legend", kk: "Геологиялық легенда", ru: "Геологическая легенда" },
-    "legend200.title": { en: "Geological legend (VSEGEI system)", kk: "Геологиялық легенда (ВСЕГЕИ жүйесі)", ru: "Геологическая легенда (система ВСЕГЕИ)" },
+    "legend200.title": { en: "Geological legend", kk: "Геологиялық легенда", ru: "Геологическая легенда" },
     "legend200.strat": { en: "Stratigraphy", kk: "Стратиграфия", ru: "Стратиграфия" },
     "legend200.intr": { en: "Intrusives", kk: "Интрузивтер", ru: "Интрузивы" },
     "legend200.signs": { en: "Signs", kk: "Белгілер", ru: "Знаки" },
