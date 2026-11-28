@@ -1276,6 +1276,9 @@
   }
   function layerVisible(k) { return keyOn(k) && !layerHid.has(k); }
   window.atlasLayerVisible = layerVisible;
+  function notifyProfileLayers() {
+    if (window.atlasProfile && window.atlasProfile.onLayersChanged) window.atlasProfile.onLayersChanged();
+  }
   window.atlasApplyKeyVis = applyKeyVis;
   function bumpOp(v) { return v <= 0 ? 0 : Math.min(1, v + 0.1); }
   function setPaint(id, prop, val) { try { map.setPaintProperty(id, prop, val); } catch (e) {} }
@@ -1360,6 +1363,7 @@
     for (let i = order.length - 1; i >= 0; i--) if (!keyOn(order[i])) order.splice(i, 1);
     allKeys().forEach(k => { if (keyOn(k) && !order.includes(k)) order.unshift(k); });
     saveLayers(); orderLayers(); applyAllState(); renderActive();
+    notifyProfileLayers();
   }
   function keyOff(k) {
     layerHid.delete(k);
@@ -1485,6 +1489,7 @@
     if (layerHid.has(k)) layerHid.delete(k); else layerHid.add(k);
     applyKeyVis(k); saveLayers(); renderActive();
     pulseSwatch(document.querySelector(actRowSel(k)));
+    notifyProfileLayers();
   }
   function renderActive() {
     const box = $('active-layers'); if (!box || dragging) return;
@@ -1537,6 +1542,7 @@
     if (i < 0 || j < 0 || j >= order.length) return;
     order.splice(i, 1); order.splice(j, 0, k);
     saveLayers(); orderLayers(); renderActive();
+    notifyProfileLayers();
   }
   function initActiveUi() {
     const box = $('active-layers'); if (!box) return;
@@ -1693,6 +1699,7 @@
       const rest = order.filter(k => !keys.includes(k));
       order.splice(0, order.length, ...keys, ...rest);
       saveLayers(); orderLayers(); renderActive();
+      notifyProfileLayers();
     };
     box.addEventListener('pointerup', end);
     box.addEventListener('pointercancel', end);
@@ -3054,14 +3061,32 @@
       return null;
     }
     let geoBoxCache = null, geoBoxSrc = null;
+    // Vector fill overlays that can be point-sampled for unit colour (properties c, l).
+    // Raster sheet series (geo200 / geo500) are not sampleable this way.
+    const SAMPLE_GEO = ['mineral-kz-lithology'];
+    function topSampleableGeo() {
+      const keys = SAMPLE_GEO.filter(id => ovs[id]).map(id => 'ov:' + id);
+      const set = new Set(keys);
+      for (let i = 0; i < order.length; i++) {
+        if (set.has(order[i]) && layerVisible(order[i])) return order[i];
+      }
+      for (let i = 0; i < keys.length; i++) if (layerVisible(keys[i])) return keys[i];
+      return null;
+    }
+    function clearGeoSamples(arr) {
+      for (let i = 0; i < arr.length; i++) { arr[i].unit = ''; arr[i].gc = ''; }
+    }
     async function attachGeology(arr) {
-      const m = ovs['mineral-kz-lithology'];
-      if (!m) return { ok: false };
+      clearGeoSamples(arr);
+      const key = topSampleableGeo();
+      if (!key) return { ok: false, key: null };
+      const m = ovs[key.slice(3)];
+      if (!m) return { ok: false, key: null };
       let fc = cache[m.id];
       if (!fc) {
-        try { fc = await loadData(m); } catch (e) { return { ok: false }; }
+        try { fc = await loadData(m); } catch (e) { return { ok: false, key: key, fail: true }; }
       }
-      if (!fc) return { ok: false };
+      if (!fc) return { ok: false, key: key, fail: true };
       if (geoBoxSrc !== fc) { geoBoxCache = geoBoxesOf(fc); geoBoxSrc = fc; }
       const boxes = geoBoxCache || [];
       for (let i = 0; i < arr.length; i++) {
@@ -3070,7 +3095,7 @@
         s.unit = (p && p.l) ? String(p.l) : '';
         s.gc = (p && p.c) ? String(p.c) : '';
       }
-      return { ok: true };
+      return { ok: true, key: key };
     }
     function geoFillSvg(samples, W, H, lo, span) {
       let out = '';
@@ -3091,6 +3116,27 @@
         const x1 = (j / (n - 1)) * W, x0 = (i / (n - 1)) * W;
         d += ' L' + x1.toFixed(1) + ' ' + H + ' L' + x0.toFixed(1) + ' ' + H + ' Z';
         out += '<path d="' + d + '" fill="' + esc(c) + '" fill-opacity="0.45"/>';
+        i = j + 1;
+      }
+      return out;
+    }
+    function elevFillSvg(samples, W, H, lo, span) {
+      const n = samples.length;
+      if (n < 2) return '';
+      let out = '', i = 0;
+      while (i < n) {
+        if (samples[i].e == null) { i++; continue; }
+        let j = i;
+        while (j + 1 < n && samples[j + 1].e != null) j++;
+        let d = '';
+        for (let k = i; k <= j; k++) {
+          const x = (k / (n - 1)) * W;
+          const y = H - ((samples[k].e - lo) / span) * H;
+          d += (k === i ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(1);
+        }
+        const x1 = (j / (n - 1)) * W, x0 = (i / (n - 1)) * W;
+        d += ' L' + x1.toFixed(1) + ' ' + H + ' L' + x0.toFixed(1) + ' ' + H + ' Z';
+        out += '<path d="' + d + '" fill="rgba(28,25,23,0.12)"/>';
         i = j + 1;
       }
       return out;
@@ -3356,35 +3402,55 @@
       cx.textAlign = 'left';
       if (es.length) {
         const n = data.samples.length;
-        let gi = 0;
         const samples = data.samples;
-        while (gi < n) {
-          const c = samples[gi].gc;
-          if (!c || samples[gi].e == null) { gi++; continue; }
-          let gj = gi;
-          while (gj + 1 < n && samples[gj + 1].gc === c && samples[gj + 1].e != null) gj++;
-          cx.beginPath();
-          for (let k = gi; k <= gj; k++) {
-            const px = padL + (k / (n - 1)) * plotW;
-            const py = padT + plotH - ((samples[k].e - lo) / span) * plotH;
-            if (k === gi) cx.moveTo(px, py); else cx.lineTo(px, py);
+        const hasGeo = samples.some(s => s.gc);
+        if (hasGeo) {
+          let gi = 0;
+          while (gi < n) {
+            const c = samples[gi].gc;
+            if (!c || samples[gi].e == null) { gi++; continue; }
+            let gj = gi;
+            while (gj + 1 < n && samples[gj + 1].gc === c && samples[gj + 1].e != null) gj++;
+            cx.beginPath();
+            for (let k = gi; k <= gj; k++) {
+              const px = padL + (k / (n - 1)) * plotW;
+              const py = padT + plotH - ((samples[k].e - lo) / span) * plotH;
+              if (k === gi) cx.moveTo(px, py); else cx.lineTo(px, py);
+            }
+            cx.lineTo(padL + (gj / (n - 1)) * plotW, padT + plotH);
+            cx.lineTo(padL + (gi / (n - 1)) * plotW, padT + plotH);
+            cx.closePath();
+            cx.fillStyle = c;
+            cx.globalAlpha = 0.42;
+            cx.fill();
+            cx.globalAlpha = 1;
+            gi = gj + 1;
           }
-          cx.lineTo(padL + (gj / (n - 1)) * plotW, padT + plotH);
-          cx.lineTo(padL + (gi / (n - 1)) * plotW, padT + plotH);
-          cx.closePath();
-          cx.fillStyle = c;
-          cx.globalAlpha = 0.42;
-          cx.fill();
-          cx.globalAlpha = 1;
-          gi = gj + 1;
-        }
-        const bandY = padT + plotH + 6, bandH = 8;
-        if (samples.some(s => s.gc)) {
+          const bandY = padT + plotH + 6, bandH = 8;
           for (let i = 0; i < n - 1; i++) {
             const c = samples[i].gc || samples[i + 1].gc;
             if (!c) continue;
             cx.fillStyle = c;
             cx.fillRect(padL + (i / (n - 1)) * plotW, bandY, plotW / (n - 1) + 0.5, bandH);
+          }
+        } else {
+          let gi = 0;
+          cx.fillStyle = 'rgba(28,25,23,0.12)';
+          while (gi < n) {
+            if (samples[gi].e == null) { gi++; continue; }
+            let gj = gi;
+            while (gj + 1 < n && samples[gj + 1].e != null) gj++;
+            cx.beginPath();
+            for (let k = gi; k <= gj; k++) {
+              const px = padL + (k / (n - 1)) * plotW;
+              const py = padT + plotH - ((samples[k].e - lo) / span) * plotH;
+              if (k === gi) cx.moveTo(px, py); else cx.lineTo(px, py);
+            }
+            cx.lineTo(padL + (gj / (n - 1)) * plotW, padT + plotH);
+            cx.lineTo(padL + (gi / (n - 1)) * plotW, padT + plotH);
+            cx.closePath();
+            cx.fill();
+            gi = gj + 1;
           }
         }
         cx.beginPath();
@@ -3509,15 +3575,16 @@
           path += (started ? ' L' : ' M') + x.toFixed(1) + ' ' + y.toFixed(1);
           started = true;
         });
-        const fills = geoFillSvg(data.samples, W, H, lo, span);
+        const hasGeo = data.samples.some(s => s.gc);
+        const fills = hasGeo ? geoFillSvg(data.samples, W, H, lo, span) : elevFillSvg(data.samples, W, H, lo, span);
         chart = '<div class="profile-plot"><svg class="profile-chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(t('tool.profile')) + '">' +
           fills +
           '<path d="' + path + '" fill="none" stroke="#1c1917" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>' +
-          geoBandHtml(data.samples) + '</div>';
+          (hasGeo ? geoBandHtml(data.samples) : '') + '</div>';
       } else {
         chart = '<div class="profile-empty">' + esc(t('profile.fail')) + '</div>';
       }
-      const geoNote = (data.geo === false) ? '<div class="profile-geo-note">' + esc(t('profile.needGeology')) + '</div>' : '';
+      const geoNote = data.geoFail ? '<div class="profile-geo-note">' + esc(t('profile.needGeology')) + '</div>' : '';
       panel = document.createElement('div');
       panel.id = 'profile-panel';
       panel.className = 'profile-panel';
@@ -3592,6 +3659,8 @@
         const geo = await attachGeology(data.samples);
         if (gen !== computeGen || !on) return;
         data.geo = geo.ok;
+        data.geoKey = geo.key || null;
+        data.geoFail = !!geo.fail;
         lastData = data;
         showPanel(data);
       } catch (err) {
@@ -3631,6 +3700,20 @@
       click: handleClick,
       active: () => on,
       setOn,
+      onLayersChanged: () => {
+        if (!on || !lastData || !lastData.samples || !lastData.samples.length || !panel) return;
+        if (panel.querySelector('.profile-hint')) return;
+        const want = topSampleableGeo();
+        if (want === (lastData.geoKey || null) && !lastData.geoFail) return;
+        const gen = computeGen;
+        attachGeology(lastData.samples).then(geo => {
+          if (gen !== computeGen || !on || !lastData) return;
+          lastData.geo = geo.ok;
+          lastData.geoKey = geo.key || null;
+          lastData.geoFail = !!geo.fail;
+          showPanel(lastData);
+        });
+      },
       relabel: () => {
         btn.title = t('tool.profile');
         btn.setAttribute('aria-label', t('tool.profile'));
@@ -4001,7 +4084,8 @@
     function renderBar() {
       if (!bar) return;
       const saved = readSaved();
-      bar.innerHTML = '<div class="bm-list">' +
+      bar.innerHTML = '<div class="bm-head" id="bookmark-head">' + esc(t('tool.bookmarks')) + '</div>' +
+        '<div class="bm-list">' +
         BOOKMARKS.map((b, i) => '<button type="button" class="bm-item" data-bm="' + i + '">' + esc(bmName(b)) + '</button>').join('') +
         '</div>' +
         (saved.length ? '<div class="bm-list bm-saved">' + saved.map(s =>
@@ -4016,6 +4100,8 @@
         bar = document.createElement('div');
         bar.id = 'bookmark-bar';
         bar.className = 'bookmark-bar';
+        bar.setAttribute('role', 'dialog');
+        bar.setAttribute('aria-labelledby', 'bookmark-head');
         bar.hidden = true;
         if (box) box.appendChild(bar); else (document.querySelector('.wrap') || document.body).appendChild(bar);
         bar.addEventListener('click', ev => {

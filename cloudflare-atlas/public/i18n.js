@@ -81,7 +81,7 @@
     "compare.right": { en: "Right", kk: "Оң", ru: "Справа" },
     "compare.basemap": { en: "Basemap", kk: "Негізгі карта", ru: "Подложка" },
     "compare.slider": { en: "Compare divider", kk: "Салыстыру бөлгіші", ru: "Разделитель сравнения" },
-    "tool.bookmarks": { en: "Bookmarks", kk: "Бетбелгілер", ru: "Закладки" },
+    "tool.bookmarks": { en: "Saved views", kk: "Сақталған көріністер", ru: "Сохранённые виды" },
     "bm.save": { en: "Save", kk: "Сақтау", ru: "Сохранить" },
     "bm.name": { en: "View name", kk: "Көрініс атауы", ru: "Название вида" },
     "bm.delete": { en: "Delete view", kk: "Көріністі жою", ru: "Удалить вид" },
