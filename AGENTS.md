@@ -13,10 +13,11 @@ The production app is **`cloudflare-atlas/`**. One codebase, two Workers, switch
 
 Work in `cloudflare-atlas/` unless you have a specific reason not to.
 
-Ignore or treat as legacy (old GitHub Pages site, processing notes, leftover tests). Do not deploy these, and do not add new live data to them:
+Ignore or treat as legacy (processing notes and leftover tests). Do not deploy these, and do not add new live data to them:
 
-- `docs/` (old Pages site, including large scanned-sheet assets)
 - `data/`, `tools/`, `tests/`, `worker/`
+
+The old GitHub Pages `docs/` tree was removed from the repository and Pages is disabled. Do not add it back. The Worker still serves four allowlisted 1967 note PDFs from R2 at `/docs/*.pdf`; that path is not a git folder.
 
 The root `README.md` is the public project README for kzgeology.com. Keep it accurate when the public site changes.
 

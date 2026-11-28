@@ -150,7 +150,7 @@ function compareVis(k, leftKey, hid) {
   affected.push("pinned copies (eq / process / deposits hide must survive a visibility reset)");
 
   // --- Groups audited that do not add sources/layers on zoom ---
-  clean.push("1:500k atlas group: no dedicated lazy loader in cloudflare-atlas (only docs/detailed.js, tested separately)");
+  clean.push("1:500k atlas group: no dedicated lazy loader in cloudflare-atlas");
   clean.push("1:100k: no loader, catalog group, or sheets found");
   clean.push("USGS overlays: sources added once in addOverlay/addRasterOverlay, not on zoomend");
   clean.push("literature overlays (fig1b, itm, catalog paper maps): added once on toggle, not on zoomend");

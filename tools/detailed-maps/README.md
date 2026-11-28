@@ -1,6 +1,8 @@
 # M-43-XXXI detailed map processing
 
-One selected first sheet only. No original JPG/TIFF or lossless intermediate goes into git. Source and rights: `docs/data/detailed/m43xxxi/provenance.json` and `RIGHTS.md`. This processing adds no grant of rights to the map.
+The old GitHub Pages `docs/` tree is no longer in this repository. Do not write or commit processed tiles there. Run these scripts against a local work directory and pass a local border GeoJSON (`BORDER_GEOJSON` or the script's border argument).
+
+One selected first sheet only. No original JPG/TIFF or lossless intermediate goes into git. Source and rights were recorded with the sheet (historically `docs/data/detailed/m43xxxi/provenance.json` and `RIGHTS.md`, no longer in this repository). This processing adds no grant of rights to the map.
 
 Use a separate workspace, with Python numpy, scipy, rasterio, affine, pyproj, shapely, opencv-python-headless and Pillow (pilot: numpy2.4/rasterio1.5.2/shapely2.2/OpenCV5/Pillow13). Download `M-43-XXXI.jpg` from the URL in provenance into `sources/`; verify its SHA256. Do not use the lower-res source GeoTIFF as unexplained control evidence.
 
@@ -19,15 +21,9 @@ Registration: nine manually read graticule intersections, quadratic inverse rema
 
 Colors:25 transcribed swatches, cross-section-only Q excluded. Dark linework removal and median/majority filtering are approximate. No SAM, OCR-based identification, or nearest-neighbor missing-geology fill. Small classified patches retained rather than creating artificial holes. Near-identical colors list candidates. Historic Sn and printed uncertainty are preserved. Broad white Q3-4 is a real source unit. Water classifier is approximate. At release16,424 polygons, all valid, candidates attached. Do not claim field-grade detail.
 
-Runtime: enabled selected-sheet and scale-group controls form a deduplicated union. Scan loads manifests/raster tiles only, not legends/vectors. Colors loads at most two sheet jobs concurrently; disabled/mode-switched vector sources are removed, not retained as a giant vector cache. Zoom and the main Legend link target the selected sheet; every polygon popup links its own sheet legend/source. Production default remains detailed off, Macrostrat on, base on, 1967 off. URL resolution is relative to document base, including GitHub Pages `/geologykz/` subpath.
+Runtime: enabled selected-sheet and scale-group controls form a deduplicated union. Scan loads manifests/raster tiles only, not legends/vectors. Colors loads at most two sheet jobs concurrently; disabled/mode-switched vector sources are removed, not retained as a giant vector cache. Zoom and the main Legend link target the selected sheet; every polygon popup links its own sheet legend/source. Production default remains detailed off, Macrostrat on, base on, 1967 off. URL resolution is relative to document base.
 
-Tests:
-```
-node --check docs/detailed.js
-# jsdom development dependency can be installed outside repo; no runtime dependency:
-NODE_PATH=/path/to/jsdom/node_modules node tests/detailed-lifecycle.cjs
-python tests/detailed-assets.py
-```
+The old Pages-asset tests (`tests/detailed-*.py`, `tests/detailed-lifecycle.cjs`) were removed with `docs/`. Live-site checks are `node tests/layer-order.cjs` and `node tests/lazy-hide-zoom.cjs`.
 
 ## East Kazakhstan shared family (batch 3)
 
