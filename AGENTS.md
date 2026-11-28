@@ -17,7 +17,8 @@ Ignore or treat as legacy (old GitHub Pages site, processing notes, leftover tes
 
 - `docs/` (old Pages site, including large scanned-sheet assets)
 - `data/`, `tools/`, `tests/`, `worker/`
-- the root `README.md` (it describes the old Macrostrat Pages site)
+
+The root `README.md` is the public project README for kzgeology.com. Keep it accurate when the public site changes.
 
 ## Deploy
 
