@@ -59,7 +59,7 @@ cloudflare-atlas/
 
 `src/index.js` is the gate in front of static assets and R2. `wrangler.jsonc` lists `run_worker_first` paths (`/`, `/*.html`, `/data/*`, `/tiles/*`, `/maps.json`, `/__auth/*`, `/__donate`, About routes, and a few others). Paths not on that list (favicons, CSS, JS) are served as assets and are public even on the atlas.
 
-- **`/maps.json`**, **`/data/*`**, **`/tiles/*`**: proxied from the private R2 bucket `kzgeology-atlas-tiles` (binding `TILES`). Rate-limited. `Origin` / `Referer` must be a host in `ALLOWED_HOSTS`. Atlas requires a valid session, except the public site catalog is already filtered. Paleo keys (`data/paleo-maps-*`) are atlas-only (403 otherwise). Raw `.tif`, `.tiff`, `.kmz`, `.kml`, `.pdf` and `/docs/*` are always 404. PMTiles are only served under `/tiles/200k/`, `/tiles/usgs/`, or `/tiles/geo/`, with a `.pmtiles` or `.json` file name.
+- **`/maps.json`**, **`/data/*`**, **`/tiles/*`**: proxied from the private R2 bucket `kzgeology-atlas-tiles` (binding `TILES`). Rate-limited per IP: 2,000 requests per minute for `/tiles/*` (PMTiles range requests included) and 300 per minute for `/maps.json` and `/data/*`. `Origin` / `Referer` must be a host in `ALLOWED_HOSTS`. Atlas requires a valid session, except the public site catalog is already filtered. Paleo keys (`data/paleo-maps-*`) are atlas-only (403 otherwise). Raw `.tif`, `.tiff`, `.kmz`, `.kml`, and `.pdf` are 404, as is `/docs/*`, except four allowlisted 1967 explanatory-note PDFs: `/docs/Notes_engl.pdf`, `/docs/Notes_rus.pdf`, `/docs/TITLE.pdf`, and `/docs/CONTENT.pdf`, served from the same R2 bucket under `docs/`. Those PDFs are not in git. PMTiles are only served under `/tiles/200k/`, `/tiles/usgs/`, or `/tiles/geo/`, with a `.pmtiles` or `.json` file name.
 - **`/config.js`**: public, tiny, sets `window.ATLAS_SITE.mode` and the Turnstile site key.
 - **Atlas login**: `ATLAS_PASSWORD_HASH` is a dashboard secret (format `pbkdf2$iterations$salt$hash`). Cookie `atlas_session` is an HMAC of the expiry. `POST /__auth/login` and `/__auth/logout`. Unauthenticated HTML gets the login page (401). Unauthenticated data and tile requests get 401.
 - **`POST /__donate`**: map upload. Referer check, size cap (95 MB), rate limit (4 per hour per IP), Turnstile (`TURNSTILE_SECRET`), rights checkbox, then the file and `metadata.json` go to R2 under `inbox/`. Email notification uses the `SEND_EMAIL` binding. Donated files are not public; `/inbox` is 404. On atlas, donate still requires a session.
@@ -68,7 +68,7 @@ Do not rename Wrangler bindings or secret names (`TILES`, `ASSETS`, `SEND_EMAIL`
 
 ## Where data lives
 
-Data is **never** in git. That includes tiles, PMTiles, GeoJSON, scans, PDFs, and both `maps.json` files. The `cloudflare-atlas/public/` folder is the shell only.
+Data is **never** in git. That includes tiles, PMTiles, GeoJSON, scans, PDFs, and both `maps.json` files. The `cloudflare-atlas/public/` folder is the shell only. The four public explanatory-note PDFs live in R2 at `docs/` and are served by the Worker; do not add them to the repo.
 
 Private R2 bucket: `kzgeology-atlas-tiles`.
 

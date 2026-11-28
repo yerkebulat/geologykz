@@ -36,6 +36,15 @@ function baseHeaders(indexable) {
 const TILE_RE = /^(200k|usgs|geo)\/[A-Za-z0-9][A-Za-z0-9._-]*\.(pmtiles|json)$/;
 const DATA_RE = /^data\/[A-Za-z0-9._/-]+$/;
 const RAW_RE = /\.(tiff?|kmz|kml|pdf)$/i;
+/* Public 1967 map notes only. All other PDFs and /docs/* stay 404. Not in git. */
+const PUBLIC_DOCS = new Set([
+  "docs/Notes_engl.pdf",
+  "docs/Notes_rus.pdf",
+  "docs/TITLE.pdf",
+  "docs/CONTENT.pdf",
+]);
+const TILE_RATE_LIMIT = 2000; // /tiles/* including PMTiles Range requests, per IP per minute
+const DATA_RATE_LIMIT = 300;  // /maps.json and /data/*, per IP per minute
 
 function defaultHosts() {
   return [
@@ -234,6 +243,7 @@ function contentType(key) {
   if (name.endsWith(".woff2")) return "font/woff2";
   if (name.endsWith(".woff")) return "font/woff";
   if (name.endsWith(".ttf")) return "font/ttf";
+  if (name.endsWith(".pdf")) return "application/pdf";
   if (name.endsWith(".txt")) return "text/plain; charset=utf-8";
   return null;
 }
@@ -247,6 +257,7 @@ function cacheFor(key) {
     return "private, max-age=31536000, immutable";
   }
   if (key === "maps.json") return "private, max-age=300";
+  if (PUBLIC_DOCS.has(key.replace(/^\/+/, ""))) return "public, max-age=86400";
   return "private, max-age=86400";
 }
 
@@ -614,6 +625,12 @@ export default {
       return handleDonate(request, env, isAtlas, headersOut);
     }
 
+    const docKey = path.replace(/^\/+/, "");
+    if (PUBLIC_DOCS.has(docKey)) {
+      if (request.method !== "GET" && request.method !== "HEAD") return deny(405, "Method not allowed");
+      return serveR2(env, docKey, request, indexable);
+    }
+
     if (RAW_RE.test(path) || path.startsWith("/docs/")) {
       return deny(404, "Not found");
     }
@@ -622,7 +639,9 @@ export default {
       path === "/maps.json" || path.startsWith("/data/") || path.startsWith("/tiles/");
 
     if (wantsData) {
-      if (!(await rateLimit(request, env, "data"))) return deny(429, "Too many requests");
+      const limit = path.startsWith("/tiles/") ? TILE_RATE_LIMIT : DATA_RATE_LIMIT;
+      const bucket = path.startsWith("/tiles/") ? "tiles" : "data";
+      if (!(await rateLimit(request, env, bucket, limit))) return deny(429, "Too many requests");
       if (!refererAllowed(request, env)) return deny(403, "Forbidden");
 
       if (path.startsWith("/tiles/")) {

@@ -81,7 +81,7 @@
     }
   }
   applySiteChrome();
-  const cfg = await (await fetch('maps.json?v=md6', { credentials: 'same-origin' })).json();
+  const cfg = await (await fetch('/maps.json?v=md6', { credentials: 'same-origin' })).json();
   const all = {};
   const ovs = {};
   cfg.groups.forEach(g => {
