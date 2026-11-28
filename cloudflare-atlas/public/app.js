@@ -374,7 +374,7 @@
     if (!lid || lid.indexOf('atlas-ov-') !== 0) return null;
     const rest = lid.slice(9);
     if (ovs[rest]) return ovs[rest];
-    return ovs[rest.replace(/-(ol|halo|dash|dot|cl|cn|ln)$/, '')] || null;
+    return ovs[rest.replace(/-(ol|halo|dash|dot|cl|cn|ln|s-\d+)$/, '')] || null;
   }
   function ovLayers() { return Object.values(ovs).filter(m => ovOn.has(m.id) && map.getLayer(ovLayerId(m))).map(ovLayerId); }
   // Click selection highlight, drawn above licenses so the chosen feature stays obvious.
@@ -936,12 +936,19 @@
     ensurePmtiles();
     const lid = ovLayerId(m);
     if (map.getLayer(lid)) { setLoading(k, false); return; }
-    if (!map.getSource(lid)) {
-      const path = m.file.charAt(0) === '/' ? m.file : '/' + m.file;
-      map.addSource(lid, { type: 'raster', url: 'pmtiles://' + location.origin + path, tileSize: 256 });
-    }
+    // A catalog raster can be one file or a sheet series: "files": [{file, bounds}]. First sheet uses lid, the rest lid-s-N.
+    const parts = Array.isArray(m.files) && m.files.length ? m.files : [{ file: m.file }];
     const before = firstSymbolLayer();
-    map.addLayer({ id: lid, type: 'raster', source: lid, paint: { 'raster-opacity': 0.9, 'raster-fade-duration': 0 } }, before);
+    parts.forEach((p, i) => {
+      const id = i ? lid + '-s-' + i : lid;
+      if (!map.getSource(id)) {
+        const path = p.file.charAt(0) === '/' ? p.file : '/' + p.file;
+        const src = { type: 'raster', url: 'pmtiles://' + location.origin + path, tileSize: 256 };
+        if (Array.isArray(p.bounds) && p.bounds.length === 4) src.bounds = p.bounds;
+        map.addSource(id, src);
+      }
+      if (!map.getLayer(id)) map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': 0.9, 'raster-fade-duration': 0 } }, before);
+    });
     finishOverlay(m, k);
   }
   const barSyncs = new Map();
@@ -1087,6 +1094,7 @@
     [lid + '-cn', lid + '-cl', lid + '-dash', lid + '-ol', lid + '-ln', lid + '-halo', lid + '-dot', lid].forEach(x => { if (map.getLayer(x)) map.removeLayer(x); });
     if (map.getSource(lid + '-dot')) map.removeSource(lid + '-dot');
     if (map.getSource(lid)) map.removeSource(lid);
+    (Array.isArray(m.files) ? m.files : []).forEach((p, i) => { const x = lid + '-s-' + i; if (map.getLayer(x)) map.removeLayer(x); if (map.getSource(x)) map.removeSource(x); });
     renderLegend();
   }
   function toggleOverlay(id) {
@@ -1750,6 +1758,8 @@
     shown.forEach(m => {
       if (shown.length > 1 || h) h += `<div class="lg-map">${esc(pickName(m, 'title'))}</div>`;
       h += legendRows(m, m.legend);
+      // Soviet/VSEGEI-system scans share one master legend; any catalog layer flagged legendSystem "vsegei" gets the button.
+      if (m.legendSystem === 'vsegei' && !(geoOn && h.indexOf('data-legend200') >= 0)) h += `<div class="lg-row"><button type="button" class="lg-open200" data-legend200>${esc(t('legend200.open'))}</button></div>`;
     });
     if (!h) { $('legend').hidden = true; return; }
     $('legend-body').innerHTML = h;
