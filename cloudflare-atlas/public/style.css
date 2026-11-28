@@ -428,6 +428,7 @@ body.donate-open{overflow:hidden}
 .print-preview{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:12px}
 .print-preview canvas{display:block;width:100%;height:auto}
 .print-status{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(250,250,249,.75);font-size:13px;color:var(--text);text-align:center;padding:0 14px}
+.print-status[hidden]{display:none}
 .print-status.err{color:#9f1239}
 .print-controls{display:flex;flex-direction:column;gap:8px}
 .print-controls label{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:500}
