@@ -7,7 +7,7 @@ import { filterMaps } from "./catalog.js";
 export const SITE = "https://kzgeology.com";
 const LANGS = ["en", "ru", "kk"];
 const OG_IMAGE = SITE + "/og.png";
-const SEO_V = "3"; // bump to drop cached pages after a template change
+const SEO_V = "4"; // bump to drop cached pages after a template change
 const SPA_PATHS = ["/", "/about", "/about/made", "/sources", "/contribute", "/open-source", "/authors"];
 const LOCALE = { en: "en_US", ru: "ru_RU", kk: "kk_KZ" };
 const CATALOG_TTL = 5 * 60 * 1000;
@@ -42,10 +42,15 @@ const T = {
     kk: "1:200 000 геологиялық карта парақтары (Мемгеолкарта). Скандар Mail.ru және geokniga.org сайттарынан.",
   },
   authorsDesc: { en: "Authors and contributors of kzgeology.", ru: "Авторы и участники проекта kzgeology.", kk: "kzgeology жобасының авторлары мен қатысушылары." },
+  homeTitle: {
+    en: "Kazakhstan geology map | kzgeology",
+    ru: "Геологическая карта Казахстана | kzgeology",
+    kk: "Қазақстанның геологиялық картасы | kzgeology",
+  },
   homeDesc: {
-    en: "Free geological maps of Kazakhstan in one viewer: the 1:1.5M geological map, {n} geological sheets at 1:200,000, faults, mineral deposits, seismicity and more. No login.",
-    ru: "Бесплатные геологические карты Казахстана в одном просмотрщике: геологическая карта 1:1 500 000, {n} листов 1:200 000, разломы, месторождения, сейсмичность и другое. Без входа.",
-    kk: "Қазақстанның тегін геологиялық карталары бір көрсеткіште: 1:1 500 000 геологиялық карта, 1:200 000 масштабтағы {n} парақ, жарылымдар, кен орындары, сейсмикалық белсенділік және т.б. Кірусіз.",
+    en: "Geological maps of Kazakhstan on kzgeology: the 1:1.5M geological map, 1:200,000 sheets, faults, mineral deposits and seismicity. Free, no login.",
+    ru: "Геологическая карта Казахстана на kzgeology: карта 1:1 500 000, листы 1:200 000, разломы, месторождения и сейсмичность. Бесплатно, без входа.",
+    kk: "Қазақстанның геологиялық картасы kzgeology сайтында: 1:1 500 000 карта, 1:200 000 парақтар, жарылымдар, кен орындары және сейсмикалық белсенділік. Тегін, кірусіз.",
   },
   mapsDesc: {
     en: "All {l} map layers and {n} geological sheets at 1:200,000 on kzgeology, with sources and map extents.",
@@ -267,8 +272,8 @@ function spaMeta(rest, lang, S, sheetCount) {
   const sub = sv(S, "sub.maps", lang) || "Geological maps of Kazakhstan";
   const pageKey = { "/about": "about.h1", "/about/made": "made.h1", "/sources": "src.h1", "/contribute": "contrib.h1", "/open-source": "code.h1", "/authors": "authors.h1" }[rest];
   if (rest === "/") {
-    const title = "kzgeology · " + sub;
-    const desc = tr("homeDesc", lang, { n: sheetCount || 487 });
+    const title = tr("homeTitle", lang);
+    const desc = tr("homeDesc", lang);
     return {
       title,
       desc,
@@ -319,6 +324,8 @@ async function renderSpa(env, request, rest, lang, ctxInfo) {
       },
     })
     .on("title", { element(el) { el.setInnerContent(meta.title); } })
+    .on(".brand", { element(el) { el.setInnerContent("kzgeology"); } })
+    .on(".seo-intro", { element(el) { if (rest !== "/") el.setAttribute("hidden", ""); } })
     .on("head", { element(el) { el.append(head, { html: true }); } });
   if (lang !== "en") {
     rw = rw
@@ -346,7 +353,12 @@ async function renderSpa(env, request, rest, lang, ctxInfo) {
   } else {
     rw = rw.on(".lang-switch [data-lang]", { element(el) { el.setAttribute("aria-pressed", String(el.getAttribute("data-lang") === "en")); } });
   }
-  return rw.transform(asset);
+  const out = rw.transform(asset);
+  const headers = new Headers(out.headers);
+  headers.delete("Content-Length");
+  headers.delete("ETag");
+  headers.set("Content-Type", "text/html; charset=utf-8");
+  return new Response(out.body, { status: out.status, headers });
 }
 
 /* ---------- landing pages ---------- */
@@ -367,9 +379,11 @@ function page({ lang, rest, title, desc, ld, body, noindex }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 ${noindex ? '<meta name="robots" content="noindex">' : ""}
-<link rel="icon" href="/favicon.ico?v=bm1" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=bm1">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=bm1">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="48x48" href="/icon-48.png">
+<link rel="icon" type="image/png" sizes="96x96" href="/icon-96.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/source-serif-pro-semibold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/seo.css?v=1">
 ${head}

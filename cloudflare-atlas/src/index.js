@@ -149,9 +149,11 @@ async function validSession(req, secret) {
 
 function loginPage(msg, status = 401) {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Atlas</title>
-<link rel="icon" href="/favicon.ico?v=bm1" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=bm1">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=bm1">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="48x48" href="/icon-48.png">
+<link rel="icon" type="image/png" sizes="96x96" href="/icon-96.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fafaf9;color:#1c1917;font:15px/1.5 Inter,system-ui,sans-serif;padding:24px;box-sizing:border-box}
 .c{position:relative;width:min(380px,100%);background:#fff;border:1px solid #e7e5e4;border-radius:14px;padding:40px 28px 32px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);text-align:center}
 h1{margin:0 0 6px;font-size:26px;letter-spacing:-.02em;text-transform:uppercase}p{margin:0 0 18px;color:#78716c;font-size:14px}
@@ -697,8 +699,11 @@ export default {
     const isPublicIcon =
       path === "/favicon.ico" ||
       path === "/favicon-32.png" ||
-      path === "/apple-touch-icon.png" ||
-      path === "/icon-512.png";
+      path === "/icon-48.png" ||
+      path === "/icon-96.png" ||
+      path === "/icon-192.png" ||
+      path === "/icon-512.png" ||
+      path === "/apple-touch-icon.png";
 
     if (isAtlas && !session && !isPublicIcon) {
       const accept = request.headers.get("accept") || "";

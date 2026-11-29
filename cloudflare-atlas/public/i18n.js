@@ -3,8 +3,8 @@
   var STORAGE = 'kzgeology-lang';
   var LANGS = { en: 1, kk: 1, ru: 1 };
   var STR = {
-    "seo.h1": { en: "Geological maps of Kazakhstan", kk: "Қазақстанның геологиялық карталары", ru: "Геологические карты Казахстана" },
-    "seo.intro": { en: "A free viewer for geological maps of Kazakhstan: the 1:1.5M geological map, 1:200,000 geological sheets, faults, mineral deposits and seismicity.", kk: "Қазақстанның геологиялық карталарын тегін қарау құралы: 1:1 500 000 геологиялық карта, 1:200 000 геологиялық парақтар, жарылымдар, кен орындары және сейсмикалық белсенділік.", ru: "Бесплатный просмотр геологических карт Казахстана: геологическая карта 1:1 500 000, геологические листы 1:200 000, разломы, месторождения и сейсмичность." },
+    "seo.h1": { en: "Kazakhstan geology map", kk: "Қазақстанның геологиялық картасы", ru: "Геологическая карта Казахстана" },
+    "seo.intro": { en: "Geological maps of Kazakhstan on kzgeology: the 1:1.5M geological map, 1:200,000 sheets, faults, mineral deposits and seismicity.", kk: "Қазақстанның геологиялық картасы kzgeology сайтында: 1:1 500 000 карта, 1:200 000 парақтар, жарылымдар, кен орындары және сейсмикалық белсенділік.", ru: "Геологические карты Казахстана на kzgeology: карта 1:1 500 000, листы 1:200 000, разломы, месторождения и сейсмичность." },
     "seo.browse": { en: "All maps and 1:200,000 sheets", kk: "Барлық карталар және 1:200 000 парақтар", ru: "Все карты и листы 1:200 000" },
     "nav.about": { en: "About", kk: "Жоба туралы", ru: "О проекте" },
     "nav.made": { en: "How it's made", kk: "Қалай жасалды", ru: "Как это сделано" },
