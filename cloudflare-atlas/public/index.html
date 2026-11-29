@@ -18,11 +18,11 @@
 <link rel="preload" href="/fonts/source-serif-pro-semibold.woff2" as="font" type="font/woff2" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css" rel="stylesheet">
-<link href="/style.css?v=cf38" rel="stylesheet">
+<link href="/style.css?v=cf39" rel="stylesheet">
 </head>
 <body>
 <header class="topbar">
-  <span class="brand">kzgeology</span>
+  <h1 class="brand"><a href="/" data-i18n-title="seo.brandLabel" data-i18n-aria="seo.brandLabel" title="kzgeology: Kazakhstan geology map" aria-label="kzgeology: Kazakhstan geology map">kzgeology</a></h1>
   <span class="sub" data-i18n="sub.maps">Geological maps of Kazakhstan</span>
   <button type="button" class="map-return" id="map-return" hidden data-i18n="nav.map">Map</button>
   <a href="/about" id="about-btn" data-i18n="nav.about">About</a>
@@ -41,11 +41,6 @@
     <button type="button" data-lang="ru" aria-pressed="false">РУ</button>
   </div>
 </header>
-<div class="seo-intro">
-  <h1 data-i18n="seo.h1">Kazakhstan geology map</h1>
-  <p data-i18n="seo.intro">Geological maps of Kazakhstan on kzgeology: the 1:1.5M geological map, 1:200,000 sheets, faults, mineral deposits and seismicity.</p>
-  <a href="/maps" data-i18n="seo.browse">All maps and 1:200,000 sheets</a>
-</div>
 <main class="wrap">
   <div id="mapview"></div>
   <button type="button" class="layers-btn" id="layers-btn" aria-expanded="true" aria-controls="panel">Hide maps</button>
@@ -135,7 +130,7 @@
             <li><span class="n"></span><span class="t" data-i18n="about.itemStruct">Structural, mineral, and geoenvironmental layers</span></li>
             <li><span class="n"></span><span class="t" data-i18n="about.itemSubsoil">Official subsoil-use and licence data</span></li>
           </ol>
-          <p data-i18n-html="about.geologyLink">A short overview of the <a href="/geology/">geology of Kazakhstan</a> is also on this site.</p>
+          <p data-i18n-html="about.geologyLink">A short overview of the <a href="/geology/">geology of Kazakhstan</a> is also on this site. <a href="/maps">All maps and 1:200,000 sheets</a>.</p>
           <aside class="about-support">
             <h2 data-i18n="about.support">Support the project</h2>
             <p data-i18n="about.supportBody">kzgeology is a non-profit project and is free for everyone. Sponsors help keep the maps free and bring new ones online.</p>
@@ -314,12 +309,12 @@
 <script src="/geo200-pilot.js?v=cf7"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <script src="/config.js"></script>
-<script src="/i18n.js?v=cf22"></script>
+<script src="/i18n.js?v=cf23"></script>
 <script src="/vsegei_decode.js?v=1"></script>
 <script src="/legend200.js?v=3"></script>
 <script src="/donate.js?v=cf11"></script>
 <script src="/about.js?v=cf16"></script>
-<script src="/app.js?v=cf43"></script>
+<script src="/app.js?v=cf44"></script>
 <script src="/print.js?v=cf5"></script>
 </body>
 </html>

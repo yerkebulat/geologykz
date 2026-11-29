@@ -8,7 +8,7 @@ import { GEOLOGY_PATH, geologyBody, geologyCopy } from "./geology.js";
 export const SITE = "https://kzgeology.com";
 const LANGS = ["en", "ru", "kk"];
 const OG_IMAGE = SITE + "/og.png";
-const SEO_V = "5"; // bump to drop cached pages after a template change
+const SEO_V = "6"; // bump to drop cached pages after a template change
 const SPA_PATHS = ["/", "/about", "/about/made", "/sources", "/contribute", "/open-source", "/authors"];
 const LOCALE = { en: "en_US", ru: "ru_RU", kk: "kk_KZ" };
 const CATALOG_TTL = 5 * 60 * 1000;
@@ -325,8 +325,15 @@ async function renderSpa(env, request, rest, lang, ctxInfo) {
       },
     })
     .on("title", { element(el) { el.setInnerContent(meta.title); } })
-    .on(".brand", { element(el) { el.setInnerContent("kzgeology"); } })
-    .on(".seo-intro", { element(el) { if (rest !== "/") el.setAttribute("hidden", ""); } })
+    .on("h1.brand", {
+      element(el) {
+        const label = sv(S, "seo.brandLabel", lang) || "kzgeology: Kazakhstan geology map";
+        const href = prefix(lang) + "/";
+        const inner = `<a href="${esc(href)}" data-i18n-title="seo.brandLabel" data-i18n-aria="seo.brandLabel" title="${esc(label)}" aria-label="${esc(label)}">kzgeology</a>`;
+        if (rest !== "/") el.replace(`<span class="brand">${inner}</span>`, { html: true });
+        else el.setInnerContent(inner, { html: true });
+      },
+    })
     .on("head", { element(el) { el.append(head, { html: true }); } });
   if (lang !== "en") {
     rw = rw

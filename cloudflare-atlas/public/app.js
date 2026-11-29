@@ -69,14 +69,28 @@
     const note = document.getElementById('rights-note') || document.querySelector('.note');
     if (docs) docs.remove();
     if (note) note.textContent = t('rights.note');
+    function setBrandText(el, text) {
+      const link = el && el.querySelector && el.querySelector('a');
+      if (link) link.textContent = text;
+      else if (el) el.textContent = text;
+    }
     if (SITE.mode === 'public') {
       if (!document.documentElement.getAttribute('data-ssr-title')) document.title = 'kzgeology';
-      if (brand) brand.textContent = 'kzgeology';
+      setBrandText(brand, 'kzgeology');
       if (sub) sub.textContent = t('sub.maps');
       if (logout) logout.remove();
     } else {
       document.title = 'Atlas';
-      if (brand) brand.textContent = 'Atlas';
+      setBrandText(brand, 'Atlas');
+      if (brand) {
+        const link = brand.querySelector && brand.querySelector('a');
+        if (link) {
+          link.removeAttribute('title');
+          link.removeAttribute('aria-label');
+          link.removeAttribute('data-i18n-title');
+          link.removeAttribute('data-i18n-aria');
+        }
+      }
       if (sub) sub.textContent = t('sub.maps');
     }
   }

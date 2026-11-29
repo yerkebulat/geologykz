@@ -4,6 +4,7 @@
   var LANGS = { en: 1, kk: 1, ru: 1 };
   var STR = {
     "seo.h1": { en: "Kazakhstan geology map", kk: "Қазақстанның геологиялық картасы", ru: "Геологическая карта Казахстана" },
+    "seo.brandLabel": { en: "kzgeology: Kazakhstan geology map", kk: "kzgeology: Қазақстанның геологиялық картасы", ru: "kzgeology: Геологическая карта Казахстана" },
     "seo.intro": { en: "Geological maps of Kazakhstan on kzgeology: the 1:1.5M geological map, 1:200,000 sheets, faults, mineral deposits and seismicity.", kk: "Қазақстанның геологиялық картасы kzgeology сайтында: 1:1 500 000 карта, 1:200 000 парақтар, жарылымдар, кен орындары және сейсмикалық белсенділік.", ru: "Геологические карты Казахстана на kzgeology: карта 1:1 500 000, листы 1:200 000, разломы, месторождения и сейсмичность." },
     "seo.browse": { en: "All maps and 1:200,000 sheets", kk: "Барлық карталар және 1:200 000 парақтар", ru: "Все карты и листы 1:200 000" },
     "nav.about": { en: "About", kk: "Жоба туралы", ru: "О проекте" },
@@ -296,7 +297,7 @@
     "about.item1967": { en: "Geological map of the Kazakh SSR at 1:1,500,000, with its fault and mineral-deposit layers", kk: "Қазақ КСР-інің геологиялық картасы, 1:1 500 000, жарылым және кен қабаттарымен", ru: "Геологическая карта Казахской ССР, 1:1 500 000, со слоями разломов и месторождений" },
     "about.itemStruct": { en: "Structural, mineral, and geoenvironmental layers", kk: "Құрылымдық, кендік және геоэкологиялық қабаттар", ru: "Структурные, минеральные и геоэкологические слои" },
     "about.itemSubsoil": { en: "Official subsoil-use and licence data", kk: "Жер қойнауын пайдалану мен лицензиялардың ресми деректері", ru: "Официальные данные о недропользовании и лицензиях" },
-    "about.geologyLink": { en: "A short overview of the <a href=\"/geology/\">geology of Kazakhstan</a> is also on this site.", kk: "Бұл сайтта <a href=\"/kk/geology/\">Қазақстан геологиясы</a> туралы қысқаша шолу да бар.", ru: "На сайте также есть краткий обзор <a href=\"/ru/geology/\">геологии Казахстана</a>." },
+    "about.geologyLink": { en: "A short overview of the <a href=\"/geology/\">geology of Kazakhstan</a> is also on this site. <a href=\"/maps\">All maps and 1:200,000 sheets</a>.", kk: "Бұл сайтта <a href=\"/kk/geology/\">Қазақстан геологиясы</a> туралы қысқаша шолу да бар. <a href=\"/kk/maps\">Барлық карталар және 1:200 000 парақтар</a>.", ru: "На сайте также есть краткий обзор <a href=\"/ru/geology/\">геологии Казахстана</a>. <a href=\"/ru/maps\">Все карты и листы 1:200 000</a>." },
     "about.support": { en: "Support the project", kk: "Жобаны қолдау", ru: "Поддержать проект" },
     "about.supportBody": { en: "kzgeology is a non-profit project and is free for everyone. Sponsors help keep the maps free and bring new ones online.", kk: "kzgeology: коммерциялық емес жоба, барлығына тегін. Демеушілер карталардың тегін қалуын және жаңаларын қосуды қолдайды.", ru: "kzgeology: некоммерческий проект, бесплатный для всех. Спонсоры помогают сохранить карты открытыми и выкладывать новые." },
     "about.sponsorCta": { en: "Become a sponsor", kk: "Демеуші болу", ru: "Стать спонсором" },
