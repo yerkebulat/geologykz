@@ -305,7 +305,7 @@ function spaMeta(rest, lang, S, sheetCount) {
   };
 }
 
-const SPA_LINKS = new Set(["/", "/about", "/about/made", "/sources", "/contribute", "/open-source", "/authors", "/maps"]);
+const SPA_LINKS = new Set(["/", "/about", "/about/made", "/sources", "/contribute", "/open-source", "/authors", "/maps", "/geology", "/geology/"]);
 
 async function renderSpa(env, request, rest, lang, ctxInfo) {
   const origin = new URL(request.url).origin;
