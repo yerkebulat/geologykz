@@ -3,11 +3,12 @@
    Everything is built from the public catalog at request time. No data is stored in git. */
 
 import { filterMaps } from "./catalog.js";
+import { GEOLOGY_PATH, geologyBody, geologyCopy } from "./geology.js";
 
 export const SITE = "https://kzgeology.com";
 const LANGS = ["en", "ru", "kk"];
 const OG_IMAGE = SITE + "/og.png";
-const SEO_V = "4"; // bump to drop cached pages after a template change
+const SEO_V = "5"; // bump to drop cached pages after a template change
 const SPA_PATHS = ["/", "/about", "/about/made", "/sources", "/contribute", "/open-source", "/authors"];
 const LOCALE = { en: "en_US", ru: "ru_RU", kk: "kk_KZ" };
 const CATALOG_TTL = 5 * 60 * 1000;
@@ -385,7 +386,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : ""}
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/source-serif-pro-semibold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/seo.css?v=1">
+<link rel="stylesheet" href="/seo.css?v=2">
 ${head}
 </head>
 <body>
@@ -615,6 +616,28 @@ function notFoundPage(lang) {
   return page({ lang, rest: "/maps", title: t + " · kzgeology", desc: t, ld: [], body, noindex: true });
 }
 
+
+function geologyPage(lang) {
+  const c = geologyCopy(lang);
+  const rest = GEOLOGY_PATH;
+  const cr = crumbs(lang, [
+    { name: "kzgeology", rest: "/", url: absUrl(lang, "/") },
+    { name: c.h1, rest, url: absUrl(lang, rest) },
+  ]);
+  const ld = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: c.h1,
+    description: c.desc,
+    inLanguage: lang,
+    url: absUrl(lang, rest),
+    isPartOf: { "@type": "WebSite", name: "kzgeology", url: SITE + "/" },
+    publisher: PUBLISHER,
+  };
+  const body = cr.html + geologyBody(lang, { esc, prefix: prefix(lang) });
+  return page({ lang, rest, title: c.title, desc: c.desc, ld: [ld, cr.ld], body });
+}
+
 /* ---------- sitemap and robots ---------- */
 
 function sitemapAll(rest, lastmod) {
@@ -634,11 +657,12 @@ async function buildSitemap(env) {
   const sheets = await loadSheets(env);
   let x = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">';
   for (const rest of SPA_PATHS) x += sitemapAll(rest, null);
+  x += sitemapAll(GEOLOGY_PATH, null);
   x += sitemapAll("/maps", cat.uploaded);
   for (const m of cat.maps) x += sitemapAll("/maps/" + String(m.id).toLowerCase(), cat.uploaded);
   for (const s of sheets.list) x += sitemapAll("/sheets/" + s.slug, sheets.uploaded);
   x += "</urlset>\n";
-  return { xml: x, urls: (SPA_PATHS.length + 1 + cat.maps.length + sheets.list.length) * LANGS.length };
+  return { xml: x, urls: (SPA_PATHS.length + 2 + cat.maps.length + sheets.list.length) * LANGS.length };
 }
 
 export function robotsBody(indexable) {
@@ -748,6 +772,14 @@ export async function seoRoute(request, env, ctx, path) {
   if (SPA_PATHS.includes(rest)) {
     if (!prefixed) return null; // English pages are served by the main handler through renderSpa
     return renderSpa(env, request, rest, lang);
+  }
+
+
+  if (rest === "/geology") {
+    return redirect((prefixed ? "/" + lang : "") + GEOLOGY_PATH + url.search);
+  }
+  if (rest === GEOLOGY_PATH) {
+    return cachedHtml(request, ctx, `${lang}/geology`, async () => geologyPage(lang));
   }
 
   if (rest === "/maps") {

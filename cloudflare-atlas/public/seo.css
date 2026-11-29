@@ -24,6 +24,7 @@ a{color:var(--text);text-underline-offset:2px}
 .sp h2{margin:2rem 0 .6rem;padding-top:1rem;border-top:1px solid var(--rule);font-family:var(--serif);font-weight:600;font-size:1.3rem;line-height:1.25;letter-spacing:-.01em;font-synthesis:none}
 .sp h3{margin:1.2rem 0 .3rem;font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.02em}
 .sp-lede{margin:0 0 1.2rem;font-size:1.05rem;max-width:40rem}
+.sp-article p{margin:0 0 1rem}
 .sp-note{margin:0 0 1rem;color:var(--muted);font-size:14px}
 .sp-facts{margin:0 0 1.3rem;border-top:1px solid var(--rule)}
 .sp-facts div{display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:.2rem 1rem;padding:.55rem 0;border-bottom:1px solid var(--rule);font-size:15px}
