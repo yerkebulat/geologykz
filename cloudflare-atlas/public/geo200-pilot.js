@@ -262,6 +262,7 @@
       meta.sheets.forEach((s) => { if (wanted.has(s.id) && !loaded.has(s.id)) addScan(s); });
       raiseHi();
       applyWantedVis();
+      if (window.atlasCompare && window.atlasCompare.sync) window.atlasCompare.sync();
     }
 
     async function load() {

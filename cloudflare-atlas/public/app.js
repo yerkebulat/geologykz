@@ -1276,8 +1276,15 @@
     };
     return pick('fill') || pick('line') || pick('point') || pick(null) || { c: '#a8a29e', g: '' };
   }
+  function compareIsOn() {
+    return !!(window.atlasCompare && window.atlasCompare.active && window.atlasCompare.active());
+  }
+  function compareLeftKey() {
+    return compareIsOn() ? window.atlasCompare.leftKey() : null;
+  }
   function applyKeyVis(k) {
-    const vis = layerHid.has(k) ? 'none' : 'visible';
+    const left = compareLeftKey();
+    const vis = (layerHid.has(k) || (left != null && k !== left)) ? 'none' : 'visible';
     let ids = keyLayers(k);
     if (isSheet(k)) ids = ids.concat(styleLayers().map(l => l.id).filter(id => id.startsWith(k + '-label')));
     ids.forEach(id => { try { map.setLayoutProperty(id, 'visibility', vis); } catch (e) {} });
@@ -1501,7 +1508,7 @@
   }
   function toggleHid(k) {
     if (layerHid.has(k)) layerHid.delete(k); else layerHid.add(k);
-    applyKeyVis(k); saveLayers(); renderActive();
+    applyKeyVis(k); saveLayers(); renderActive(); renderLegend();
     pulseSwatch(document.querySelector(actRowSel(k)));
     notifyProfileLayers();
   }
@@ -1763,22 +1770,23 @@
     return '<div class="layer-block">' + btn + '</div>';
   }
   function renderLegend() {
-    const shown = Object.values(ovs).filter(m => ovOn.has(m.id)).sort((a, b) => OV_ORDER[b.kind] - OV_ORDER[a.kind]);
-    activeKeys().filter(k => k.startsWith('m:')).forEach(k => { if (all[k.slice(2)]) shown.push(all[k.slice(2)]); });
-    const eqOn = !!(window.atlasEqazyna && window.atlasEqazyna.isOn());
-    const prOn = !!(window.atlasProcess && window.atlasProcess.anyOn && window.atlasProcess.anyOn());
-    const sheetOn = SHEET_KEYS.filter(k => { const g = sheetApi(k); return !!(g && g.isOn && g.isOn()); });
-    const pr = window.atlasProcess;
-    if (!shown.length && !eqOn && !prOn && !sheetOn.length && !fig1bOn && !itmOn) { $('legend').hidden = true; return; }
+    const shown = Object.values(ovs).filter(m => ovOn.has(m.id) && !layerHid.has('ov:' + m.id)).sort((a, b) => OV_ORDER[b.kind] - OV_ORDER[a.kind]);
+    activeKeys().filter(k => k.startsWith('m:') && !layerHid.has(k)).forEach(k => { if (all[k.slice(2)]) shown.push(all[k.slice(2)]); });
+    const eqOn = !!(window.atlasEqazyna && window.atlasEqazyna.isOn()) && !layerHid.has('eq');
+    const prOn = !!(window.atlasProcess && window.atlasProcess.isOn && ['pr:open', 'pr:auction', 'pr:pugfn'].some(k => window.atlasProcess.isOn(k.slice(3)) && !layerHid.has(k)));
+    const sheetOn = SHEET_KEYS.filter(k => { const g = sheetApi(k); return !!(g && g.isOn && g.isOn()) && !layerHid.has(k); });
+    const figShown = fig1bOn && !layerHid.has('fig1b');
+    const itmShown = itmOn && !layerHid.has('itm');
+    if (!shown.length && !eqOn && !prOn && !sheetOn.length && !figShown && !itmShown) { $('legend').hidden = true; return; }
     $('legend').hidden = false;
-    const extra = (eqOn ? 1 : 0) + (prOn ? 1 : 0) + sheetOn.length + (fig1bOn ? 1 : 0) + (itmOn ? 1 : 0);
-    $('legend-title').textContent = (shown.length + extra) === 1 ? (shown[0] ? pickName(shown[0], 'title') : (sheetOn[0] ? t('layer.' + sheetOn[0]) : (fig1bOn ? t('layer.orocline') : itmOn ? t('layer.itm') : t('layer.subsoil')))) : t('legend.title');
+    const extra = (eqOn ? 1 : 0) + (prOn ? 1 : 0) + sheetOn.length + (figShown ? 1 : 0) + (itmShown ? 1 : 0);
+    $('legend-title').textContent = (shown.length + extra) === 1 ? (shown[0] ? pickName(shown[0], 'title') : (sheetOn[0] ? t('layer.' + sheetOn[0]) : (figShown ? t('layer.orocline') : itmShown ? t('layer.itm') : t('layer.subsoil')))) : t('legend.title');
     let h = '';
     sheetOn.forEach(k => { const g = sheetApi(k); if (g && g.legendHtml) h += g.legendHtml() || ''; });
     if (prOn && window.atlasProcess.legendHtml) h += window.atlasProcess.legendHtml() || '';
     if (eqOn) h += (window.atlasEqazyna.legendHtml() || '');
-    if (fig1bOn) h += fig1bLegendHtml(!h && !shown.length);
-    if (itmOn) h += itmLegendHtml(!h && !shown.length);
+    if (figShown) h += fig1bLegendHtml(!h && !shown.length);
+    if (itmShown) h += itmLegendHtml(!h && !shown.length);
     shown.forEach(m => {
       if (shown.length > 1 || h) h += `<div class="lg-map">${esc(pickName(m, 'title'))}</div>`;
       h += legendRows(m, m.legend);
@@ -2694,12 +2702,15 @@
     if (step < 1) s += (m < 10 ? '0' : '') + m + '\u2032';
     return s + (isLat ? (v >= 0 ? t('dir.N') : t('dir.S')) : (v >= 0 ? t('dir.E') : t('dir.W')));
   }
+  let gridBoundsKey = '';
   function gridFeatures() {
     const b = map.getBounds();
-    const west = b.getWest(), east = b.getEast(), south = b.getSouth(), north = b.getNorth();
-    const spanX = east - west;
+    let west = b.getWest(), east = b.getEast(), south = b.getSouth(), north = b.getNorth();
+    const spanX = east - west, spanY = north - south;
     const feats = [];
     if (!(spanX > 0) || !isFinite(spanX)) return { type: 'FeatureCollection', features: feats };
+    west -= spanX * 0.25; east += spanX * 0.25;
+    if (isFinite(spanY) && spanY > 0) { south -= spanY * 0.25; north += spanY * 0.25; }
     const degPerPx = spanX / Math.max(1, map.getContainer().clientWidth);
     let step = GRID_STEPS[GRID_STEPS.length - 1];
     for (let i = 0; i < GRID_STEPS.length; i++) {
@@ -2736,18 +2747,29 @@
     }, before);
   }
   function gridUpdate() {
-    if (!gridOn || !map.isStyleLoaded()) return;
-    gridEnsure();
-    const src = map.getSource(GRID_SRC);
-    if (src) src.setData(gridFeatures());
+    if (!gridOn) return;
+    if (!map.getStyle()) return;
+    try {
+      if (!map.getSource(GRID_SRC) && !map.isStyleLoaded()) return;
+      const b = map.getBounds();
+      const key = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth(), map.getZoom()].map(n => Number(n).toFixed(5)).join(',');
+      if (key === gridBoundsKey && map.getSource(GRID_SRC)) return;
+      gridEnsure();
+      const src = map.getSource(GRID_SRC);
+      if (src && typeof src.setData === 'function') {
+        src.setData(gridFeatures());
+        gridBoundsKey = key;
+      }
+    } catch (e) {}
   }
   function setGrid(on) {
     gridOn = !!on;
     try { localStorage.setItem('atlas-grid-v1', gridOn ? '1' : '0'); } catch (e) {}
     const btn = $('grid-toggle');
     if (btn) { btn.setAttribute('aria-pressed', String(gridOn)); btn.classList.toggle('on', gridOn); }
-    if (gridOn) gridUpdate();
+    if (gridOn) { gridBoundsKey = ''; gridUpdate(); }
     else {
+      gridBoundsKey = '';
       ['atlas-grid-label', 'atlas-grid-line'].forEach(id => { if (map.getLayer(id)) map.removeLayer(id); });
       if (map.getSource(GRID_SRC)) map.removeSource(GRID_SRC);
     }
@@ -2766,7 +2788,9 @@
     btn.addEventListener('click', () => setGrid(!gridOn));
     placeToolBtn(btn);
     map.on('moveend', gridUpdate);
-    map.on('style.load', () => { if (gridOn) { gridEnsure(); gridUpdate(); } });
+    map.on('zoomend', gridUpdate);
+    map.on('idle', gridUpdate);
+    map.on('style.load', () => { if (gridOn) { gridBoundsKey = ''; try { gridEnsure(); gridUpdate(); } catch (e) {} } });
     if (gridOn) gridUpdate();
   }
 
@@ -3855,26 +3879,27 @@
         try { if (map2.getLayer('sat')) map2.setLayoutProperty('sat', 'visibility', 'visible'); } catch (e) {}
       }
       syncMap2Basemap();
-      if (rightKey === 'bm') return;
-      const ids = compareLayerIds(rightKey);
-      const layers = (st.layers || []).filter(l => ids.includes(l.id));
-      const srcIds = [...new Set(layers.map(l => l.source).filter(Boolean))];
-      srcIds.forEach(sid => {
-        if (map2.getSource(sid)) return;
-        const def = sourceDef(sid);
-        if (!def) return;
-        try { map2.addSource(sid, def); copiedSources.push(sid); } catch (e) {}
-      });
-      layers.forEach(l => {
-        if (map2.getLayer(l.id) || !map2.getSource(l.source)) return;
-        try {
-          const vis = layerHid.has(rightKey) ? 'none' : 'visible';
-          map2.addLayer(cloneLayer(l, vis), before && before.id);
-          copiedLayers.push(l.id);
-        } catch (e) {}
-      });
-      // Same band order on the compare copy as on the main map.
-      try { if (window.atlasLayerOrder) window.atlasLayerOrder.apply(map2, layerOrderCtx()); } catch (e) {}
+      if (rightKey !== 'bm') {
+        const ids = compareLayerIds(rightKey);
+        const layers = (st.layers || []).filter(l => ids.includes(l.id));
+        const srcIds = [...new Set(layers.map(l => l.source).filter(Boolean))];
+        srcIds.forEach(sid => {
+          if (map2.getSource(sid)) return;
+          const def = sourceDef(sid);
+          if (!def) return;
+          try { map2.addSource(sid, def); copiedSources.push(sid); } catch (e) {}
+        });
+        layers.forEach(l => {
+          if (map2.getLayer(l.id) || !map2.getSource(l.source)) return;
+          try {
+            const vis = layerHid.has(rightKey) ? 'none' : 'visible';
+            map2.addLayer(cloneLayer(l, vis), before && before.id);
+            copiedLayers.push(l.id);
+          } catch (e) {}
+        });
+        // Same band order on the compare copy as on the main map.
+        try { if (window.atlasLayerOrder) window.atlasLayerOrder.apply(map2, layerOrderCtx()); } catch (e) {}
+      }
       applyingRight = false;
       if (rightAgain && on) applyRight();
     }
@@ -4008,7 +4033,7 @@
       el.addEventListener('click', run);
     })(btn, () => setOn(!on));
     map.on('resize', () => { if (map2) { try { map2.resize(); } catch (e) {} sync2(); } });
-    window.atlasCompare = { active: () => on, setOn, refresh, map2: () => map2 };
+    window.atlasCompare = { active: () => on, setOn, refresh, sync: () => { if (on) applySides(); }, map2: () => map2, leftKey: () => leftKey };
   }
 
   // ---- bookmarks ---------------------------------------------------------
@@ -4715,7 +4740,7 @@
     applyBasemap();
     if (typeof initAtlasEqazyna === 'function') initAtlasEqazyna(map, { onUpdate: () => { syncList(); renderLegend(); }, coordLine });
     if (typeof initAtlasProcess === 'function') initAtlasProcess(map, { onUpdate: () => { syncList(); renderLegend(); } });
-    if (typeof initAtlasGeo200 === 'function') initAtlasGeo200(map, { onUpdate: () => { syncList(); renderLegend(); }, isVisible: k => !layerHid.has(k), applyVis: k => applyKeyVis(k) });
+    if (typeof initAtlasGeo200 === 'function') initAtlasGeo200(map, { onUpdate: () => { syncList(); renderLegend(); if (window.atlasCompare && window.atlasCompare.sync) window.atlasCompare.sync(); }, isVisible: k => !layerHid.has(k) && (compareLeftKey() == null || compareLeftKey() === k), applyVis: k => applyKeyVis(k) });
     const SPEC = (HASH && HASH.special) ? HASH.special : (SAVED_VIEW && Array.isArray(SAVED_VIEW.special) ? SAVED_VIEW.special : null);
     if (SPEC) {
       const has = k => SPEC.includes(k);
