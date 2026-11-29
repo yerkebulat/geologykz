@@ -521,7 +521,19 @@ a.about-cta-primary{color:var(--paper)}
 .about-people-authors{margin:0 0 .25rem}
 .about-people-authors li{font-size:1.35rem;font-weight:600;letter-spacing:-.01em}
 .about-block h2.about-thanks{margin:1.85rem 0 .7rem;padding-top:1rem;border-top:1px solid var(--rule);font-family:var(--serif);font-size:1.05rem;line-height:1.4;font-weight:400;font-style:italic;letter-spacing:0;text-transform:none;color:var(--text);font-synthesis:none}
+.about-embed{width:min(46rem,100%);margin:0 auto;padding:2.25rem 1.5rem 0}
+.about-embed-status{margin:0;color:var(--muted);font-size:15px}
+.about-block .about-embed h2{margin:2rem 0 .6rem;padding-top:1rem;border-top:1px solid var(--rule);font-family:var(--serif);font-weight:600;font-size:1.3rem;line-height:1.25;letter-spacing:-.01em;text-transform:none;color:var(--text);font-synthesis:none}
+.about-block .about-embed h3{margin:1.2rem 0 .3rem;padding:0;border:0;font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:.02em;text-transform:none;color:var(--muted)}
+.about-embed p{margin:0 0 1rem;font-size:16px;line-height:1.65}
+.about-embed .sp-lede{margin:0 0 1.2rem;font-size:1.05rem;max-width:40rem}
+.about-embed .sp-chips,.about-embed .sp-list{list-style:none;margin:0;padding:0}
+.about-embed .sp-chips{display:flex;flex-wrap:wrap;gap:.4rem}
+.about-embed .sp-chips a{display:inline-block;padding:.2rem .55rem;border:1px solid var(--rule);font-size:14px;text-decoration:none;font-variant-numeric:tabular-nums}
+.about-embed .sp-chips a:hover{border-color:var(--text)}
+.about-embed .sp-list li{padding:.25rem 0}
 @media (min-width:880px){
+  .about-embed{padding:2.75rem 1.75rem 0}
   .about-mast{display:grid;grid-template-columns:13.5rem minmax(0,42rem);column-gap:2.5rem;align-items:start;padding:2.75rem 1.75rem 0}
   .about-block h1{margin:0;padding-top:.12em;font-size:2.35rem}
   .about-plate figcaption{padding:.85rem 1.75rem 0}
@@ -532,6 +544,7 @@ a.about-cta-primary{color:var(--paper)}
   .about-nav nav{gap:13px}
   .about-nav nav a{font-size:12.5px}
   .about-mast{padding:1.6rem 1.1rem 0}
+  .about-embed{padding:1.6rem 1.1rem 0}
   .about-plate figcaption{padding:.65rem 1.1rem 0;font-size:12px}
   .about-block h1{font-size:1.85rem}
   .about-col p,.about-lead,.about-inventory .t{font-size:15.5px}

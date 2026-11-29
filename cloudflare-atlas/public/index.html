@@ -18,7 +18,7 @@
 <link rel="preload" href="/fonts/source-serif-pro-semibold.woff2" as="font" type="font/woff2" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css" rel="stylesheet">
-<link href="/style.css?v=cf39" rel="stylesheet">
+<link href="/style.css?v=cf40" rel="stylesheet">
 </head>
 <body>
 <header class="topbar">
@@ -111,8 +111,8 @@
       <a href="/contribute" data-about="contribute" data-i18n="nav.contribute">Contribute</a>
       <a href="/open-source" data-about="code" data-i18n="nav.code">Open source</a>
       <a href="/authors" data-about="authors" data-i18n="nav.authors">Authors</a>
-      <a href="/geology/" data-i18n="nav.geology">Geology</a>
-      <a href="/maps" data-i18n="nav.maps">All maps</a>
+      <a href="/about/geology" data-about="geology" data-i18n="nav.geology">Geology</a>
+      <a href="/about/maps" data-about="maps" data-i18n="nav.maps">All maps</a>
     </nav>
     <a href="/about#support" class="about-nav-sponsor" data-support data-i18n="nav.sponsor">Sponsor</a>
   </div>
@@ -299,6 +299,18 @@
         </div>
       </div>
     </section>
+
+    <section class="about-block" id="about-geology" data-path="/about/geology">
+      <div class="about-embed" id="about-geology-embed">
+        <p class="about-embed-status" data-i18n="about.loading">Loading.</p>
+      </div>
+    </section>
+
+    <section class="about-block" id="about-maps" data-path="/about/maps">
+      <div class="about-embed" id="about-maps-embed">
+        <p class="about-embed-status" data-i18n="about.loading">Loading.</p>
+      </div>
+    </section>
   </div>
 </article>
 
@@ -311,11 +323,11 @@
 <script src="/geo200-pilot.js?v=cf7"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <script src="/config.js"></script>
-<script src="/i18n.js?v=cf24"></script>
+<script src="/i18n.js?v=cf25"></script>
 <script src="/vsegei_decode.js?v=1"></script>
 <script src="/legend200.js?v=3"></script>
 <script src="/donate.js?v=cf11"></script>
-<script src="/about.js?v=cf16"></script>
+<script src="/about.js?v=cf17"></script>
 <script src="/app.js?v=cf44"></script>
 <script src="/print.js?v=cf5"></script>
 </body>

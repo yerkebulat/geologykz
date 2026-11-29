@@ -9,7 +9,8 @@ export const SITE = "https://kzgeology.com";
 const LANGS = ["en", "ru", "kk"];
 const OG_IMAGE = SITE + "/og.png";
 const SEO_V = "6"; // bump to drop cached pages after a template change
-const SPA_PATHS = ["/", "/about", "/about/made", "/sources", "/contribute", "/open-source", "/authors"];
+const SPA_PATHS = ["/", "/about", "/about/made", "/about/geology", "/about/maps", "/sources", "/contribute", "/open-source", "/authors"];
+const SITEMAP_SPA_PATHS = SPA_PATHS.filter((p) => p !== "/about/geology" && p !== "/about/maps");
 const LOCALE = { en: "en_US", ru: "ru_RU", kk: "kk_KZ" };
 const CATALOG_TTL = 5 * 60 * 1000;
 
@@ -241,8 +242,8 @@ async function loadSheets(env) {
 
 /* ---------- shared head tags ---------- */
 
-function headTags({ lang, title, desc, rest, ogType, extra }) {
-  const url = absUrl(lang, rest);
+function headTags({ lang, title, desc, rest, ogType, extra, url }) {
+  url = url || absUrl(lang, rest);
   let h = "";
   h += `<meta name="description" content="${esc(desc)}">`;
   h += `<link rel="canonical" href="${esc(url)}">`;
@@ -282,6 +283,15 @@ function spaMeta(rest, lang, S, sheetCount) {
       ld: [{ "@context": "https://schema.org", "@type": "WebSite", name: "kzgeology", url: SITE + "/", description: desc, inLanguage: LANGS, publisher: PUBLISHER }],
     };
   }
+  if (rest === "/about/geology") {
+    const c = geologyCopy(lang);
+    const url = absUrl(lang, GEOLOGY_PATH);
+    return { title: c.title, desc: c.desc, type: "website", canonical: url, ld: [] };
+  }
+  if (rest === "/about/maps") {
+    const url = absUrl(lang, "/maps");
+    return { title: tr("mapsTitle", lang) + " · kzgeology", desc: tr("mapsTitle", lang), type: "website", canonical: url, ld: [] };
+  }
   const h1 = sv(S, pageKey, lang) || pageKey;
   const title = h1 + " · kzgeology";
   const descKey = { "/about": "about.lead", "/about/made": "made.body", "/sources": "src.lead", "/contribute": "contrib.lead", "/open-source": "code.lead" }[rest];
@@ -305,7 +315,7 @@ function spaMeta(rest, lang, S, sheetCount) {
   };
 }
 
-const SPA_LINKS = new Set(["/", "/about", "/about/made", "/sources", "/contribute", "/open-source", "/authors", "/maps", "/geology", "/geology/"]);
+const SPA_LINKS = new Set(["/", "/about", "/about/made", "/about/geology", "/about/maps", "/sources", "/contribute", "/open-source", "/authors", "/maps", "/geology", "/geology/"]);
 
 async function renderSpa(env, request, rest, lang, ctxInfo) {
   const origin = new URL(request.url).origin;
@@ -314,8 +324,19 @@ async function renderSpa(env, request, rest, lang, ctxInfo) {
   const meta = spaMeta(rest, lang, S, sh && sh.list.length);
   const asset = await env.ASSETS.fetch(new Request(new URL("/", request.url)));
   const extra = meta.ld.map(ldJson).join("");
-  const head = headTags({ lang, title: meta.title, desc: meta.desc, rest, ogType: meta.type, extra });
+  const head = headTags({ lang, title: meta.title, desc: meta.desc, rest, ogType: meta.type, extra, url: meta.canonical });
   const t = (key) => sv(S, key, lang);
+  let geologyHtml = "";
+  let mapsHtml = "";
+  if (rest === "/about/geology") {
+    geologyHtml = geologyBody(lang, { esc, prefix: prefix(lang) });
+  }
+  if (rest === "/about/maps") {
+    try {
+      const cat = await loadCatalog(env);
+      if (cat && sh) mapsHtml = mapsBody(lang, cat, sh);
+    } catch (e) {}
+  }
   let rw = new HTMLRewriter()
     .on("html", {
       element(el) {
@@ -334,7 +355,21 @@ async function renderSpa(env, request, rest, lang, ctxInfo) {
         else el.setInnerContent(inner, { html: true });
       },
     })
-    .on("head", { element(el) { el.append(head, { html: true }); } });
+    .on("head", { element(el) { el.append(head, { html: true }); } })
+    .on("#about-geology-embed", {
+      element(el) {
+        if (!geologyHtml) return;
+        el.setAttribute("data-embed-lang", lang);
+        el.setInnerContent(geologyHtml, { html: true });
+      },
+    })
+    .on("#about-maps-embed", {
+      element(el) {
+        if (!mapsHtml) return;
+        el.setAttribute("data-embed-lang", lang);
+        el.setInnerContent(mapsHtml, { html: true });
+      },
+    });
   if (lang !== "en") {
     rw = rw
       .on("[data-i18n]", {
@@ -571,16 +606,11 @@ function zoneOf(id) {
   return String(id).split("_")[0].split("-").slice(0, 2).join("-");
 }
 
-function indexPage(lang, cat, sheets) {
-  const rest = "/maps";
+function mapsBody(lang, cat, sheets) {
+  const p = prefix(lang);
   const title = tr("mapsTitle", lang);
   const desc = tr("mapsDesc", lang, { l: cat.maps.length, n: sheets.list.length });
-  const p = prefix(lang);
-  const cr = crumbs(lang, [
-    { name: "kzgeology", rest: "/", url: absUrl(lang, "/") },
-    { name: tr("maps", lang), rest },
-  ]);
-  let body = cr.html + `<h1>${esc(title)}</h1><p class="sp-lede">${esc(desc)}</p>`;
+  let body = `<h1>${esc(title)}</h1><p class="sp-lede">${esc(desc)}</p>`;
   body += `<h2>${esc(tr("layers", lang))}</h2>`;
   for (const g of cat.groups) {
     if (!g.maps.length) continue;
@@ -600,6 +630,18 @@ function indexPage(lang, cat, sheets) {
   for (const [z, list] of zones) {
     body += `<h3>${esc(z)}</h3><ul class="sp-chips">` + list.map((s) => `<li><a href="${esc(p + "/sheets/" + s.slug)}">${esc(s.id)}</a></li>`).join("") + "</ul>";
   }
+  return body;
+}
+
+function indexPage(lang, cat, sheets) {
+  const rest = "/maps";
+  const title = tr("mapsTitle", lang);
+  const desc = tr("mapsDesc", lang, { l: cat.maps.length, n: sheets.list.length });
+  const cr = crumbs(lang, [
+    { name: "kzgeology", rest: "/", url: absUrl(lang, "/") },
+    { name: tr("maps", lang), rest },
+  ]);
+  const body = cr.html + mapsBody(lang, cat, sheets);
   const ld = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
@@ -663,13 +705,13 @@ async function buildSitemap(env) {
   const cat = await loadCatalog(env);
   const sheets = await loadSheets(env);
   let x = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">';
-  for (const rest of SPA_PATHS) x += sitemapAll(rest, null);
+  for (const rest of SITEMAP_SPA_PATHS) x += sitemapAll(rest, null);
   x += sitemapAll(GEOLOGY_PATH, null);
   x += sitemapAll("/maps", cat.uploaded);
   for (const m of cat.maps) x += sitemapAll("/maps/" + String(m.id).toLowerCase(), cat.uploaded);
   for (const s of sheets.list) x += sitemapAll("/sheets/" + s.slug, sheets.uploaded);
   x += "</urlset>\n";
-  return { xml: x, urls: (SPA_PATHS.length + 2 + cat.maps.length + sheets.list.length) * LANGS.length };
+  return { xml: x, urls: (SITEMAP_SPA_PATHS.length + 2 + cat.maps.length + sheets.list.length) * LANGS.length };
 }
 
 export function robotsBody(indexable) {

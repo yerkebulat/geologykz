@@ -2,6 +2,8 @@
   var ROUTES = {
     "/about": "about",
     "/about/made": "about-made",
+    "/about/geology": "about-geology",
+    "/about/maps": "about-maps",
     "/sources": "about-sources",
     "/contribute": "about-contribute",
     "/open-source": "about-code",
@@ -10,6 +12,8 @@
   var TITLES = {
     "/about": "About",
     "/about/made": "How it's made",
+    "/about/geology": "Geology",
+    "/about/maps": "All maps",
     "/sources": "Sources",
     "/contribute": "Contribute",
     "/open-source": "Open source",
@@ -18,10 +22,16 @@
   var TITLE_KEYS = {
     "/about": "about.h1",
     "/about/made": "made.h1",
+    "/about/geology": "nav.geology",
+    "/about/maps": "nav.maps",
     "/sources": "src.h1",
     "/contribute": "contrib.h1",
     "/open-source": "code.h1",
     "/authors": "authors.h1"
+  };
+  var EMBED_SRC = {
+    "/about/geology": "/geology/",
+    "/about/maps": "/maps"
   };
   var HANDLERS = [
     "scrollZoom", "boxZoom", "dragRotate", "dragPan",
@@ -132,6 +142,57 @@
       })(nodes[i]);
     }
   }
+
+  function embedLang() {
+    var lang = (document.documentElement.lang || "").slice(0, 2);
+    return lang === "kk" || lang === "ru" ? lang : "en";
+  }
+  function rewriteEmbedLinks(box) {
+    var links = box.querySelectorAll("a[href]");
+    for (var i = 0; i < links.length; i++) {
+      var href = links[i].getAttribute("href") || "";
+      var path = (href.split("?")[0].split("#")[0].replace(LANG_PATH, "")) || "/";
+      if (path === "/maps") links[i].setAttribute("href", langBase() + "/about/maps");
+    }
+  }
+  function fillEmbed(path) {
+    var srcPath = EMBED_SRC[path];
+    var id = ROUTES[path];
+    var box = id ? $(id + "-embed") : null;
+    if (!srcPath || !box) return;
+    var lang = embedLang();
+    if (box.getAttribute("data-embed-lang") === lang && box.querySelector("h1")) {
+      rewriteEmbedLinks(box);
+      return;
+    }
+    var status = (window.atlasI18n && window.atlasI18n.t) ? window.atlasI18n.t("about.loading") : "Loading.";
+    box.setAttribute("aria-busy", "true");
+    if (!box.querySelector("h1")) box.innerHTML = '<p class="about-embed-status"></p>';
+    var st = box.querySelector(".about-embed-status");
+    if (st) st.textContent = status;
+    fetch(langBase() + srcPath, { credentials: "same-origin" }).then(function (res) {
+      if (!res.ok) throw new Error(String(res.status));
+      return res.text();
+    }).then(function (html) {
+      if (pathOf() !== path) return;
+      var doc = new DOMParser().parseFromString(html, "text/html");
+      var root = doc.querySelector("article.sp-article") || doc.querySelector("main.sp");
+      if (!root) throw new Error("empty");
+      var crumb = root.querySelector(".sp-crumb");
+      if (crumb) crumb.remove();
+      box.innerHTML = root.innerHTML;
+      box.setAttribute("data-embed-lang", lang);
+      box.setAttribute("aria-busy", "false");
+      rewriteEmbedLinks(box);
+    }).catch(function () {
+      if (pathOf() !== path) return;
+      var err = (window.atlasI18n && window.atlasI18n.t) ? window.atlasI18n.t("about.loadError") : "This page could not be loaded.";
+      box.innerHTML = '<p class="about-embed-status"></p>';
+      box.querySelector(".about-embed-status").textContent = err;
+      box.removeAttribute("data-embed-lang");
+      box.setAttribute("aria-busy", "false");
+    });
+  }
   function showSection(path) {
     var id = ROUTES[path];
     var blocks = document.querySelectorAll(".about-block");
@@ -158,6 +219,7 @@
       runCounts(target);
     }
     requestAnimationFrame(function () { requestAnimationFrame(enter); });
+    fillEmbed(path);
   }
   function scrollSupport() {
     var scroller = document.querySelector(".about-wrap");
@@ -268,5 +330,16 @@
     var start = pathOf();
     if (ROUTES[start]) goTo(start, false, hashOf());
     else hidePages();
+    if (window.atlasI18n && window.atlasI18n.onChange) {
+      window.atlasI18n.onChange(function () {
+        var p = pathOf();
+        if (EMBED_SRC[p]) {
+          var box = $(ROUTES[p] + "-embed");
+          if (box) box.removeAttribute("data-embed-lang");
+          fillEmbed(p);
+          setTitle(p);
+        }
+      });
+    }
   });
 })();

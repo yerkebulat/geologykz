@@ -300,6 +300,8 @@
     "about.itemStruct": { en: "Structural, mineral, and geoenvironmental layers", kk: "Құрылымдық, кендік және геоэкологиялық қабаттар", ru: "Структурные, минеральные и геоэкологические слои" },
     "about.itemSubsoil": { en: "Official subsoil-use and licence data", kk: "Жер қойнауын пайдалану мен лицензиялардың ресми деректері", ru: "Официальные данные о недропользовании и лицензиях" },
     "about.geologyLink": { en: "A short overview of the <a href=\"/geology/\">geology of Kazakhstan</a> is also on this site.", kk: "Бұл сайтта <a href=\"/kk/geology/\">Қазақстан геологиясы</a> туралы қысқаша шолу да бар.", ru: "На сайте также есть краткий обзор <a href=\"/ru/geology/\">геологии Казахстана</a>." },
+    "about.loading": { en: "Loading.", kk: "Жүктелуде.", ru: "Загрузка." },
+    "about.loadError": { en: "This page could not be loaded.", kk: "Бұл бетті жүктеу мүмкін болмады.", ru: "Не удалось загрузить страницу." },
     "about.support": { en: "Support the project", kk: "Жобаны қолдау", ru: "Поддержать проект" },
     "about.supportBody": { en: "kzgeology is a non-profit project and is free for everyone. Sponsors help keep the maps free and bring new ones online.", kk: "kzgeology: коммерциялық емес жоба, барлығына тегін. Демеушілер карталардың тегін қалуын және жаңаларын қосуды қолдайды.", ru: "kzgeology: некоммерческий проект, бесплатный для всех. Спонсоры помогают сохранить карты открытыми и выкладывать новые." },
     "about.sponsorCta": { en: "Become a sponsor", kk: "Демеуші болу", ru: "Стать спонсором" },
@@ -422,7 +424,7 @@
     });
   }
 
-  var SPA_PAGES = { '/': 1, '/about': 1, '/about/made': 1, '/sources': 1, '/contribute': 1, '/open-source': 1, '/authors': 1 };
+  var SPA_PAGES = { '/': 1, '/about': 1, '/about/made': 1, '/about/geology': 1, '/about/maps': 1, '/sources': 1, '/contribute': 1, '/open-source': 1, '/authors': 1 };
   var LANG_PATH = /^\/(ru|kk)(?=\/|$)/;
 
   function publicSite() {
