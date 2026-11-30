@@ -95,7 +95,7 @@
     }
   }
   applySiteChrome();
-  const cfg = await (await fetch('/maps.json?v=md6', { credentials: 'same-origin' })).json();
+  const cfg = await (await fetch('/maps.json?v=md7', { credentials: 'same-origin' })).json();
   const all = {};
   const ovs = {};
   cfg.groups.forEach(g => {
@@ -707,6 +707,7 @@
       if (p.n) h += `<div class="pp-l">${esc(pickName(p, 'n') || p.n)}</div>`;
       const num = v => (v === 0 || v) ? (typeof v === 'number' ? v.toLocaleString('en-US', { maximumFractionDigits: 1 }) : String(v)) : '';
       h += kv(t('kv.type'), p.typ) + kv(t('kv.status'), p.st) + kv(t('kv.commodities'), p.comm);
+      h += kv(t('kv.source'), p.src);
       h += kv(t('kv.location'), p.loc) + kv(t('kv.operator'), p.op) + kv(t('kv.capacity'), p.cap);
       h += kv(t('kv.year'), p.year);
       h += kv(t('kv.age'), p.age) + kv(t('kv.tract'), p.tract) + kv(t('kv.basin'), p.basin);
@@ -1411,7 +1412,7 @@
   }
   let actSeen = new Set();
   // Deposit search: only point overlays of deposits, occurrences, and similar layers.
-  const SEARCH_IDS = ['mineral-kz-deposits', 'kz-mineral-deposits'];
+  const SEARCH_IDS = ['mineral-kz-deposits', 'kz-mineral-deposits', 'usgs-mineral-deposits'];
   const SEARCH_TITLE = /deposit|occurrence|prospect|facilit|potash|coal|copper/i;
   const searchOpen = new Set();
   const searchQuery = new Map();
