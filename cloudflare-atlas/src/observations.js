@@ -300,7 +300,7 @@ h1{font-size:20px;margin:0 0 4px}.sub{color:#78716c;font-size:13px;margin:0 0 20
 .body{white-space:pre-wrap;margin:2px 0 0}
 .interp{color:#78716c;font-size:13px}
 .photos{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
-.photos img{width:120px;height:90px;object-fit:cover;border-radius:8px;border:1px solid #e7e5e4;background:#f5f5f4}
+.photos img{width:120px;height:90px;object-fit:cover;border-radius:8px;border:1px solid #e7e5e4;background:#f5f5f4;cursor:pointer}
 .actions{display:flex;gap:8px;margin-top:12px}
 button{font:inherit;font-size:13px;padding:7px 14px;border-radius:9px;border:1px solid #e7e5e4;background:#fff;cursor:pointer}
 .approve{border-color:#1c1917;background:#1c1917;color:#fff}
@@ -308,21 +308,34 @@ button{font:inherit;font-size:13px;padding:7px 14px;border-radius:9px;border:1px
 button:disabled{opacity:.5;cursor:default}
 .err{color:#b91c1c;font-size:13px;margin:8px 0 0}
 .empty{color:#78716c}
+.lb{position:fixed;inset:0;background:rgba(20,18,16,.82);z-index:50}
+.lb[hidden]{display:none}
+.lb-stage{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;padding:56px 16px}
+.lb-img{max-width:100%;max-height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none;transform-origin:center;transition:opacity .16s ease;cursor:grab}
+.lb-img.fading{opacity:0}
+.lb-x{position:absolute;top:14px;right:14px;z-index:3;width:40px;height:40px;padding:0;border:1px solid rgba(250,250,249,.3);border-radius:10px;background:rgba(28,25,23,.55);color:#fafaf9;font:inherit;font-size:24px;line-height:1;cursor:pointer}
+.lb-x:hover{background:rgba(28,25,23,.8)}
+.lb-p,.lb-n{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:40px;height:56px;padding:0;border:0;background:rgba(28,25,23,.45);color:#fff;font:inherit;font-size:26px;line-height:1;cursor:pointer}
+.lb-p{left:0;border-radius:0 10px 10px 0}.lb-n{right:0;border-radius:10px 0 0 10px}
+.lb-p:hover,.lb-n:hover{background:rgba(28,25,23,.7)}
 </style></head><body><div class="wrap">
 <h1>Pending observations</h1><p class="sub">Approve to publish on the public map, or reject to discard.</p>
 <div id="list"><p class="empty">Loading...</p></div>
 </div>
+<div id="lb" class="lb" hidden><button class="lb-x" id="lb-x" aria-label="Close">&times;</button><button class="lb-p" id="lb-p" aria-label="Previous">&lsaquo;</button><button class="lb-n" id="lb-n" aria-label="Next">&rsaquo;</button><div class="lb-stage" id="lb-stage"><img class="lb-img" id="lb-img" alt="" draggable="false"></div></div>
 <script>
 (function(){
   var list=document.getElementById('list');
+  var photoMap={};
   function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function load(){
     fetch('/__obs/pending',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(d){
       var places=d.places||[];
       if(!places.length){list.innerHTML='<p class="empty">No pending places.</p>';return;}
       list.innerHTML=places.map(function(p){
-        var photos=(p.photos||[]).map(function(ph){
-          return '<img src="'+esc(ph.url)+'" alt="" loading="lazy">';
+        photoMap[p.id]=(p.photos||[]).map(function(ph){return ph.url;});
+        var photos=(p.photos||[]).map(function(ph,i){
+          return '<img src="'+esc(ph.url)+'" alt="" loading="lazy" data-photo="'+i+'">';
         }).join('');
         return '<div class="place" data-id="'+esc(p.id)+'">'+
           '<h2><span class="sw" style="background:#6a6864"></span>'+esc(p.n)+'</h2>'+
@@ -351,6 +364,66 @@ button:disabled{opacity:.5;cursor:default}
     var place=b.closest('.place');var errEl=place.querySelector('.err');
     act(place.getAttribute('data-id'),b.getAttribute('data-act'),b,errEl);
   });
+  list.addEventListener('click',function(e){
+    var img=e.target.closest('img[data-photo]');if(!img)return;
+    var place=img.closest('.place');if(!place)return;
+    var urls=photoMap[place.getAttribute('data-id')]||[];
+    if(urls.length)lbOpen(urls,Number(img.getAttribute('data-photo')));
+  });
+  var lb=document.getElementById('lb'),lbImg=document.getElementById('lb-img'),lbStage=document.getElementById('lb-stage');
+  var lbUrls=[],lbIdx=0,lbScale=1,lbTx=0,lbTy=0;
+  var lbPointers={},lbPinch=null,lbLastTap=0;
+  function lbApply(){lbImg.style.transform='translate('+lbTx+'px,'+lbTy+'px) scale('+lbScale+')';}
+  function lbReset(){lbScale=1;lbTx=0;lbTy=0;lbApply();}
+  function lbToggle(){if(lbScale>1){lbReset();}else{lbScale=2.5;lbTx=0;lbTy=0;lbApply();}}
+  function lbPts(){var a=[];for(var k in lbPointers){a.push(lbPointers[k]);}return a;}
+  function lbRender(){
+    var photo=lbUrls[lbIdx];if(!photo)return;
+    document.getElementById('lb-p').hidden=lbUrls.length<2;
+    document.getElementById('lb-n').hidden=lbUrls.length<2;
+    lbReset();
+    lbImg.classList.add('fading');
+    setTimeout(function(){lbImg.src=photo;lbImg.onload=function(){lbImg.classList.remove('fading');};lbImg.onerror=function(){lbImg.classList.remove('fading');};},120);
+  }
+  function lbOpen(urls,i){lbUrls=urls;lbIdx=Math.max(0,Math.min(urls.length-1,i||0));lb.hidden=false;lbRender();}
+  function lbClose(){lb.hidden=true;lbUrls=[];lbIdx=0;lbReset();}
+  function lbStep(d){lbIdx=(lbIdx+d+lbUrls.length)%lbUrls.length;lbRender();}
+  lb.addEventListener('click',function(e){
+    if(e.target===lb){lbClose();return;}
+    if(e.target.closest('#lb-x')){lbClose();return;}
+    if(e.target.closest('#lb-p')){lbStep(-1);return;}
+    if(e.target.closest('#lb-n')){lbStep(1);return;}
+    if(e.target.closest('#lb-img')){return;}
+    if(e.target===lbStage){lbClose();return;}
+  });
+  lbStage.addEventListener('pointerdown',function(e){
+    if(e.button!=null&&e.button!==0)return;
+    lbPointers[e.pointerId]={x:e.clientX,y:e.clientY};
+    if(lbStage.setPointerCapture){lbStage.setPointerCapture(e.pointerId);}
+    var n=Object.keys(lbPointers).length;
+    if(n===1){var now=Date.now();if(now-lbLastTap<300){lbLastTap=0;lbToggle();}else{lbLastTap=now;}}
+    if(n===2){var a=lbPts();lbPinch={d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),s:lbScale};}
+  });
+  lbStage.addEventListener('pointermove',function(e){
+    if(!lbPointers[e.pointerId])return;
+    var old=lbPointers[e.pointerId];
+    var a=lbPts();
+    if(a.length===2){
+      lbPointers[e.pointerId]={x:e.clientX,y:e.clientY};
+      a=lbPts();
+      var d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
+      if(lbPinch){var ns=Math.min(6,Math.max(1,lbPinch.s*d/lbPinch.d));if(ns!==lbScale){lbScale=ns;lbApply();}}
+    }else if(a.length===1&&lbScale>1){
+      lbTx+=e.clientX-old.x;lbTy+=e.clientY-old.y;
+      lbPointers[e.pointerId]={x:e.clientX,y:e.clientY};
+      lbApply();
+    }
+  });
+  function lbUp(e){delete lbPointers[e.pointerId];lbPinch=null;if(lbScale<1){lbScale=1;lbApply();}}
+  lbStage.addEventListener('pointerup',lbUp);
+  lbStage.addEventListener('pointercancel',lbUp);
+  lbStage.addEventListener('wheel',function(e){e.preventDefault();var f=e.deltaY<0?1.1:1/1.1;var ns=Math.min(6,Math.max(1,lbScale*f));if(ns!==lbScale){lbScale=ns;lbApply();}},{passive:false});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!lb.hidden){lbClose();}});
   load();
 })();
 </script></body></html>`;
