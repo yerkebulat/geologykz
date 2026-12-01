@@ -1,6 +1,7 @@
 import { EmailMessage } from "cloudflare:email";
 import { isPaleoPath, filterMaps } from "./catalog.js";
 import { seoRoute, renderSpa, robotsBody, SPA_PATHS } from "./seo.js";
+import { handleObs } from "./observations.js";
 
 /* Same app for the public site and the password-gated atlas.
    Data is served from R2 (processed layers and PMTiles only). */
@@ -147,7 +148,8 @@ async function validSession(req, secret) {
   return safeEqual(sig, await hmac(secret, exp));
 }
 
-function loginPage(msg, status = 401) {
+function loginPage(msg, status = 401, next = "") {
+  const safeNext = next === "/__obs/admin" ? next : "";
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Atlas</title>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="48x48" href="/icon-48.png">
@@ -170,7 +172,7 @@ form{display:flex;gap:8px}input{flex:1;min-width:0;padding:11px 14px;border:1px 
 <button type="button" data-lang="ru" aria-pressed="false">РУ</button>
 </div>
 <h1>Atlas</h1><p id="lead">Private. Enter the password to continue.</p>
-<form method="post" action="/__auth/login"><input type="password" name="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Password" required autofocus><button type="submit">Enter</button></form>${msg ? `<p class="e" id="err">Wrong password.</p>` : ""}</div>
+<form method="post" action="/__auth/login"><input type="password" name="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Password" required autofocus>${safeNext ? `<input type="hidden" name="next" value="${safeNext}">` : ""}<button type="submit">Enter</button></form>${msg ? `<p class="e" id="err">Wrong password.</p>` : ""}</div>
 <script>(function(){
 var STR={en:{lead:"Private. Enter the password to continue.",password:"Password",enter:"Enter",wrong:"Wrong password.",lang:"Language"},kk:{lead:"Жабық бөлім. Жалғастыру үшін құпиясөзді енгізіңіз.",password:"Құпиясөз",enter:"Кіру",wrong:"Құпиясөз қате.",lang:"Тіл"},ru:{lead:"Закрытый раздел. Введите пароль, чтобы продолжить.",password:"Пароль",enter:"Войти",wrong:"Неверный пароль.",lang:"Язык"}};
 var KEY="kzgeology-lang";
@@ -259,6 +261,7 @@ function cacheFor(key) {
     return "private, max-age=31536000, immutable";
   }
   if (key === "maps.json") return "private, max-age=300";
+  if (key.endsWith("observations.json")) return "private, max-age=60, must-revalidate";
   if (PUBLIC_DOCS.has(key.replace(/^\/+/, ""))) return "public, max-age=86400";
   return "private, max-age=86400";
 }
@@ -298,6 +301,7 @@ async function serveR2(env, key, request, indexable, typeKey = key) {
   const k = String(key || "").replace(/^\/+/, "");
   const tk = String(typeKey || "").replace(/^\/+/, "");
   if (k.startsWith("inbox/") || tk.startsWith("inbox/")) return deny(404, "Not found");
+  if (k.startsWith("observations/") || tk.startsWith("observations/") || k.includes("observations/pending") || tk.includes("observations/pending")) return deny(404, "Not found");
   const obj = await env.TILES.head(key);
   if (!obj) return deny(404, "Not found");
   const size = obj.size;
@@ -577,18 +581,22 @@ export default {
     if (isAtlas && path === "/__auth/login" && request.method === "POST") {
       if (!secret) return deny(503, "Atlas is not configured.");
       let pw = "";
+      let next = "";
       try {
         const ct = request.headers.get("content-type") || "";
         if (ct.includes("application/x-www-form-urlencoded")) {
-          pw = new URLSearchParams(await request.text()).get("password") || "";
+          const q = new URLSearchParams(await request.text());
+          pw = q.get("password") || "";
+          next = q.get("next") || "";
         } else {
           const f = await request.formData();
           pw = String(f.get("password") || "");
+          next = String(f.get("next") || "");
         }
       } catch (e) {}
       if (!pw || !(await checkPassword(pw, secret))) {
         await new Promise((r) => setTimeout(r, 800));
-        return loginPage("Wrong password.");
+        return loginPage("Wrong password.", 401, next);
       }
       const exp = String(Math.floor(Date.now() / 1000) + MAX_AGE);
       const token = exp + "." + (await hmac(secret, exp));
@@ -597,7 +605,7 @@ export default {
         headers: {
           ...SECURITY,
           ...NOINDEX,
-          Location: "/",
+          Location: next === "/__obs/admin" ? "/__obs/admin" : "/",
           "Cache-Control": "no-store",
           "Set-Cookie": `${COOKIE}=${token}; Path=/; Max-Age=${MAX_AGE}; HttpOnly; Secure; SameSite=Lax`,
         },
@@ -625,6 +633,23 @@ export default {
       if (request.method !== "POST") return deny(404, "Not found");
       if (isAtlas && !session) return deny(401, "Unauthorized");
       return handleDonate(request, env, isAtlas, headersOut);
+    }
+
+    if (path === "/__obs" || path.startsWith("/__obs/")) {
+      return handleObs(request, env, ctx, {
+        isAtlas,
+        session,
+        headersOut,
+        path,
+        url,
+        rateLimit,
+        verifyTurnstile,
+        refererAllowed,
+        jsonRes,
+        deny,
+        cleanField,
+        loginPage,
+      });
     }
 
     const docKey = path.replace(/^\/+/, "");
