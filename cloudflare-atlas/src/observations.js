@@ -288,6 +288,7 @@ const ADMIN_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <title>Pending observations</title>
+<link rel="icon" type="image/png" sizes="48x48" href="/icon-48.png">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <style>
 body{margin:0;background:#fafaf9;color:#1c1917;font:14px/1.5 Inter,system-ui,sans-serif}
