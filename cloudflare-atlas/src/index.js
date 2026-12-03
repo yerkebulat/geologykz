@@ -2,6 +2,7 @@ import { EmailMessage } from "cloudflare:email";
 import { isPaleoPath, filterMaps } from "./catalog.js";
 import { seoRoute, renderSpa, robotsBody, SPA_PATHS } from "./seo.js";
 import { handleObs } from "./observations.js";
+import { emailRaw } from "./email.js";
 
 /* Same app for the public site and the password-gated atlas.
    Data is served from R2 (processed layers and PMTiles only). */
@@ -406,26 +407,6 @@ async function verifyTurnstile(token, env, ip) {
   }
 }
 
-function rfc2047(s) {
-  const bytes = enc.encode(String(s || ""));
-  let bin = "";
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return "=?UTF-8?B?" + btoa(bin) + "?=";
-}
-
-function donateEmailRaw(from, to, subject, body) {
-  return [
-    "From: " + from,
-    "To: " + to,
-    "Subject: " + rfc2047(subject),
-    "MIME-Version: 1.0",
-    "Content-Type: text/plain; charset=utf-8",
-    "Content-Transfer-Encoding: 8bit",
-    "",
-    body,
-  ].join("\r\n");
-}
-
 async function notifyDonate(env, meta) {
   const to = cleanField(env.DONATE_NOTIFY || "yerkebulantazabek@gmail.com", 200);
   const from = "donate@kzgeology.com";
@@ -446,7 +427,7 @@ async function notifyDonate(env, meta) {
     "",
     "The file is not public. Open the R2 bucket kzgeology-atlas-tiles and look under " + meta.prefix + ".",
   ];
-  const raw = donateEmailRaw(from, to, "Map donation: " + meta.title, lines.join("\n"));
+  const raw = emailRaw(from, to, "Map donation: " + meta.title, lines.join("\n"));
   await env.SEND_EMAIL.send(new EmailMessage(from, to, raw));
 }
 
@@ -637,6 +618,7 @@ export default {
 
     if (path === "/__obs" || path.startsWith("/__obs/")) {
       return handleObs(request, env, ctx, {
+        ctx,
         isAtlas,
         session,
         headersOut,

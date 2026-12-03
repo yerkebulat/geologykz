@@ -3,6 +3,8 @@
    the public /data/ route. Approved photos and the public catalog live under
    public/data/observations/. */
 
+import { sendNotifyEmail } from "./email.js";
+
 const OBS_TYPES = new Set(["outcrop", "pit", "ore", "waste", "fault", "contact", "fold", "core", "other"]);
 const OBS_COLORS = {
   outcrop: "#8a7a62",
@@ -72,7 +74,7 @@ async function readPlace(env, id) {
 }
 
 async function upload(request, env, opts) {
-  const { isAtlas, session, headersOut, rateLimit, verifyTurnstile, refererAllowed, jsonRes, cleanField } = opts;
+  const { ctx, isAtlas, session, headersOut, rateLimit, verifyTurnstile, refererAllowed, jsonRes, cleanField } = opts;
   if (isAtlas && !session) return jsonRes(401, { ok: false, error: "Unauthorized" }, headersOut);
   if (!refererAllowed(request, env)) return jsonRes(403, { ok: false, error: "Forbidden" }, headersOut);
   const cl = Number(request.headers.get("content-length") || 0);
@@ -148,6 +150,7 @@ async function upload(request, env, opts) {
   const id = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
   const at = new Date().toISOString();
   const photoMeta = [];
+  let place;
   try {
     for (let i = 0; i < stored.length; i++) {
       const s = stored[i];
@@ -156,13 +159,50 @@ async function upload(request, env, opts) {
       await env.TILES.put(key, s.bytes, { httpMetadata: { contentType: photoType(name) } });
       photoMeta.push({ n: i, name, w: s.w, h: s.h });
     }
-    const place = { id, name, typ, lat, lon, observations, interpretation, person, contact, at, photos: photoMeta };
+    place = { id, name, typ, lat, lon, observations, interpretation, person, contact, at, photos: photoMeta };
     await env.TILES.put(PENDING_PREFIX + id + "/place.json", JSON.stringify(place, null, 2), {
       httpMetadata: { contentType: "application/json" },
     });
   } catch (e) {
     return jsonRes(500, { ok: false, error: "Could not store the submission. Please try again." }, headersOut);
   }
+
+  const body = [
+    "A new field observation was submitted.",
+    "",
+    "Place name: " + place.name,
+    "Type: " + place.typ,
+    "Submitted by: " + place.person,
+    "Contact: " + (place.contact || "(none)"),
+    "Coordinates: " + place.lat + ", " + place.lon,
+    "Photos: " + String(place.photos.length),
+    "",
+    "Observations:",
+    place.observations,
+  ];
+  if (place.interpretation) {
+    body.push("", "Interpretation:", place.interpretation);
+  }
+  body.push(
+    "",
+    "Submitted: " + place.at,
+    "",
+    "Review and approve: https://atlas.kzgeology.com/__obs/admin",
+  );
+
+  try {
+    const send = sendNotifyEmail(env, {
+      from: "observations@kzgeology.com",
+      subject: "New field observation: " + place.name,
+      body: body.join("\n"),
+    });
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(send.catch(() => {}));
+    } else {
+      await send;
+    }
+  } catch (e) {}
+
   return jsonRes(200, { ok: true }, headersOut);
 }
 
