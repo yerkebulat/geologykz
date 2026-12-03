@@ -33,6 +33,7 @@
         rect: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="5.5" width="15" height="13" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
         ellipse: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="8.5" ry="6.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
         polygon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 4l7 5-2.6 8h-8.8L5 9z"/></svg>',
+        text: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 6h14M12 6v12M8 18h8"/></svg>',
         solid: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12h16"/></svg>',
         dash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12h3.5M9.5 12h3.5M15 12h3.5"/></svg>',
         dot: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="18" cy="12" r="1.5" fill="currentColor"/></svg>',
@@ -49,11 +50,13 @@
       const TABS = [
         { id: 'draw', icon: ico.pencil, labelKey: 'sketch.tab.draw' },
         { id: 'shapes', icon: ico.line, labelKey: 'sketch.tab.shapes' },
+        { id: 'text', icon: ico.text, labelKey: 'sketch.tab.text' },
         { id: 'layers', icon: ico.layers, labelKey: 'sketch.tab.layers' }
       ];
       let on = false, tool = 'pencil', shape = 'line';
       let panelOpen = false, tab = 'draw';
       let colour = COLOURS[0].hex, width = 2.5, dash = 'solid', eraser = 22;
+      let fontSel = 'serif', textSize = 16, textBold = false, textBg = 'none';
       let recent = [];
       let features = [], undoStack = [], redoStack = [], nextId = 1;
       let pointers = new Set(), pending = null, live = null, livePts = null, shapeStart = null;
@@ -61,6 +64,7 @@
       let erasePrevJSON = null, eraseChanged = false, lastErase = null;
       let arrowRaf = 0;
       let selId = null, drag = null, selRaf = 0, widthPrevJSON = null, lastBendTap = 0;
+      let textEditor = null, textImgProps = new Map(), textSizePrevJSON = null;
       let layers = defaultLayers();
       let activeLayer = layers[0].id;
       let layerSeq = 2;
@@ -98,6 +102,10 @@
             if (typeof raw.width === 'number' && raw.width >= 1 && raw.width <= 12) width = raw.width;
             if (DASHES.indexOf(raw.dash) >= 0) dash = raw.dash;
             if (typeof raw.eraser === 'number') eraser = Math.max(6, Math.min(60, raw.eraser));
+            if (raw.fontSel === 'serif' || raw.fontSel === 'sans') fontSel = raw.fontSel;
+            if (typeof raw.textSize === 'number') textSize = Math.max(10, Math.min(48, raw.textSize));
+            if (typeof raw.textBold === 'boolean') textBold = raw.textBold;
+            if (['none', 'white', 'dark', 'tint'].indexOf(raw.textBg) >= 0) textBg = raw.textBg;
             if (Array.isArray(raw.recent)) recent = raw.recent.filter(r => /^#[0-9a-f]{6}$/i.test(r) && QUICK.indexOf(r.toLowerCase()) < 0).slice(0, 3);
             if (TABS.some(tb => tb.id === raw.tab)) tab = raw.tab;
           } else {
@@ -204,7 +212,8 @@
       const shapeBtn = mkBtn({ 'data-tool': 'shape' }, ico.line); labelEl(shapeBtn, 'tool.shapes');
       const fillBtn = mkBtn({ 'data-tool': 'fill' }, ico.fill); labelEl(fillBtn, 'tool.fill');
       const panelErase = mkBtn({ 'data-tool': 'erase' }, ico.eraser); labelEl(panelErase, 'tool.eraser');
-      tools.appendChild(selectBtn); tools.appendChild(panelPencil); tools.appendChild(shapeBtn); tools.appendChild(fillBtn); tools.appendChild(panelErase);
+      const textBtn = mkBtn({ 'data-tool': 'text' }, ico.text); labelEl(textBtn, 'tool.text');
+      tools.appendChild(selectBtn); tools.appendChild(panelPencil); tools.appendChild(shapeBtn); tools.appendChild(fillBtn); tools.appendChild(panelErase); tools.appendChild(textBtn);
       head.appendChild(tools);
       const actions = document.createElement('div');
       actions.className = 'sketch-tools-actions';
@@ -274,6 +283,53 @@
       SHAPES.forEach(s => { const b = mkBtn({ 'data-shape': s }, ico[s]); labelEl(b, 'tool.' + s); shapeRow.appendChild(b); });
       shapesPane.appendChild(shapeRow);
       body.appendChild(shapesPane);
+      const textPane = document.createElement('div');
+      textPane.className = 'sketch-tab-pane';
+      textPane.setAttribute('data-tab', 'text');
+      const fontSec = document.createElement('div');
+      fontSec.className = 'sketch-section';
+      fontSec.appendChild(textLabel('sketch-section-label', 'sketch.textFont'));
+      const fontRow = makeRow();
+      const fontSerifBtn = mkBtn({ 'data-act': 'text-font', 'data-font': 'serif' }, '<span class="sketch-text-font-label">' + t('sketch.fontSerif') + '</span>');
+      const fontSansBtn = mkBtn({ 'data-act': 'text-font', 'data-font': 'sans' }, '<span class="sketch-text-font-label">' + t('sketch.fontSans') + '</span>');
+      labelEl(fontSerifBtn, 'sketch.fontSerif');
+      labelEl(fontSansBtn, 'sketch.fontSans');
+      fontRow.appendChild(fontSerifBtn);
+      fontRow.appendChild(fontSansBtn);
+      fontSec.appendChild(fontRow);
+      textPane.appendChild(fontSec);
+      const textSizeSec = document.createElement('div');
+      textSizeSec.className = 'sketch-section';
+      textSizeSec.appendChild(textLabel('sketch-section-label', 'sketch.textSize'));
+      const textSizeRow = makeRow();
+      const textSizeSlider = document.createElement('input');
+      textSizeSlider.type = 'range';
+      textSizeSlider.id = 'sketch-text-size';
+      textSizeSlider.min = '10'; textSizeSlider.max = '48'; textSizeSlider.step = '1';
+      labelEl(textSizeSlider, 'sketch.textSize');
+      textSizeRow.appendChild(textSizeSlider);
+      const boldBtn = mkBtn({ 'data-act': 'text-bold' }, '<span class="sketch-text-bold-label">B</span>');
+      labelEl(boldBtn, 'sketch.textBold');
+      textSizeRow.appendChild(boldBtn);
+      textSizeSec.appendChild(textSizeRow);
+      textPane.appendChild(textSizeSec);
+      const bgSec = document.createElement('div');
+      bgSec.className = 'sketch-section';
+      bgSec.appendChild(textLabel('sketch-section-label', 'sketch.textBg'));
+      const bgRow = makeRow();
+      ['none', 'white', 'dark', 'tint'].forEach(bg => {
+        const b = mkBtn({ 'data-act': 'text-bg', 'data-bg': bg }, '<span class="sketch-text-bg-swatch" data-bg="' + bg + '"></span>');
+        labelEl(b, 'sketch.bg' + bg[0].toUpperCase() + bg.slice(1));
+        bgRow.appendChild(b);
+      });
+      bgSec.appendChild(bgRow);
+      textPane.appendChild(bgSec);
+      const textColourSec = document.createElement('div');
+      textColourSec.className = 'sketch-section';
+      textColourSec.appendChild(textLabel('sketch-section-label', 'tool.colour'));
+      textColourSec.appendChild(buildColours());
+      textPane.appendChild(textColourSec);
+      body.appendChild(textPane);
       const layersPane = document.createElement('div');
       layersPane.className = 'sketch-tab-pane';
       layersPane.setAttribute('data-tab', 'layers');
@@ -339,10 +395,10 @@
       }
       function save() {
         try {
-          let payload = JSON.stringify({ features, layers, activeLayer, colour, width, dash, eraser, recent, tab });
+          let payload = JSON.stringify({ features, layers, activeLayer, colour, width, dash, eraser, recent, tab, fontSel, textSize, textBold, textBg });
           if (payload.length > 900000) {
             features = features.slice(Math.floor(features.length / 3));
-            payload = JSON.stringify({ features, layers, activeLayer, colour, width, dash, eraser, recent, tab });
+            payload = JSON.stringify({ features, layers, activeLayer, colour, width, dash, eraser, recent, tab, fontSel, textSize, textBold, textBg });
           }
           localStorage.setItem(STORE, payload);
         } catch (e) {}
@@ -541,6 +597,12 @@
         widthSlider.title = t(wKey);
         widthSlider.setAttribute('aria-label', t(wKey));
         panel.querySelectorAll('[data-dash]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-dash') === dash ? 'true' : 'false'));
+        const stf = selected();
+        const tp = (stf && stf.properties.kind === 'text') ? stf.properties : { font: fontSel, size: textSize, bold: textBold, bg: textBg };
+        panel.querySelectorAll('[data-act="text-font"]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-font') === tp.font ? 'true' : 'false'));
+        textSizeSlider.value = String(tp.size);
+        panel.querySelectorAll('[data-act="text-bold"]').forEach(b => b.setAttribute('aria-pressed', tp.bold ? 'true' : 'false'));
+        panel.querySelectorAll('[data-act="text-bg"]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-bg') === tp.bg ? 'true' : 'false'));
         deleteBtn.hidden = selId == null;
         clearBtn.hidden = selId != null;
         tabs.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-tab') === tab ? 'true' : 'false'));
@@ -595,8 +657,136 @@
       }
       function featureBBoxPx(f) {
         const g = f.geometry;
+        if (f.properties && f.properties.kind === 'text') return textBoxPx(f);
         const coords = g.type === 'Polygon' ? g.coordinates[0] : g.coordinates;
         return bboxOf(toScreen(coords));
+      }
+      const textMeasureCtx = document.createElement('canvas').getContext('2d');
+      function textFamilyName(p) {
+        return p.font === 'sans' ? 'Inter, system-ui, sans-serif' : '"EB Garamond", serif';
+      }
+      function textFontString(p) {
+        return (p.bold ? '700 ' : '400 ') + (p.size || 16) + 'px ' + textFamilyName(p);
+      }
+      function textMetrics(p) {
+        const size = p.size || 16;
+        const padX = Math.round(10 * size / 16);
+        const padY = Math.round(6 * size / 16);
+        const lineH = Math.round(size * 1.3);
+        const lines = String(p.text == null ? '' : p.text).split('\n');
+        textMeasureCtx.font = textFontString(p);
+        let maxW = 0;
+        for (const ln of lines) { const w = textMeasureCtx.measureText(ln).width; if (w > maxW) maxW = w; }
+        return { size, padX, padY, lineH, lines, width: Math.ceil(maxW + padX * 2), height: Math.ceil(lines.length * lineH + padY * 2), font: textFontString(p) };
+      }
+      function textDims(p) { return textMetrics(p); }
+      function textBoxPx(f) {
+        const dims = textMetrics(f.properties);
+        const c = map.project({ lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] });
+        return { minX: c.x - dims.width / 2, minY: c.y - dims.height / 2, maxX: c.x + dims.width / 2, maxY: c.y + dims.height / 2 };
+      }
+      function hashStr(s) {
+        let h = 0;
+        for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+        return (h >>> 0).toString(36);
+      }
+      function textImgId(p) {
+        return 'sk-txt-' + hashStr([p.text, p.size, p.bold, p.font, p.colour, p.bg].join('|'));
+      }
+      function isDarkColour(hex) {
+        const c = String(hex || '').replace('#', '');
+        if (c.length < 6) return false;
+        const r = parseInt(c.slice(0, 2), 16), g = parseInt(c.slice(2, 4), 16), b = parseInt(c.slice(4, 6), 16);
+        return (0.299 * r + 0.587 * g + 0.114 * b) < 140;
+      }
+      function squirclePath(ctx, x, y, w, h, r) {
+        const rw = Math.min(r, w / 2), rh = Math.min(r, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rw, y);
+        ctx.lineTo(x + w - rw, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + rh);
+        ctx.lineTo(x + w, y + h - rh);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - rw, y + h);
+        ctx.lineTo(x + rw, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - rh);
+        ctx.lineTo(x, y + rh);
+        ctx.quadraticCurveTo(x, y, x + rw, y);
+        ctx.closePath();
+      }
+      function drawTextImage(p) {
+        const m = textMetrics(p);
+        const dpr = Math.max(2, window.devicePixelRatio || 1);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.ceil(m.width * dpr));
+        canvas.height = Math.max(1, Math.ceil(m.height * dpr));
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        const radius = Math.round(0.45 * m.lineH);
+        const textColour = p.colour || COLOURS[0].hex;
+        const bg = p.bg || 'none';
+        const drawColour = (bg === 'dark' && isDarkColour(textColour)) ? '#ffffff' : textColour;
+        if (bg !== 'none') {
+          ctx.save();
+          ctx.shadowColor = 'rgba(0,0,0,.18)';
+          ctx.shadowBlur = 8;
+          ctx.shadowOffsetY = 2;
+          squirclePath(ctx, 0.5, 0.5, m.width - 1, m.height - 1, radius);
+          ctx.fillStyle = bg === 'white' ? 'rgba(255,255,255,.82)' : bg === 'dark' ? 'rgba(28,25,23,.78)' : 'rgba(255,255,255,.7)';
+          ctx.fill();
+          ctx.restore();
+          if (bg === 'white') {
+            ctx.strokeStyle = 'rgba(0,0,0,.06)';
+            ctx.lineWidth = 1;
+            squirclePath(ctx, 0.5, 0.5, m.width - 1, m.height - 1, radius);
+            ctx.stroke();
+          } else if (bg === 'tint') {
+            ctx.save();
+            ctx.globalAlpha = 0.14;
+            ctx.fillStyle = textColour;
+            squirclePath(ctx, 0.5, 0.5, m.width - 1, m.height - 1, radius);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+        ctx.font = m.font;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if (bg === 'none') { ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineJoin = 'round'; }
+        m.lines.forEach((ln, i) => {
+          const cy = m.padY + m.lineH / 2 + i * m.lineH;
+          if (bg === 'none') ctx.strokeText(ln, m.width / 2, cy);
+          ctx.fillStyle = drawColour;
+          ctx.fillText(ln, m.width / 2, cy);
+        });
+        return canvas;
+      }
+      function syncTextImages() {
+        if (!map.getStyle() || !map.getStyle().layers) return;
+        const used = new Set();
+        features.forEach(f => {
+          if (!f.properties || f.properties.kind !== 'text') return;
+          if (!layerVisible(f)) return;
+          const id = textImgId(f.properties);
+          used.add(id);
+          if (!map.hasImage(id)) {
+            textImgProps.set(id, JSON.parse(JSON.stringify(f.properties)));
+            try { map.addImage(id, drawTextImage(f.properties), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (e) {}
+          }
+        });
+        textImgProps.forEach((props, id) => {
+          if (!used.has(id)) {
+            if (map.hasImage(id)) { try { map.removeImage(id); } catch (e) {} }
+            textImgProps.delete(id);
+          }
+        });
+      }
+      function refreshTextImages() {
+        textImgProps.forEach((props, id) => {
+          if (map.hasImage(id)) { try { map.removeImage(id); } catch (e) {} }
+        });
+        textImgProps.clear();
+        syncTextImages();
+        if (map.getSource(SRC)) map.getSource(SRC).setData(fc());
       }
       function pointInPoly(pts, pt) {
         let inside = false;
@@ -627,6 +817,15 @@
         for (let i = features.length - 1; i >= 0; i--) {
           const f = features[i];
           if (!layerVisible(f)) continue;
+          if (f.properties.kind === 'text') {
+            const bb = textBoxPx(f);
+            const r = phone ? 8 : 4;
+            if (p.pt.x >= bb.minX - r && p.pt.x <= bb.maxX + r && p.pt.y >= bb.minY - r && p.pt.y <= bb.maxY + r) return String(f.properties.id);
+          }
+        }
+        for (let i = features.length - 1; i >= 0; i--) {
+          const f = features[i];
+          if (!layerVisible(f)) continue;
           if (f.properties.fill && f.geometry.type === 'Polygon' && pointInPoly(toScreen(f.geometry.coordinates[0]), p.pt)) return String(f.properties.id);
         }
         return null;
@@ -636,15 +835,18 @@
         return features.find(f => String(f.properties.id) === selId) || null;
       }
       function geomToScreen(g) {
+        if (g.type === 'Point') return { type: 'Point', coordinates: toScreen([g.coordinates])[0] };
         if (g.type === 'Polygon') return { type: 'Polygon', coordinates: g.coordinates.map(ring => toScreen(ring)) };
         return { type: 'LineString', coordinates: toScreen(g.coordinates) };
       }
       function screenGeomToGeo(sg) {
+        if (sg.type === 'Point') return { type: 'Point', coordinates: toGeo([sg.coordinates])[0] };
         if (sg.type === 'Polygon') return { type: 'Polygon', coordinates: sg.coordinates.map(ring => toGeo(ring)) };
         return { type: 'LineString', coordinates: toGeo(sg.coordinates) };
       }
       function shiftScreenGeom(sg, dx, dy) {
         const sh = pt => ({ x: pt.x + dx, y: pt.y + dy });
+        if (sg.type === 'Point') return { type: 'Point', coordinates: sh(sg.coordinates) };
         if (sg.type === 'Polygon') return { type: 'Polygon', coordinates: sg.coordinates.map(ring => ring.map(sh)) };
         return { type: 'LineString', coordinates: sg.coordinates.map(sh) };
       }
@@ -833,6 +1035,7 @@
           const lid = f.properties && f.properties.layer != null ? String(f.properties.layer) : null;
           const idx = (lid != null && layerIdx[lid] != null) ? layerIdx[lid] : -1;
           const np = Object.assign({}, f.properties, { lo: idx >= 0 ? layerOp[lid] : 1, li: idx >= 0 ? (layers.length - idx) : layers.length });
+          if (f.properties && f.properties.kind === 'text') np._img = textImgId(f.properties);
           return { type: 'Feature', properties: np, geometry: f.geometry };
         });
         return { type: 'FeatureCollection', features: result };
@@ -853,6 +1056,7 @@
         add('atlas-sketch-line-dash', { type: 'line', filter: ['all', np, ['==', ['get', 'dash'], 'dash']], layout: { 'line-join': 'round', 'line-cap': 'butt', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-dasharray': [2.5, 1.8], 'line-opacity': ['get', 'lo'] } });
         add('atlas-sketch-line-dot', { type: 'line', filter: ['all', np, ['==', ['get', 'dash'], 'dot']], layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-dasharray': [0, 1.9], 'line-opacity': ['get', 'lo'] } });
         add('atlas-sketch-vtx', { type: 'circle', filter: ['==', ['get', 'vtx'], true], paint: { 'circle-radius': ['case', ['get', 'first'], 6, 4], 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'colour'], 'circle-stroke-width': 1.6 } });
+        add('atlas-sketch-text', { type: 'symbol', filter: ['==', ['get', 'kind'], 'text'], layout: { 'icon-image': ['get', '_img'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-anchor': 'center', 'icon-rotate': ['get', 'rot'], 'symbol-sort-key': ['get', 'li'] }, paint: { 'icon-opacity': ['get', 'lo'] } });
         if (!map.getSource(SELS)) map.addSource(SELS, { type: 'geojson', data: SEL_EMPTY });
         addTo('atlas-sketch-sel-box', SELS, { type: 'line', filter: ['==', ['geometry-type'], 'Polygon'], layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': '#1c1917', 'line-width': 1, 'line-dasharray': [2, 2] } });
         addTo('atlas-sketch-sel-handle', SELS, { type: 'circle', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': phone ? 7 : 5, 'circle-color': '#ffffff', 'circle-stroke-color': '#1c1917', 'circle-stroke-width': 1.5 } });
@@ -860,6 +1064,7 @@
       }
       function paint() {
         ensure();
+        syncTextImages();
         if (map.getSource(SRC)) map.getSource(SRC).setData(fc());
         if (selId != null) paintSelection();
       }
@@ -870,6 +1075,15 @@
       }
       map.on('zoom', onArrowRepaint);
       map.on('rotate', onArrowRepaint);
+      map.on('styleimagemissing', e => {
+        if (!e || !e.id) return;
+        const props = textImgProps.get(e.id);
+        if (props) {
+          try { map.addImage(e.id, drawTextImage(props), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (err) {}
+        }
+      });
+      map.on('movestart', () => { if (textEditor) commitTextEditor(); });
+      map.on('zoomstart', () => { if (textEditor) commitTextEditor(); });
       function onSelMove() {
         if (selId == null) return;
         if (selRaf) return;
@@ -1119,6 +1333,12 @@
         let changed = false;
         for (const f of features) {
           if (!layerVisible(f)) { newFeats.push(f); continue; }
+          if (f.properties && f.properties.kind === 'text') {
+            const bb = textBoxPx(f);
+            if (c.x >= bb.minX - r && c.x <= bb.maxX + r && c.y >= bb.minY - r && c.y <= bb.maxY + r) changed = true;
+            else newFeats.push(f);
+            continue;
+          }
           const g = f.geometry;
           let pts, isPoly = false;
           if (g.type === 'Polygon') { pts = toScreen(g.coordinates[0]); isPoly = true; }
@@ -1169,6 +1389,7 @@
       function setTool(t) {
         if (isPoly()) finishPolygon(true);
         if (tool === 'erase' && t !== 'erase') { finishErase(); showRing(false); }
+        if (tool === 'text' && t !== 'text') commitTextEditor();
         cancelSelectDrag();
         if (t !== 'select') deselect();
         tool = t;
@@ -1181,6 +1402,7 @@
         if (on) {
           setTool('pencil');
           if (tab === 'shapes') setTool('shape');
+          else if (tab === 'text') setTool('text');
           ensure();
           paint();
           closeFeaturePopup();
@@ -1192,6 +1414,7 @@
         } else {
           finishPolygon(true);
           finishErase();
+          commitTextEditor();
           cancelSelectDrag();
           deselect();
           live = null; livePts = null; shapeStart = null;
@@ -1213,6 +1436,76 @@
         const ll = map.unproject([x, y]);
         return { pt: { x, y }, ll: [ll.lng, ll.lat] };
       }
+      function styleTextEditor(el, p) {
+        const family = p.font === 'sans' ? 'Inter, system-ui, sans-serif' : '"EB Garamond", serif';
+        el.style.fontFamily = family;
+        el.style.fontSize = (p.size || 16) + 'px';
+        el.style.fontWeight = p.bold ? '700' : '400';
+        el.style.lineHeight = '1.3';
+        const tc = p.colour || COLOURS[0].hex;
+        el.style.color = (p.bg === 'dark' && isDarkColour(tc)) ? '#ffffff' : tc;
+        if (p.bg === 'white') el.style.background = 'rgba(255,255,255,.82)';
+        else if (p.bg === 'dark') el.style.background = 'rgba(28,25,23,.78)';
+        else if (p.bg === 'tint') el.style.background = 'rgba(255,255,255,.7)';
+        else el.style.background = 'transparent';
+      }
+      function openTextEditor(p, existing) {
+        commitTextEditor();
+        const el = document.createElement('textarea');
+        el.className = 'sketch-text-editor';
+        el.rows = 1;
+        el.setAttribute('aria-label', t('tool.text'));
+        const props = existing ? existing.properties : { font: fontSel, size: textSize, bold: textBold, bg: textBg, colour };
+        el.value = existing ? (existing.properties.text || '') : '';
+        styleTextEditor(el, props);
+        textEditor = { el, ll: existing ? existing.geometry.coordinates : p.ll, existingId: existing ? existing.properties.id : null };
+        el.addEventListener('keydown', ev => {
+          ev.stopPropagation();
+          if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); commitTextEditor(); }
+          else if (ev.key === 'Escape') { ev.preventDefault(); cancelTextEditor(); }
+        });
+        el.addEventListener('pointerdown', ev => ev.stopPropagation());
+        el.addEventListener('blur', () => commitTextEditor());
+        map.getContainer().appendChild(el);
+        const c = existing ? map.project({ lng: existing.geometry.coordinates[0], lat: existing.geometry.coordinates[1] }) : p.pt;
+        el.style.left = c.x + 'px';
+        el.style.top = c.y + 'px';
+        requestAnimationFrame(() => {
+          el.focus();
+          const grow = () => { el.style.height = 'auto'; el.style.height = (el.scrollHeight) + 'px'; };
+          grow();
+          el.addEventListener('input', grow);
+        });
+      }
+      function commitTextEditor() {
+        if (!textEditor) return;
+        const ed = textEditor;
+        textEditor = null;
+        const value = ed.el ? ed.el.value : '';
+        if (ed.el && ed.el.parentNode) ed.el.parentNode.removeChild(ed.el);
+        const text = value.trim();
+        if (!text) return;
+        if (ed.existingId != null) {
+          const f = features.find(x => String(x.properties.id) === String(ed.existingId));
+          if (f && f.properties.text !== text) {
+            const prev = snap();
+            f.properties.text = text;
+            commit(prev);
+            paint();
+          }
+        } else {
+          const prev = snap();
+          features.push(makeFeature({ type: 'Point', coordinates: ed.ll }, { kind: 'text', text, size: textSize, bold: textBold, font: fontSel, bg: textBg, rot: 0, fill: null }));
+          commit(prev);
+          paint();
+        }
+      }
+      function cancelTextEditor() {
+        if (!textEditor) return;
+        const ed = textEditor;
+        textEditor = null;
+        if (ed.el && ed.el.parentNode) ed.el.parentNode.removeChild(ed.el);
+      }
       function onDown(e) {
         if (!on) return;
         if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -1224,6 +1517,11 @@
           return;
         }
         const p = eventPoint(e);
+        if (tool === 'text') {
+          e.preventDefault();
+          openTextEditor(p, null);
+          return;
+        }
         pending = { id: e.pointerId, start: p, moved: false };
         if (tool === 'select') {
           const handle = handleAt(p);
@@ -1376,6 +1674,11 @@
         if (tool === 'select') {
           const p = eventPoint(ev);
           if (handleAt(p) === 'bend') { ev.preventDefault(); straightenSelected(); return; }
+          const tid = hitTest(p);
+          if (tid != null) {
+            const tf = features.find(f => String(f.properties.id) === tid);
+            if (tf && tf.properties.kind === 'text') { ev.preventDefault(); openTextEditor(p, tf); return; }
+          }
         }
         if (isPoly() && polyVerts) { ev.preventDefault(); if (polyVerts.length >= 4) polyVerts.pop(); finishPolygon(true); }
       });
@@ -1384,6 +1687,7 @@
       btn.addEventListener('click', ev => { ev.stopPropagation(); setOn(!on); });
       function applyTabTool() {
         if (tab === 'shapes') { setTool('shape'); return; }
+        if (tab === 'text') { setTool('text'); return; }
         if (tab === 'draw' && tool !== 'pencil' && tool !== 'erase' && tool !== 'fill' && tool !== 'select') setTool('pencil');
       }
       function setTab(id) {
@@ -1430,6 +1734,33 @@
           }
           return;
         }
+        if (act === 'text-font') {
+          const nf = b.getAttribute('data-font');
+          if (nf === 'serif' || nf === 'sans') {
+            fontSel = nf;
+            const tf = selected();
+            if (tf && tf.properties.kind === 'text') { const dp = snap(); tf.properties.font = nf; commit(dp); }
+            save(); renderBar(); paint();
+          }
+          return;
+        }
+        if (act === 'text-bold') {
+          textBold = !textBold;
+          const tf = selected();
+          if (tf && tf.properties.kind === 'text') { const dp = snap(); tf.properties.bold = textBold; commit(dp); }
+          save(); renderBar(); paint();
+          return;
+        }
+        if (act === 'text-bg') {
+          const nb = b.getAttribute('data-bg');
+          if (['none', 'white', 'dark', 'tint'].indexOf(nb) >= 0) {
+            textBg = nb;
+            const tf = selected();
+            if (tf && tf.properties.kind === 'text') { const dp = snap(); tf.properties.bg = nb; commit(dp); }
+            save(); renderBar(); paint();
+          }
+          return;
+        }
         if (act === 'undo') { undo(); return; }
         if (act === 'redo') { redo(); return; }
         if (act === 'clear') { clearAll(); return; }
@@ -1454,6 +1785,19 @@
       });
       widthSlider.addEventListener('change', () => {
         if (widthPrevJSON != null) { commit(widthPrevJSON); widthPrevJSON = null; }
+      });
+      textSizeSlider.addEventListener('input', () => {
+        const v = Number(textSizeSlider.value);
+        textSize = v;
+        const tf = selected();
+        if (tf && tf.properties.kind === 'text') {
+          if (textSizePrevJSON == null) textSizePrevJSON = snap();
+          tf.properties.size = v;
+        }
+        save(); paint();
+      });
+      textSizeSlider.addEventListener('change', () => {
+        if (textSizePrevJSON != null) { commit(textSizePrevJSON); textSizePrevJSON = null; }
       });
       document.addEventListener('keydown', e => {
         if (!on) return;
@@ -1492,6 +1836,13 @@
         return '';
       }
       whenStyleReady(() => { ensure(); paint(); if (window.atlasMeasure && window.atlasMeasure.place) window.atlasMeasure.place(); });
+      if (document.fonts && document.fonts.load) {
+        ['400 16px "EB Garamond"', '700 16px "EB Garamond"'].forEach(f => {
+          document.fonts.load(f).then(() => {
+            if (features.some(x => x.properties && x.properties.kind === 'text')) refreshTextImages();
+          }).catch(() => {});
+        });
+      }
       renderBar();
       window.atlasSketch = { setOn, active: () => on, redraw: paint, tool: () => tool, cursorAt };
   };
