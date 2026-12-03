@@ -470,7 +470,14 @@
     "sketch.layerAdd": { en: "New layer", kk: "Жаңа қабат", ru: "Новый слой" },
     "sketch.layerMoveUp": { en: "Move up", kk: "Жоғары жылжыту", ru: "Переместить вверх" },
     "sketch.layerMoveDown": { en: "Move down", kk: "Төмен жылжыту", ru: "Переместить вниз" },
-    "sketch.layerOpacity": { en: "Opacity", kk: "Мөлдірлік", ru: "Непрозрачность" }
+    "sketch.layerOpacity": { en: "Opacity", kk: "Мөлдірлік", ru: "Непрозрачность" },
+    "sketch.fill": { en: "Fill", kk: "Бояу", ru: "Заливка" },
+    "sketch.fillNone": { en: "No fill", kk: "Бояусыз", ru: "Без заливки" },
+    "sketch.patSolid": { en: "Solid", kk: "Тұтас", ru: "Сплошная" },
+    "sketch.patDots": { en: "Dots", kk: "Нүктелер", ru: "Точки" },
+    "sketch.patHatch": { en: "Hatch", kk: "Штрих", ru: "Штриховка" },
+    "sketch.patCrosshatch": { en: "Crosshatch", kk: "Тор штрих", ru: "Перекрёстная штриховка" },
+    "sketch.patBrick": { en: "Brick", kk: "Кірпіш", ru: "Кирпич" }
   };
 
   var current = 'en';
