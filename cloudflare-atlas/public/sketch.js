@@ -9,7 +9,7 @@
       const SRC = 'atlas-sketch';
       const SELS = 'atlas-sketch-sel';
       const SEL_EMPTY = { type: 'FeatureCollection', features: [] };
-      const LIDS = ['atlas-sketch-fill', 'atlas-sketch-line', 'atlas-sketch-line-dash', 'atlas-sketch-line-dot'];
+      const LIDS = ['atlas-sketch-fill', 'atlas-sketch-line', 'atlas-sketch-line-dash', 'atlas-sketch-line-dot', 'atlas-sketch-geo-fault', 'atlas-sketch-geo-thrust', 'atlas-sketch-geo-anticline', 'atlas-sketch-geo-syncline', 'atlas-sketch-symbol'];
       const COLOURS = [
         { id: 'red', hex: '#dc2626', labelKey: 'color.red' },
         { id: 'black', hex: '#1c1917', labelKey: 'color.black' },
@@ -19,7 +19,7 @@
       const QUICK = COLOURS.map(c => c.hex.toLowerCase());
       const SHAPES = ['line', 'arrow', 'rect', 'ellipse', 'polygon'];
       const DASHES = ['solid', 'dash', 'dot'];
-      const LAYER_RANK = { 'atlas-sketch-fill': 0, 'atlas-sketch-halo': 1, 'atlas-sketch-line': 2, 'atlas-sketch-line-dash': 3, 'atlas-sketch-line-dot': 4 };
+      const LAYER_RANK = { 'atlas-sketch-fill': 0, 'atlas-sketch-halo': 1, 'atlas-sketch-line': 2, 'atlas-sketch-line-dash': 3, 'atlas-sketch-line-dot': 4, 'atlas-sketch-geo-fault': 2, 'atlas-sketch-geo-thrust': 2, 'atlas-sketch-geo-anticline': 2, 'atlas-sketch-geo-syncline': 2, 'atlas-sketch-symbol': 6 };
       const ico = {
         select: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3l12 8.2-5.6 1.1L9.6 19z"/></svg>',
         pencil: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 20.2 5.1 16 16.6 4.5a2 2 0 0 1 2.8 0l.1.1a2 2 0 0 1 0 2.8L8 19.1 3.8 20.4 4 20.2zm10.1-13.4 2.9 2.9"/></svg>',
@@ -37,6 +37,18 @@
         solid: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12h16"/></svg>',
         dash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12h3.5M9.5 12h3.5M15 12h3.5"/></svg>',
         dot: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="18" cy="12" r="1.5" fill="currentColor"/></svg>',
+        geoNone: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12h16"/></svg>',
+        geoFault: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12h16M12 12V6"/></svg>',
+        geoThrust: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 12h16"/><path fill="currentColor" d="M8 12l2-2.5 2 2.5zM14 12l2-2.5 2 2.5z"/></svg>',
+        geoAnticline: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 12h16"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M7 10l-2 2 2 2M17 10l2 2-2 2"/></svg>',
+        geoSyncline: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 12h16"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 10l2 2-2 2M19 10l-2 2 2 2"/></svg>',
+        geoInferred: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12h7M16 12h4"/></svg>',
+        geoConcealed: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="18" cy="12" r="1.5" fill="currentColor"/></svg>',
+        geoFlip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12h16M8 9l-3 3 3 3M16 9l3 3-3 3"/></svg>',
+        symStrike: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M12 7v11"/><path fill="currentColor" d="M15.5 16.5h4v1.4h-4z"/></svg>',
+        symSample: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" fill="currentColor"/><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+        symOutcrop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M7 7l10 10M17 7 7 17"/></svg>',
+        symWell: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M12 7.5v9M7.5 12h9"/></svg>',
         delete: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7m3 0-.6 12a2 2 0 0 1-2 1.9H8.6a2 2 0 0 1-2-1.9L6 7"/></svg>',
         panel: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M9 4v16"/></svg>',
         collapse: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>',
@@ -47,16 +59,31 @@
         down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M6 13l6 6 6-6"/></svg>',
         plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>'
       };
+      const GEOS = [
+        { id: 'none', icon: ico.geoNone, labelKey: 'sketch.geoNone' },
+        { id: 'fault', icon: ico.geoFault, labelKey: 'sketch.geoFault' },
+        { id: 'thrust', icon: ico.geoThrust, labelKey: 'sketch.geoThrust' },
+        { id: 'anticline', icon: ico.geoAnticline, labelKey: 'sketch.geoAnticline' },
+        { id: 'syncline', icon: ico.geoSyncline, labelKey: 'sketch.geoSyncline' },
+        { id: 'inferred', icon: ico.geoInferred, labelKey: 'sketch.geoInferred' },
+        { id: 'concealed', icon: ico.geoConcealed, labelKey: 'sketch.geoConcealed' }
+      ];
+      const GEO_SPACING = { fault: 28, thrust: 30, anticline: 140, syncline: 140 };
+      const SYMS = ['strike', 'sample', 'outcrop', 'well'];
+      const SYM_RADIUS = { strike: 24, sample: 14, outcrop: 13, well: 13 };
       const TABS = [
         { id: 'draw', icon: ico.pencil, labelKey: 'sketch.tab.draw' },
         { id: 'shapes', icon: ico.line, labelKey: 'sketch.tab.shapes' },
         { id: 'text', icon: ico.text, labelKey: 'sketch.tab.text' },
+        { id: 'symbols', icon: ico.symStrike, labelKey: 'sketch.tab.symbols' },
         { id: 'layers', icon: ico.layers, labelKey: 'sketch.tab.layers' }
       ];
       let on = false, tool = 'pencil', shape = 'line';
       let panelOpen = false, tab = 'draw';
       let colour = COLOURS[0].hex, width = 2.5, dash = 'solid', eraser = 22;
+      let geo = 'none', geoFlip = false;
       let fontSel = 'serif', textSize = 16, textBold = false, textBg = 'none';
+      let symKind = 'strike', symSize = 1, symStrike = 0, symDip = 30;
       let recent = [];
       let features = [], undoStack = [], redoStack = [], nextId = 1;
       let pointers = new Set(), pending = null, live = null, livePts = null, shapeStart = null;
@@ -64,7 +91,8 @@
       let erasePrevJSON = null, eraseChanged = false, lastErase = null;
       let arrowRaf = 0;
       let selId = null, drag = null, selRaf = 0, widthPrevJSON = null, lastBendTap = 0;
-      let textEditor = null, textImgProps = new Map(), textSizePrevJSON = null;
+      let textEditor = null, textImgProps = new Map(), geoImgProps = new Map(), symImgProps = new Map(), textSizePrevJSON = null;
+      let symSizePrevJSON = null, symStrikePrevJSON = null, symDipPrevJSON = null;
       let lastTextTap = 0, lastTextTapId = null;
       let layers = defaultLayers();
       let activeLayer = layers[0].id;
@@ -73,7 +101,7 @@
 
       function validFeature(f) {
         return f && f.type === 'Feature' && f.properties && f.geometry &&
-          (f.geometry.type === 'LineString' || f.geometry.type === 'Polygon') &&
+          (f.geometry.type === 'LineString' || f.geometry.type === 'Polygon' || f.geometry.type === 'Point') &&
           Array.isArray(f.geometry.coordinates);
       }
       function migrate() {
@@ -107,12 +135,19 @@
             if (typeof raw.textSize === 'number') textSize = Math.max(10, Math.min(48, raw.textSize));
             if (typeof raw.textBold === 'boolean') textBold = raw.textBold;
             if (['none', 'white', 'dark', 'tint'].indexOf(raw.textBg) >= 0) textBg = raw.textBg;
+            if (GEOS.some(g => g.id === raw.geo)) geo = raw.geo;
+            if (typeof raw.geoFlip === 'boolean') geoFlip = raw.geoFlip;
+            if (SYMS.indexOf(raw.sym) >= 0) symKind = raw.sym;
+            if (typeof raw.symSize === 'number') symSize = Math.max(0.6, Math.min(2, raw.symSize));
+            if (typeof raw.symStrike === 'number') symStrike = ((Math.round(raw.symStrike) % 360) + 360) % 360;
+            if (typeof raw.symDip === 'number') symDip = Math.max(0, Math.min(90, Math.round(raw.symDip)));
             if (Array.isArray(raw.recent)) recent = raw.recent.filter(r => /^#[0-9a-f]{6}$/i.test(r) && QUICK.indexOf(r.toLowerCase()) < 0).slice(0, 3);
             if (TABS.some(tb => tb.id === raw.tab)) tab = raw.tab;
           } else {
             migrate();
           }
           normalizeFeatureLayers();
+          normalizeSymbols();
         } catch (e) {}
       }
       load();
@@ -237,6 +272,14 @@
         sp.textContent = t(key);
         return sp;
       }
+      function numField(key, input) {
+        const l = document.createElement('label');
+        l.className = 'sketch-num';
+        l.appendChild(textLabel('sketch-num-label', key));
+        l.appendChild(input);
+        labelEl(input, key);
+        return l;
+      }
       const tabs = document.createElement('div');
       tabs.className = 'sketch-tabs';
       TABS.forEach(tb => {
@@ -275,6 +318,24 @@
       });
       dashSec.appendChild(dashRow);
       drawPane.appendChild(dashSec);
+      const geoSec = document.createElement('div');
+      geoSec.className = 'sketch-section';
+      geoSec.appendChild(textLabel('sketch-section-label', 'sketch.geology'));
+      const geoGrid = document.createElement('div');
+      geoGrid.className = 'sketch-geo-grid';
+      GEOS.forEach(g => {
+        const b = mkBtn({ 'data-act': 'geo', 'data-geo': g.id }, g.icon);
+        labelEl(b, g.labelKey);
+        geoGrid.appendChild(b);
+      });
+      geoSec.appendChild(geoGrid);
+      const geoFlipRow = makeRow();
+      const geoFlipBtn = mkBtn({ 'data-act': 'geo-flip', class: 'sketch-geo-flip' }, ico.geoFlip);
+      geoFlipBtn.appendChild(textLabel('sketch-geo-flip-label', 'sketch.geoFlip'));
+      labelEl(geoFlipBtn, 'sketch.geoFlip');
+      geoFlipRow.appendChild(geoFlipBtn);
+      geoSec.appendChild(geoFlipRow);
+      drawPane.appendChild(geoSec);
       body.appendChild(drawPane);
       const shapesPane = document.createElement('div');
       shapesPane.className = 'sketch-tab-pane';
@@ -331,6 +392,52 @@
       textColourSec.appendChild(buildColours());
       textPane.appendChild(textColourSec);
       body.appendChild(textPane);
+      const symbolsPane = document.createElement('div');
+      symbolsPane.className = 'sketch-tab-pane';
+      symbolsPane.setAttribute('data-tab', 'symbols');
+      const symSec = document.createElement('div');
+      symSec.className = 'sketch-section';
+      symSec.appendChild(textLabel('sketch-section-label', 'sketch.symbol'));
+      const symGrid = document.createElement('div');
+      symGrid.className = 'sketch-sym-grid';
+      SYMS.forEach(s => {
+        const b = mkBtn({ 'data-act': 'sym', 'data-sym': s }, ico['sym' + s[0].toUpperCase() + s.slice(1)]);
+        labelEl(b, 'sketch.sym' + s[0].toUpperCase() + s.slice(1));
+        symGrid.appendChild(b);
+      });
+      symSec.appendChild(symGrid);
+      symbolsPane.appendChild(symSec);
+      const symSizeRow = makeRow();
+      const symSizeSlider = document.createElement('input');
+      symSizeSlider.type = 'range';
+      symSizeSlider.id = 'sketch-sym-size';
+      symSizeSlider.min = '0.6'; symSizeSlider.max = '2'; symSizeSlider.step = '0.1';
+      labelEl(symSizeSlider, 'sketch.symbolSize');
+      symSizeRow.appendChild(symSizeSlider);
+      symbolsPane.appendChild(symSizeRow);
+      const sdSec = document.createElement('div');
+      sdSec.className = 'sketch-section';
+      sdSec.appendChild(textLabel('sketch-section-label', 'sketch.symStrike'));
+      const sdRow = makeRow();
+      const strikeInput = document.createElement('input');
+      strikeInput.type = 'number';
+      strikeInput.id = 'sketch-strike';
+      strikeInput.min = '0'; strikeInput.max = '359'; strikeInput.step = '1';
+      const dipInput = document.createElement('input');
+      dipInput.type = 'number';
+      dipInput.id = 'sketch-dip';
+      dipInput.min = '0'; dipInput.max = '90'; dipInput.step = '1';
+      sdRow.appendChild(numField('sketch.strike', strikeInput));
+      sdRow.appendChild(numField('sketch.dip', dipInput));
+      sdSec.appendChild(sdRow);
+      const strikeDial = document.createElement('input');
+      strikeDial.type = 'range';
+      strikeDial.id = 'sketch-strike-dial';
+      strikeDial.min = '0'; strikeDial.max = '359'; strikeDial.step = '1';
+      labelEl(strikeDial, 'sketch.strike');
+      sdSec.appendChild(strikeDial);
+      symbolsPane.appendChild(sdSec);
+      body.appendChild(symbolsPane);
       const layersPane = document.createElement('div');
       layersPane.className = 'sketch-tab-pane';
       layersPane.setAttribute('data-tab', 'layers');
@@ -388,18 +495,29 @@
         if (!layers.some(l => String(l.id) === String(activeLayer))) activeLayer = layers[0].id;
         recalcNextId();
         normalizeFeatureLayers();
+        normalizeSymbols();
       }
       function normalizeFeatureLayers() {
         features.forEach(f => {
           if (f.properties.layer == null || !layers.some(l => String(l.id) === String(f.properties.layer))) f.properties.layer = layers[0].id;
         });
       }
+      function normalizeSymbols() {
+        features.forEach(f => {
+          if (f.properties.kind !== 'symbol') return;
+          if (SYMS.indexOf(f.properties.sym) < 0) f.properties.sym = 'strike';
+          if (typeof f.properties.size !== 'number') f.properties.size = 1;
+          else f.properties.size = Math.max(0.6, Math.min(2, f.properties.size));
+          if (typeof f.properties.strike !== 'number') f.properties.strike = 0;
+          if (typeof f.properties.dip !== 'number') f.properties.dip = 30;
+        });
+      }
       function save() {
         try {
-          let payload = JSON.stringify({ features, layers, activeLayer, colour, width, dash, eraser, recent, tab, fontSel, textSize, textBold, textBg });
+          let payload = JSON.stringify({ features, layers, activeLayer, colour, width, dash, eraser, recent, tab, fontSel, textSize, textBold, textBg, geo, geoFlip, sym: symKind, symSize, symStrike, symDip });
           if (payload.length > 900000) {
             features = features.slice(Math.floor(features.length / 3));
-            payload = JSON.stringify({ features, layers, activeLayer, colour, width, dash, eraser, recent, tab, fontSel, textSize, textBold, textBg });
+            payload = JSON.stringify({ features, layers, activeLayer, colour, width, dash, eraser, recent, tab, fontSel, textSize, textBold, textBg, geo, geoFlip, sym: symKind, symSize, symStrike, symDip });
           }
           localStorage.setItem(STORE, payload);
         } catch (e) {}
@@ -604,6 +722,21 @@
         textSizeSlider.value = String(tp.size);
         panel.querySelectorAll('[data-act="text-bold"]').forEach(b => b.setAttribute('aria-pressed', tp.bold ? 'true' : 'false'));
         panel.querySelectorAll('[data-act="text-bg"]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-bg') === tp.bg ? 'true' : 'false'));
+        const gsf = (stf && stf.geometry && stf.geometry.type === 'LineString') ? stf.properties : null;
+        const ggeo = gsf ? (gsf.geo || 'none') : geo;
+        const gflip = gsf ? !!gsf.flip : geoFlip;
+        panel.querySelectorAll('[data-geo]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-geo') === ggeo ? 'true' : 'false'));
+        const gf = panel.querySelector('[data-act="geo-flip"]');
+        if (gf) gf.setAttribute('aria-pressed', gflip ? 'true' : 'false');
+        const symf = (stf && stf.properties.kind === 'symbol') ? stf.properties : null;
+        const csym = symf ? symf.sym : symKind;
+        panel.querySelectorAll('[data-sym]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-sym') === csym ? 'true' : 'false'));
+        symSizeSlider.value = String(symf ? symf.size : symSize);
+        const cStrike = symf ? symf.strike : symStrike;
+        const cDip = symf ? symf.dip : symDip;
+        strikeInput.value = String(cStrike);
+        dipInput.value = String(cDip);
+        strikeDial.value = String(cStrike);
         deleteBtn.hidden = selId == null;
         clearBtn.hidden = selId != null;
         tabs.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-tab') === tab ? 'true' : 'false'));
@@ -659,6 +792,11 @@
       function featureBBoxPx(f) {
         const g = f.geometry;
         if (f.properties && f.properties.kind === 'text') return textBoxPx(f);
+        if (f.properties && f.properties.kind === 'symbol') {
+          const c = map.project(g.coordinates);
+          const r = (SYM_RADIUS[f.properties.sym] || 14) * (f.properties.size || 1);
+          return { minX: c.x - r, minY: c.y - r, maxX: c.x + r, maxY: c.y + r };
+        }
         const coords = g.type === 'Polygon' ? g.coordinates[0] : g.coordinates;
         return bboxOf(toScreen(coords));
       }
@@ -760,6 +898,149 @@
         });
         return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
       }
+      function geoImgId(kind, colour, flip) {
+        return 'sk-geo-' + kind + '-' + String(colour || '').replace('#', '') + (flip ? '-f' : '');
+      }
+      function drawGeoImage(kind, colour, flip) {
+        const dpr = Math.max(2, window.devicePixelRatio || 1);
+        const S = 32, cx = S / 2, cy = S / 2;
+        const canvas = document.createElement('canvas');
+        canvas.width = S * dpr;
+        canvas.height = S * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        ctx.fillStyle = colour || COLOURS[0].hex;
+        ctx.strokeStyle = colour || COLOURS[0].hex;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        const sd = flip ? 1 : -1;
+        if (kind === 'fault') {
+          ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy + sd * 9); ctx.stroke();
+        } else if (kind === 'thrust') {
+          ctx.beginPath(); ctx.moveTo(cx - 5.5, cy); ctx.lineTo(cx + 5.5, cy); ctx.lineTo(cx, cy + sd * 9); ctx.closePath(); ctx.fill();
+        } else if (kind === 'anticline' || kind === 'syncline') {
+          ctx.lineWidth = 1.8;
+          const out = kind === 'anticline';
+          [-1, 1].forEach(dir => {
+            const a = cy + dir * 2.5, b = cy + dir * 12.5;
+            const tip = out ? b : a, base = out ? a : b;
+            ctx.beginPath(); ctx.moveTo(cx, base); ctx.lineTo(cx, tip); ctx.stroke();
+            const hb = tip - Math.sign(tip - base) * 4.5;
+            ctx.beginPath(); ctx.moveTo(cx - 3.5, hb); ctx.lineTo(cx, tip); ctx.lineTo(cx + 3.5, hb); ctx.closePath(); ctx.fill();
+          });
+        }
+        return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+      }
+      function symbolImgId(p) {
+        const hex = String(p.colour || '').replace('#', '');
+        if (p.sym === 'strike') return 'sk-sym-strike-' + hex + '-' + (p.strike || 0) + '-' + (p.dip || 0);
+        return 'sk-sym-' + p.sym + '-' + hex;
+      }
+      function drawSymbolImage(p) {
+        const dpr = Math.max(2, window.devicePixelRatio || 1);
+        const S = 64, c = S / 2;
+        const canvas = document.createElement('canvas');
+        canvas.width = S * dpr;
+        canvas.height = S * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        const colour = p.colour || COLOURS[0].hex;
+        ctx.strokeStyle = colour;
+        ctx.fillStyle = colour;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (p.sym === 'strike') {
+          const strike = ((Math.round(p.strike || 0) % 360) + 360) % 360;
+          const dip = Math.max(0, Math.min(90, Math.round(p.dip || 0)));
+          const rad = strike * Math.PI / 180;
+          const L = 20, tick = 14, D = 21;
+          ctx.lineWidth = 2.4;
+          ctx.save();
+          ctx.translate(c, c);
+          ctx.rotate(rad);
+          ctx.beginPath();
+          ctx.moveTo(0, -L); ctx.lineTo(0, L);
+          ctx.moveTo(0, 0); ctx.lineTo(tick, 0);
+          ctx.stroke();
+          ctx.restore();
+          const nx = c + D * Math.cos(rad), ny = c + D * Math.sin(rad);
+          ctx.font = '600 12px Inter, system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(255,255,255,.9)';
+          ctx.strokeText(String(dip), nx, ny);
+          ctx.fillStyle = colour;
+          ctx.fillText(String(dip), nx, ny);
+        } else if (p.sym === 'sample') {
+          ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.arc(c, c, 12, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(c, c, 7, 0, Math.PI * 2); ctx.fill();
+        } else if (p.sym === 'outcrop') {
+          ctx.lineWidth = 3.5;
+          ctx.beginPath(); ctx.moveTo(c - 11, c - 11); ctx.lineTo(c + 11, c + 11);
+          ctx.moveTo(c + 11, c - 11); ctx.lineTo(c - 11, c + 11); ctx.stroke();
+        } else if (p.sym === 'well') {
+          ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.arc(c, c, 11, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(c, c - 7); ctx.lineTo(c, c + 7);
+          ctx.moveTo(c - 7, c); ctx.lineTo(c + 7, c); ctx.stroke();
+        }
+        return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+      }
+      function strikeDirVec(strike) {
+        const rad = ((Math.round(strike || 0) % 360) + 360) % 360 * Math.PI / 180;
+        return { dx: Math.sin(rad), dy: -Math.cos(rad) };
+      }
+      function symbolRotHandlePx(f) {
+        const c = map.project(f.geometry.coordinates);
+        const R = 26 * (f.properties.size || 1);
+        const d = strikeDirVec(f.properties.strike);
+        return { x: c.x + d.dx * R, y: c.y + d.dy * R };
+      }
+      function syncSymbolImages() {
+        if (!map.getStyle() || !map.getStyle().layers) return;
+        const used = new Set();
+        features.forEach(f => {
+          if (!f.properties || f.properties.kind !== 'symbol') return;
+          if (!layerVisible(f)) return;
+          const id = symbolImgId(f.properties);
+          used.add(id);
+          if (!map.hasImage(id)) {
+            symImgProps.set(id, JSON.parse(JSON.stringify(f.properties)));
+            try { map.addImage(id, drawSymbolImage(f.properties), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (e) {}
+          }
+        });
+        symImgProps.forEach((props, id) => {
+          if (!used.has(id)) {
+            if (map.hasImage(id)) { try { map.removeImage(id); } catch (e) {} }
+            symImgProps.delete(id);
+          }
+        });
+      }
+      function syncGeoImages() {
+        if (!map.getStyle() || !map.getStyle().layers) return;
+        const used = new Set();
+        features.forEach(f => {
+          if (!f.properties || f.geometry.type !== 'LineString') return;
+          const g = f.properties.geo;
+          if (g !== 'fault' && g !== 'thrust' && g !== 'anticline' && g !== 'syncline') return;
+          if (!layerVisible(f)) return;
+          const id = geoImgId(g, f.properties.colour, !!f.properties.flip);
+          used.add(id);
+          if (!map.hasImage(id)) {
+            geoImgProps.set(id, { kind: g, colour: f.properties.colour, flip: !!f.properties.flip });
+            try { map.addImage(id, drawGeoImage(g, f.properties.colour, !!f.properties.flip), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (e) {}
+          }
+        });
+        geoImgProps.forEach((props, id) => {
+          if (!used.has(id)) {
+            if (map.hasImage(id)) { try { map.removeImage(id); } catch (e) {} }
+            geoImgProps.delete(id);
+          }
+        });
+      }
       function syncTextImages() {
         if (!map.getStyle() || !map.getStyle().layers) return;
         const used = new Set();
@@ -822,6 +1103,11 @@
             const r = phone ? 8 : 4;
             if (p.pt.x >= bb.minX - r && p.pt.x <= bb.maxX + r && p.pt.y >= bb.minY - r && p.pt.y <= bb.maxY + r) return String(f.properties.id);
           }
+          if (f.properties.kind === 'symbol') {
+            const c = map.project(f.geometry.coordinates);
+            const r = (SYM_RADIUS[f.properties.sym] || 14) * (f.properties.size || 1) + (phone ? 12 : 8);
+            if (Math.hypot(p.pt.x - c.x, p.pt.y - c.y) <= r) return String(f.properties.id);
+          }
         }
         for (let i = features.length - 1; i >= 0; i--) {
           const f = features[i];
@@ -864,7 +1150,15 @@
       }
       function handleAt(p) {
         const f = selected();
-        if (!f || (f.properties.kind !== 'line' && f.properties.kind !== 'arrow') || !f.properties.pts) return null;
+        if (!f) return null;
+        if (f.properties.kind === 'symbol' && f.properties.sym === 'strike') {
+          const hp = symbolRotHandlePx(f);
+          const r = phone ? 12 : 9;
+          if (Math.hypot(p.pt.x - hp.x, p.pt.y - hp.y) <= r) return 'rot';
+          return null;
+        }
+        if (f.properties.kind !== 'line' && f.properties.kind !== 'arrow') return null;
+        if (!f.properties.pts) return null;
         const h = handlePositions(f);
         const r = phone ? 12 : 9;
         if (Math.hypot(p.pt.x - h.bend.x, p.pt.y - h.bend.y) <= r) return 'bend';
@@ -885,6 +1179,9 @@
           { x: bb.minX - pad, y: bb.minY - pad }
         ];
         const feats = [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [toGeo(corners)] } }];
+        if (f.properties.kind === 'symbol' && f.properties.sym === 'strike') {
+          feats.push({ type: 'Feature', properties: { handle: 'rot' }, geometry: { type: 'Point', coordinates: toGeo([symbolRotHandlePx(f)])[0] } });
+        }
         if ((f.properties.kind === 'line' || f.properties.kind === 'arrow') && f.properties.pts) {
           const h = handlePositions(f);
           feats.push({ type: 'Feature', properties: { handle: 'a' }, geometry: { type: 'Point', coordinates: toGeo([h.a])[0] } });
@@ -938,6 +1235,11 @@
           const c = { x: 2 * pt.x - 0.5 * (a.x + b.x), y: 2 * pt.y - 0.5 * (a.y + b.y) };
           f.properties.ctrl = toGeo([c])[0];
           f.geometry = lineGeom(f);
+        } else if (drag.mode === 'rot') {
+          const c = map.project(f.geometry.coordinates);
+          let ang = Math.atan2(pt.x - c.x, -(pt.y - c.y)) * 180 / Math.PI;
+          ang = ((Math.round(ang) % 360) + 360) % 360;
+          f.properties.strike = ang;
         }
         paint();
       }
@@ -985,7 +1287,9 @@
         return { type: 'LineString', coordinates: toGeo(pts) };
       }
       function makeFeature(geometry, props) {
-        return { type: 'Feature', properties: Object.assign({ id: nextId++, kind: 'free', colour, width, dash, fill: null, layer: activeLayer }, props), geometry };
+        const base = { id: nextId++, kind: 'free', colour, width, dash, fill: null, layer: activeLayer };
+        if (geometry.type === 'LineString') { base.geo = geo; base.flip = geoFlip; }
+        return { type: 'Feature', properties: Object.assign(base, props), geometry };
       }
       function arrowHeads(f) {
         const g = f.geometry;
@@ -1036,6 +1340,15 @@
           const idx = (lid != null && layerIdx[lid] != null) ? layerIdx[lid] : -1;
           const np = Object.assign({}, f.properties, { lo: idx >= 0 ? layerOp[lid] : 1, li: idx >= 0 ? (layers.length - idx) : layers.length });
           if (f.properties && f.properties.kind === 'text') np._img = textImgId(f.properties);
+          if (f.properties && f.properties.kind === 'symbol') np._sym = symbolImgId(f.properties);
+          if (f.properties) {
+            const g = f.properties.geo;
+            np._geo = null;
+            if (f.geometry.type === 'LineString' && (g === 'fault' || g === 'thrust' || g === 'anticline' || g === 'syncline')) {
+              np._geo = geoImgId(g, f.properties.colour, !!f.properties.flip);
+            }
+            np._dash = (g === 'inferred') ? 'dash' : (g === 'concealed') ? 'dot' : (f.properties.dash || 'solid');
+          }
           return { type: 'Feature', properties: np, geometry: f.geometry };
         });
         return { type: 'FeatureCollection', features: result };
@@ -1052,11 +1365,15 @@
         const add = (id, def) => addTo(id, SRC, def);
         add('atlas-sketch-fill', { type: 'fill', filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['!=', ['get', 'fill'], null]], layout: { 'fill-sort-key': ['get', 'li'] }, paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': ['*', ['get', 'lo'], 0.3] } });
         add('atlas-sketch-halo', { type: 'line', filter: np, layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': '#fafaf9', 'line-width': ['+', ['to-number', ['get', 'width']], 2.2], 'line-opacity': ['*', ['get', 'lo'], 0.9] } });
-        add('atlas-sketch-line', { type: 'line', filter: ['all', np, ['any', ['!', ['has', 'dash']], ['==', ['get', 'dash'], 'solid']]], layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-opacity': ['get', 'lo'] } });
-        add('atlas-sketch-line-dash', { type: 'line', filter: ['all', np, ['==', ['get', 'dash'], 'dash']], layout: { 'line-join': 'round', 'line-cap': 'butt', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-dasharray': [2.5, 1.8], 'line-opacity': ['get', 'lo'] } });
-        add('atlas-sketch-line-dot', { type: 'line', filter: ['all', np, ['==', ['get', 'dash'], 'dot']], layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-dasharray': [0, 1.9], 'line-opacity': ['get', 'lo'] } });
+        add('atlas-sketch-line', { type: 'line', filter: ['all', np, ['==', ['get', '_dash'], 'solid']], layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-opacity': ['get', 'lo'] } });
+        add('atlas-sketch-line-dash', { type: 'line', filter: ['all', np, ['==', ['get', '_dash'], 'dash']], layout: { 'line-join': 'round', 'line-cap': 'butt', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-dasharray': [2.5, 1.8], 'line-opacity': ['get', 'lo'] } });
+        add('atlas-sketch-line-dot', { type: 'line', filter: ['all', np, ['==', ['get', '_dash'], 'dot']], layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-dasharray': [0, 1.9], 'line-opacity': ['get', 'lo'] } });
         add('atlas-sketch-vtx', { type: 'circle', filter: ['==', ['get', 'vtx'], true], paint: { 'circle-radius': ['case', ['get', 'first'], 6, 4], 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'colour'], 'circle-stroke-width': 1.6 } });
         add('atlas-sketch-text', { type: 'symbol', filter: ['==', ['get', 'kind'], 'text'], layout: { 'icon-image': ['get', '_img'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-anchor': 'center', 'icon-rotate': ['get', 'rot'], 'symbol-sort-key': ['get', 'li'] }, paint: { 'icon-opacity': ['get', 'lo'] } });
+        add('atlas-sketch-symbol', { type: 'symbol', filter: ['==', ['get', 'kind'], 'symbol'], layout: { 'icon-image': ['get', '_sym'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-anchor': 'center', 'icon-rotation-alignment': 'map', 'icon-keep-upright': false, 'icon-size': ['get', 'size'], 'symbol-sort-key': ['get', 'li'] }, paint: { 'icon-opacity': ['get', 'lo'] } });
+        ['fault', 'thrust', 'anticline', 'syncline'].forEach(kind => {
+          add('atlas-sketch-geo-' + kind, { type: 'symbol', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'geo'], kind]], layout: { 'symbol-placement': 'line', 'symbol-spacing': GEO_SPACING[kind], 'icon-image': ['get', '_geo'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-rotation-alignment': 'map', 'icon-keep-upright': false, 'icon-anchor': 'center', 'icon-size': ['*', ['to-number', ['get', 'width']], 0.4], 'symbol-sort-key': ['get', 'li'] }, paint: { 'icon-opacity': ['get', 'lo'] } });
+        });
         if (!map.getSource(SELS)) map.addSource(SELS, { type: 'geojson', data: SEL_EMPTY });
         addTo('atlas-sketch-sel-box', SELS, { type: 'line', filter: ['==', ['geometry-type'], 'Polygon'], layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': '#1c1917', 'line-width': 1, 'line-dasharray': [2, 2] } });
         addTo('atlas-sketch-sel-handle', SELS, { type: 'circle', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': phone ? 7 : 5, 'circle-color': '#ffffff', 'circle-stroke-color': '#1c1917', 'circle-stroke-width': 1.5 } });
@@ -1065,6 +1382,8 @@
       function paint() {
         ensure();
         syncTextImages();
+        syncGeoImages();
+        syncSymbolImages();
         if (map.getSource(SRC)) map.getSource(SRC).setData(fc());
         if (selId != null) paintSelection();
       }
@@ -1077,9 +1396,19 @@
       map.on('rotate', onArrowRepaint);
       map.on('styleimagemissing', e => {
         if (!e || !e.id) return;
-        const props = textImgProps.get(e.id);
-        if (props) {
-          try { map.addImage(e.id, drawTextImage(props), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (err) {}
+        const tprops = textImgProps.get(e.id);
+        if (tprops) {
+          try { map.addImage(e.id, drawTextImage(tprops), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (err) {}
+          return;
+        }
+        const gprops = geoImgProps.get(e.id);
+        if (gprops) {
+          try { map.addImage(e.id, drawGeoImage(gprops.kind, gprops.colour, gprops.flip), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (err) {}
+          return;
+        }
+        const sprops = symImgProps.get(e.id);
+        if (sprops) {
+          try { map.addImage(e.id, drawSymbolImage(sprops), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (err) {}
         }
       });
       map.on('movestart', () => { if (textEditor) commitTextEditor(); });
@@ -1269,6 +1598,12 @@
           }
         }
       }
+      function placeSymbol(p) {
+        const prev = snap();
+        features.push(makeFeature({ type: 'Point', coordinates: p.ll }, { kind: 'symbol', sym: symKind, size: symSize, strike: symStrike, dip: symDip, fill: null }));
+        commit(prev);
+        paint();
+      }
       function segDist(a, b, p) {
         const dx = b.x - a.x, dy = b.y - a.y;
         const len2 = dx * dx + dy * dy;
@@ -1339,6 +1674,13 @@
             else newFeats.push(f);
             continue;
           }
+          if (f.properties && f.properties.kind === 'symbol') {
+            const cp = map.project(f.geometry.coordinates);
+            const rr = (SYM_RADIUS[f.properties.sym] || 14) * (f.properties.size || 1);
+            if (Math.hypot(cp.x - c.x, cp.y - c.y) <= rr + r) changed = true;
+            else newFeats.push(f);
+            continue;
+          }
           const g = f.geometry;
           let pts, isPoly = false;
           if (g.type === 'Polygon') { pts = toScreen(g.coordinates[0]); isPoly = true; }
@@ -1360,7 +1702,7 @@
             for (const line of pieces) {
               const coords = toGeo(line);
               if (coords.length < 2) continue;
-              newFeats.push(makeFeature({ type: 'LineString', coordinates: coords }, { kind: 'free', fill: null, colour: f.properties.colour, width: f.properties.width, dash: f.properties.dash, layer: f.properties.layer }));
+              newFeats.push(makeFeature({ type: 'LineString', coordinates: coords }, { kind: 'free', fill: null, colour: f.properties.colour, width: f.properties.width, dash: f.properties.dash, geo: f.properties.geo || 'none', flip: !!f.properties.flip, layer: f.properties.layer }));
             }
             changed = true;
           } else {
@@ -1369,7 +1711,7 @@
               const coords = toGeo(line);
               if (coords.length < 2) continue;
               const kind = (f.properties.kind === 'line' || f.properties.kind === 'arrow') ? 'free' : f.properties.kind;
-              newFeats.push(makeFeature({ type: 'LineString', coordinates: coords }, { kind: kind, fill: null, colour: f.properties.colour, width: f.properties.width, dash: f.properties.dash, layer: f.properties.layer }));
+              newFeats.push(makeFeature({ type: 'LineString', coordinates: coords }, { kind: kind, fill: null, colour: f.properties.colour, width: f.properties.width, dash: f.properties.dash, geo: f.properties.geo || 'none', flip: !!f.properties.flip, layer: f.properties.layer }));
             }
             changed = true;
           }
@@ -1403,6 +1745,7 @@
           setTool('pencil');
           if (tab === 'shapes') setTool('shape');
           else if (tab === 'text') setTool('text');
+          else if (tab === 'symbols') setTool('symbol');
           ensure();
           paint();
           closeFeaturePopup();
@@ -1526,7 +1869,7 @@
         if (tool === 'select') {
           const handle = handleAt(p);
           if (handle) {
-            drag = { mode: handle === 'bend' ? 'bend' : 'endpoint', which: handle, pointerId: e.pointerId, startPt: p.pt, prevJSON: snap(), orig: JSON.parse(JSON.stringify(selected())), moved: false };
+            drag = { mode: handle === 'rot' ? 'rot' : (handle === 'bend' ? 'bend' : 'endpoint'), which: handle, pointerId: e.pointerId, startPt: p.pt, prevJSON: snap(), orig: JSON.parse(JSON.stringify(selected())), moved: false };
             try { map.dragPan.disable(); } catch (err) {}
             e.preventDefault();
             return;
@@ -1626,6 +1969,11 @@
           if (d >= 6) pending.moved = true;
           return;
         }
+        if (tool === 'symbol' && pending && pending.id === e.pointerId) {
+          const d = Math.hypot(p.pt.x - pending.start.pt.x, p.pt.y - pending.start.pt.y);
+          if (d >= 6) pending.moved = true;
+          return;
+        }
         if (isPoly() && polyVerts && polyVerts.length) { polyHover = p.pt; paint(); }
       }
       function onUp(e) {
@@ -1662,6 +2010,8 @@
             else { live = null; shapeStart = null; }
           } else if (tool === 'fill') {
             if (!pending.moved) doFill(p);
+          } else if (tool === 'symbol') {
+            if (!pending.moved) placeSymbol(p);
           } else if (tool === 'select') {
             if (pending.selectEmpty && !pending.moved) deselect();
           } else if (isPoly()) {
@@ -1692,6 +2042,7 @@
       function applyTabTool() {
         if (tab === 'shapes') { setTool('shape'); return; }
         if (tab === 'text') { setTool('text'); return; }
+        if (tab === 'symbols') { setTool('symbol'); return; }
         if (tab === 'draw' && tool !== 'pencil' && tool !== 'erase' && tool !== 'fill' && tool !== 'select') setTool('pencil');
       }
       function setTab(id) {
@@ -1727,7 +2078,36 @@
         if (b.getAttribute('data-layer-del')) { deleteLayer(b.getAttribute('data-layer-del')); return; }
         if (b.getAttribute('data-layer-add')) { addLayer(); return; }
         if (b.getAttribute('data-layer-activate')) { setActiveLayer(b.getAttribute('data-layer-activate')); return; }
+        if (b.getAttribute('data-sym')) {
+          const ns = b.getAttribute('data-sym');
+          if (SYMS.indexOf(ns) >= 0) {
+            symKind = ns;
+            const sf = selected();
+            if (sf && sf.properties.kind === 'symbol') { const dp = snap(); sf.properties.sym = ns; commit(dp); }
+            save(); renderBar(); paint();
+          }
+          return;
+        }
+        if (b.getAttribute('data-geo')) {
+          const ng = b.getAttribute('data-geo');
+          if (GEOS.some(g => g.id === ng)) {
+            geo = ng;
+            const df = selected();
+            if (df && df.geometry.type === 'LineString') { const dp = snap(); df.properties.geo = ng; commit(dp); }
+            save(); renderBar(); paint();
+          }
+          return;
+        }
         const act = b.getAttribute('data-act');
+        if (act === 'geo-flip') {
+          const df = selected();
+          const cur = (df && df.geometry.type === 'LineString') ? !!df.properties.flip : geoFlip;
+          const nv = !cur;
+          geoFlip = nv;
+          if (df && df.geometry.type === 'LineString') { const dp = snap(); df.properties.flip = nv; commit(dp); }
+          save(); renderBar(); paint();
+          return;
+        }
         if (act === 'dash') {
           const nd = b.getAttribute('data-dash');
           if (nd && DASHES.indexOf(nd) >= 0) {
@@ -1803,6 +2183,57 @@
       textSizeSlider.addEventListener('change', () => {
         if (textSizePrevJSON != null) { commit(textSizePrevJSON); textSizePrevJSON = null; }
       });
+      function selectedSymbolStrike() {
+        const sf = selected();
+        return (sf && sf.properties.kind === 'symbol' && sf.properties.sym === 'strike') ? sf : null;
+      }
+      symSizeSlider.addEventListener('input', () => {
+        const v = Number(symSizeSlider.value);
+        symSize = Math.max(0.6, Math.min(2, v));
+        const sf = selected();
+        if (sf && sf.properties.kind === 'symbol') {
+          if (symSizePrevJSON == null) symSizePrevJSON = snap();
+          sf.properties.size = symSize;
+        }
+        save(); paint();
+      });
+      symSizeSlider.addEventListener('change', () => {
+        if (symSizePrevJSON != null) { commit(symSizePrevJSON); symSizePrevJSON = null; }
+      });
+      function applySymStrike(v) {
+        const nv = ((Math.round(v || 0) % 360) + 360) % 360;
+        symStrike = nv;
+        const sf = selectedSymbolStrike();
+        if (sf) {
+          if (symStrikePrevJSON == null) symStrikePrevJSON = snap();
+          sf.properties.strike = nv;
+        }
+        strikeDial.value = String(nv);
+        if (document.activeElement !== strikeInput) strikeInput.value = String(nv);
+        save(); paint();
+      }
+      function endSymStrike() {
+        if (symStrikePrevJSON != null) { commit(symStrikePrevJSON); symStrikePrevJSON = null; }
+      }
+      strikeInput.addEventListener('input', () => applySymStrike(parseInt(strikeInput.value, 10)));
+      strikeInput.addEventListener('change', endSymStrike);
+      strikeDial.addEventListener('input', () => applySymStrike(parseInt(strikeDial.value, 10)));
+      strikeDial.addEventListener('change', endSymStrike);
+      function applySymDip(v) {
+        const nv = Math.max(0, Math.min(90, Math.round(v || 0)));
+        symDip = nv;
+        const sf = selectedSymbolStrike();
+        if (sf) {
+          if (symDipPrevJSON == null) symDipPrevJSON = snap();
+          sf.properties.dip = nv;
+        }
+        save(); paint();
+      }
+      function endSymDip() {
+        if (symDipPrevJSON != null) { commit(symDipPrevJSON); symDipPrevJSON = null; }
+      }
+      dipInput.addEventListener('input', () => applySymDip(parseInt(dipInput.value, 10)));
+      dipInput.addEventListener('change', endSymDip);
       document.addEventListener('keydown', e => {
         if (!on) return;
         const tgt = e.target;
