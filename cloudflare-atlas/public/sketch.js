@@ -38,11 +38,18 @@
         dot: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="18" cy="12" r="1.5" fill="currentColor"/></svg>',
         delete: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7m3 0-.6 12a2 2 0 0 1-2 1.9H8.6a2 2 0 0 1-2-1.9L6 7"/></svg>',
         panel: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M9 4v16"/></svg>',
-        collapse: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>'
+        collapse: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>',
+        layers: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 3 3 8l9 5 9-5-9-5z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="m3 13 9 5 9-5"/></svg>',
+        eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+        eyeOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.6 5.9A9.5 9.5 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.5 3.4M6.2 6.2A16.5 16.5 0 0 0 2.5 12S6 18.5 12 18.5c1.2 0 2.3-.2 3.3-.6"/></svg>',
+        up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 19V5M6 11l6-6 6 6"/></svg>',
+        down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M6 13l6 6 6-6"/></svg>',
+        plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>'
       };
       const TABS = [
         { id: 'draw', icon: ico.pencil, labelKey: 'sketch.tab.draw' },
-        { id: 'shapes', icon: ico.line, labelKey: 'sketch.tab.shapes' }
+        { id: 'shapes', icon: ico.line, labelKey: 'sketch.tab.shapes' },
+        { id: 'layers', icon: ico.layers, labelKey: 'sketch.tab.layers' }
       ];
       let on = false, tool = 'pencil', shape = 'line';
       let panelOpen = false, tab = 'draw';
@@ -54,6 +61,10 @@
       let erasePrevJSON = null, eraseChanged = false, lastErase = null;
       let arrowRaf = 0;
       let selId = null, drag = null, selRaf = 0, widthPrevJSON = null, lastBendTap = 0;
+      let layers = defaultLayers();
+      let activeLayer = layers[0].id;
+      let layerSeq = 2;
+      let layerRename = null, layerDeleteConfirm = null, layerOpPrevJSON = null, lastLayerTap = 0;
 
       function validFeature(f) {
         return f && f.type === 'Feature' && f.properties && f.geometry &&
@@ -81,6 +92,8 @@
             features.forEach(f => { const id = Number(f.properties.id); if (isFinite(id) && id >= nextId) nextId = id + 1; });
           }
           if (raw) {
+            layers = normalizeLayers(raw.layers);
+            activeLayer = (raw.activeLayer != null && layers.some(l => String(l.id) === String(raw.activeLayer))) ? raw.activeLayer : layers[0].id;
             if (COLOURS.some(c => c.hex === raw.colour)) colour = raw.colour;
             if (typeof raw.width === 'number' && raw.width >= 1 && raw.width <= 12) width = raw.width;
             if (DASHES.indexOf(raw.dash) >= 0) dash = raw.dash;
@@ -90,6 +103,7 @@
           } else {
             migrate();
           }
+          normalizeFeatureLayers();
         } catch (e) {}
       }
       load();
@@ -260,6 +274,10 @@
       SHAPES.forEach(s => { const b = mkBtn({ 'data-shape': s }, ico[s]); labelEl(b, 'tool.' + s); shapeRow.appendChild(b); });
       shapesPane.appendChild(shapeRow);
       body.appendChild(shapesPane);
+      const layersPane = document.createElement('div');
+      layersPane.className = 'sketch-tab-pane';
+      layersPane.setAttribute('data-tab', 'layers');
+      body.appendChild(layersPane);
       panel.appendChild(body);
 
       const eraserRing = document.createElement('div');
@@ -267,12 +285,64 @@
       eraserRing.hidden = true;
       map.getContainer().appendChild(eraserRing);
 
+      function defaultLayers() {
+        return [{ id: 1, name: t('sketch.layer') + ' 1', visible: true, opacity: 1 }];
+      }
+      function normalizeLayers(raw) {
+        if (Array.isArray(raw) && raw.length) {
+          const out = raw
+            .filter(l => l && (typeof l.id === 'number' || typeof l.id === 'string'))
+            .map((l, i) => ({
+              id: l.id,
+              name: (typeof l.name === 'string' && l.name) ? l.name : (t('sketch.layer') + ' ' + (i + 1)),
+              visible: l.visible !== false,
+              opacity: typeof l.opacity === 'number' ? Math.max(0, Math.min(1, l.opacity)) : 1
+            }));
+          if (out.length) return out;
+        }
+        return defaultLayers();
+      }
+      function recalcLayerSeq() {
+        layerSeq = 1;
+        layers.forEach(l => { const id = Number(l.id); if (isFinite(id) && id >= layerSeq) layerSeq = id + 1; });
+      }
+      function layerOf(f) {
+        const lid = f && f.properties ? f.properties.layer : null;
+        if (lid != null) {
+          const l = layers.find(x => String(x.id) === String(lid));
+          if (l) return l;
+        }
+        return layers[0];
+      }
+      function layerVisible(f) {
+        const l = layerOf(f);
+        return !l || l.visible !== false;
+      }
+      function snap() { return JSON.stringify({ features, layers }); }
+      function restoreState(json) {
+        const s = JSON.parse(json);
+        if (Array.isArray(s)) features = s;
+        else {
+          if (s && Array.isArray(s.features)) features = s.features;
+          if (s && Array.isArray(s.layers)) layers = normalizeLayers(s.layers);
+        }
+        if (!layers.length) layers = defaultLayers();
+        recalcLayerSeq();
+        if (!layers.some(l => String(l.id) === String(activeLayer))) activeLayer = layers[0].id;
+        recalcNextId();
+        normalizeFeatureLayers();
+      }
+      function normalizeFeatureLayers() {
+        features.forEach(f => {
+          if (f.properties.layer == null || !layers.some(l => String(l.id) === String(f.properties.layer))) f.properties.layer = layers[0].id;
+        });
+      }
       function save() {
         try {
-          let payload = JSON.stringify({ features, colour, width, dash, eraser, recent, tab });
+          let payload = JSON.stringify({ features, layers, activeLayer, colour, width, dash, eraser, recent, tab });
           if (payload.length > 900000) {
             features = features.slice(Math.floor(features.length / 3));
-            payload = JSON.stringify({ features, colour, width, dash, eraser, recent, tab });
+            payload = JSON.stringify({ features, layers, activeLayer, colour, width, dash, eraser, recent, tab });
           }
           localStorage.setItem(STORE, payload);
         } catch (e) {}
@@ -280,6 +350,155 @@
       function recalcNextId() {
         nextId = 1;
         features.forEach(f => { const id = Number(f.properties.id); if (isFinite(id) && id >= nextId) nextId = id + 1; });
+      }
+      function renameLayer(id, name) {
+        const l = layers.find(x => String(x.id) === String(id));
+        if (!l) return;
+        const prev = snap();
+        l.name = name;
+        commit(prev);
+      }
+      function setActiveLayer(id) {
+        const l = layers.find(x => String(x.id) === String(id));
+        if (!l) return;
+        const now = Date.now();
+        if (String(activeLayer) === String(id) && now - lastLayerTap < 350) {
+          lastLayerTap = 0;
+          layerRename = id;
+          renderBar();
+          return;
+        }
+        lastLayerTap = now;
+        activeLayer = l.id;
+        layerDeleteConfirm = null;
+        save();
+        renderBar();
+      }
+      function addLayer() {
+        layerRename = null;
+        const prev = snap();
+        const id = layerSeq++;
+        layers.unshift({ id, name: t('sketch.layer') + ' ' + id, visible: true, opacity: 1 });
+        activeLayer = id;
+        commit(prev);
+      }
+      function moveLayer(id, dir) {
+        const i = layers.findIndex(x => String(x.id) === String(id));
+        if (i < 0) return;
+        layerRename = null;
+        const j = i + dir;
+        if (j < 0 || j >= layers.length) return;
+        const prev = snap();
+        const arr = layers.slice();
+        const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+        layers = arr;
+        commit(prev);
+        paint();
+      }
+      function deleteLayer(id) {
+        const l = layers.find(x => String(x.id) === String(id));
+        if (!l || layers.length <= 1) return;
+        if (String(layerDeleteConfirm) !== String(l.id)) { layerDeleteConfirm = l.id; layerRename = null; renderBar(); return; }
+        layerDeleteConfirm = null;
+        layerRename = null;
+        const prev = snap();
+        const idx = layers.findIndex(x => String(x.id) === String(id));
+        layers.splice(idx, 1);
+        if (String(activeLayer) === String(id)) activeLayer = layers[0].id;
+        features = features.filter(f => String(f.properties.layer) !== String(id));
+        commit(prev);
+        deselect();
+        paint();
+      }
+      function toggleLayer(id) {
+        const l = layers.find(x => String(x.id) === String(id));
+        if (!l) return;
+        layerRename = null;
+        const prev = snap();
+        l.visible = l.visible === false;
+        if (l.visible === false && selected() && String(selected().properties.layer) === String(id)) deselect();
+        commit(prev);
+        paint();
+      }
+      function renderLayers() {
+        if (!layersPane) return;
+        layersPane.innerHTML = '';
+        const list = document.createElement('div');
+        list.className = 'sketch-layers-list';
+        layers.forEach(l => {
+          const row = document.createElement('div');
+          row.className = 'sketch-layer-row' + (String(l.id) === String(activeLayer) ? ' is-active' : '');
+          const eye = mkBtn({ 'data-layer-eye': String(l.id) }, l.visible !== false ? ico.eye : ico.eyeOff);
+          eye.setAttribute('aria-pressed', l.visible !== false ? 'true' : 'false');
+          labelEl(eye, l.visible !== false ? 'sketch.layerHide' : 'sketch.layerShow');
+          row.appendChild(eye);
+          const nameWrap = document.createElement('div');
+          nameWrap.className = 'sketch-layer-name';
+          if (String(layerRename) === String(l.id)) {
+            const inp = document.createElement('input');
+            inp.type = 'text';
+            inp.className = 'sketch-layer-name-input';
+            inp.maxLength = 60;
+            inp.value = l.name;
+            inp.addEventListener('keydown', ev => {
+              ev.stopPropagation();
+              if (ev.key === 'Enter') { const v = inp.value.trim(); layerRename = null; if (v) renameLayer(l.id, v); else renderBar(); }
+              else if (ev.key === 'Escape') { layerRename = null; renderBar(); }
+            });
+            inp.addEventListener('blur', () => {
+              if (String(layerRename) !== String(l.id)) return;
+              const v = inp.value.trim();
+              layerRename = null;
+              if (v && v !== l.name) renameLayer(l.id, v); else renderBar();
+            });
+            nameWrap.appendChild(inp);
+            requestAnimationFrame(() => { inp.focus(); inp.select(); });
+          } else {
+            const nb = mkBtn({ 'data-layer-activate': String(l.id) }, '');
+            nb.textContent = l.name;
+            labelEl(nb, 'sketch.layerRename');
+            nameWrap.appendChild(nb);
+          }
+          row.appendChild(nameWrap);
+          const up = mkBtn({ 'data-layer-up': String(l.id) }, ico.up);
+          up.disabled = layers.indexOf(l) === 0;
+          labelEl(up, 'sketch.layerMoveUp');
+          const down = mkBtn({ 'data-layer-down': String(l.id) }, ico.down);
+          down.disabled = layers.indexOf(l) === layers.length - 1;
+          labelEl(down, 'sketch.layerMoveDown');
+          const del = mkBtn({ 'data-layer-del': String(l.id) }, ico.delete);
+          if (String(layerDeleteConfirm) === String(l.id)) { del.textContent = t('sketch.layerDeleteConfirm'); del.className += ' sketch-layer-del-confirm'; }
+          labelEl(del, 'sketch.layerDelete');
+          row.appendChild(up);
+          row.appendChild(down);
+          row.appendChild(del);
+          list.appendChild(row);
+          if (String(l.id) === String(activeLayer)) {
+            const op = document.createElement('label');
+            op.className = 'sketch-layer-opacity';
+            op.appendChild(textLabel('sketch-layer-opacity-label', 'sketch.layerOpacity'));
+            const s = document.createElement('input');
+            s.type = 'range';
+            s.min = '0'; s.max = '1'; s.step = '0.05';
+            s.value = String(typeof l.opacity === 'number' ? l.opacity : 1);
+            s.setAttribute('aria-label', t('sketch.layerOpacity'));
+            s.addEventListener('input', () => {
+              l.opacity = Number(s.value);
+              if (layerOpPrevJSON == null) layerOpPrevJSON = snap();
+              save(); paint();
+            });
+            s.addEventListener('change', () => {
+              if (layerOpPrevJSON != null) { commit(layerOpPrevJSON); layerOpPrevJSON = null; }
+            });
+            op.appendChild(s);
+            list.appendChild(op);
+          }
+        });
+        const add = mkBtn({ 'data-layer-add': '1', class: 'sketch-layer-add' }, ico.plus);
+        add.appendChild(textLabel('sketch-layer-add-label', 'sketch.layerAdd'));
+        labelEl(add, 'sketch.layerAdd');
+        list.appendChild(add);
+        layersPane.appendChild(list);
       }
       function renderRecent() {
         recentWraps.forEach(recentWrap => {
@@ -326,6 +545,7 @@
         clearBtn.hidden = selId != null;
         tabs.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-tab') === tab ? 'true' : 'false'));
         body.querySelectorAll('[data-tab]').forEach(p => { p.hidden = p.getAttribute('data-tab') !== tab; });
+        renderLayers();
         bar.hidden = !on || panelOpen;
         panel.hidden = !on || !panelOpen;
         document.body.classList.toggle('sketch-panel-open', on && panelOpen);
@@ -340,25 +560,23 @@
       function undo() {
         if (!undoStack.length) return;
         cancelSelectDrag();
-        redoStack.push(JSON.stringify(features));
-        features = JSON.parse(undoStack.pop());
-        recalcNextId();
+        redoStack.push(snap());
+        restoreState(undoStack.pop());
         deselect();
         save(); paint(); renderBar();
       }
       function redo() {
         if (!redoStack.length) return;
         cancelSelectDrag();
-        undoStack.push(JSON.stringify(features));
-        features = JSON.parse(redoStack.pop());
-        recalcNextId();
+        undoStack.push(snap());
+        restoreState(redoStack.pop());
         deselect();
         save(); paint(); renderBar();
       }
       function clearAll() {
         if (!features.length) return;
         cancelSelectDrag();
-        commit(JSON.stringify(features));
+        commit(snap());
         features = [];
         deselect();
         paint();
@@ -408,6 +626,7 @@
         if (best != null) return best;
         for (let i = features.length - 1; i >= 0; i--) {
           const f = features[i];
+          if (!layerVisible(f)) continue;
           if (f.properties.fill && f.geometry.type === 'Polygon' && pointInPoly(toScreen(f.geometry.coordinates[0]), p.pt)) return String(f.properties.id);
         }
         return null;
@@ -523,7 +742,7 @@
       function deleteSelected() {
         const f = selected();
         if (!f) return;
-        const prev = JSON.stringify(features);
+        const prev = snap();
         const idx = features.indexOf(f);
         if (idx >= 0) features.splice(idx, 1);
         selId = null;
@@ -534,7 +753,7 @@
       function recolourSelection(c) {
         const f = selected();
         if (!f) return;
-        const prev = JSON.stringify(features);
+        const prev = snap();
         f.properties.colour = c;
         if (f.properties.fill != null) f.properties.fill = c;
         commit(prev);
@@ -543,7 +762,7 @@
         const f = selected();
         if (!f) return;
         if (!f.properties.ctrl) return;
-        const prev = JSON.stringify(features);
+        const prev = snap();
         f.properties.ctrl = null;
         f.geometry = lineGeom(f);
         commit(prev);
@@ -564,7 +783,7 @@
         return { type: 'LineString', coordinates: toGeo(pts) };
       }
       function makeFeature(geometry, props) {
-        return { type: 'Feature', properties: Object.assign({ id: nextId++, kind: 'free', colour, width, dash, fill: null }, props), geometry };
+        return { type: 'Feature', properties: Object.assign({ id: nextId++, kind: 'free', colour, width, dash, fill: null, layer: activeLayer }, props), geometry };
       }
       function arrowHeads(f) {
         const g = f.geometry;
@@ -580,7 +799,7 @@
         const ang = 28 * Math.PI / 180, cos = Math.cos(ang), sin = Math.sin(ang);
         const left = { x: pb.x - h * (dx * cos - dy * sin), y: pb.y - h * (dx * sin + dy * cos) };
         const right = { x: pb.x - h * (dx * cos + dy * sin), y: pb.y - h * (dx * sin - dy * cos) };
-        return [{ type: 'Feature', properties: { id: f.properties.id, kind: 'free', colour: f.properties.colour, width: f.properties.width, dash: 'solid', fill: null }, geometry: { type: 'LineString', coordinates: toGeo([left, pb, right]) } }];
+        return [{ type: 'Feature', properties: { id: f.properties.id, kind: 'free', colour: f.properties.colour, width: f.properties.width, dash: 'solid', fill: null, layer: f.properties.layer }, geometry: { type: 'LineString', coordinates: toGeo([left, pb, right]) } }];
       }
       function polyDerived() {
         const out = [];
@@ -594,12 +813,29 @@
         return out;
       }
       function fc() {
-        const out = features.slice();
+        const layerIdx = {}, layerOp = {}, visible = new Set();
+        layers.forEach((l, i) => {
+          layerIdx[String(l.id)] = i;
+          layerOp[String(l.id)] = typeof l.opacity === 'number' ? l.opacity : 1;
+          if (l.visible !== false) visible.add(String(l.id));
+        });
+        const visOf = f => {
+          const lid = f.properties && f.properties.layer != null ? String(f.properties.layer) : null;
+          return lid == null || visible.has(lid);
+        };
+        const out = [];
+        for (const f of features) if (visOf(f)) out.push(f);
         if (live) out.push(live);
         else if (livePts && livePts.length) out.push({ type: 'Feature', properties: { id: -1, kind: 'free', colour, width, dash, fill: null }, geometry: { type: 'LineString', coordinates: toGeo(livePts) } });
         if (polyVerts && polyVerts.length) { for (const d of polyDerived()) out.push(d); }
         for (const f of out.slice()) { if (f.properties && f.properties.kind === 'arrow') out.push(...arrowHeads(f)); }
-        return { type: 'FeatureCollection', features: out };
+        const result = out.map(f => {
+          const lid = f.properties && f.properties.layer != null ? String(f.properties.layer) : null;
+          const idx = (lid != null && layerIdx[lid] != null) ? layerIdx[lid] : -1;
+          const np = Object.assign({}, f.properties, { lo: idx >= 0 ? layerOp[lid] : 1, li: idx >= 0 ? (layers.length - idx) : layers.length });
+          return { type: 'Feature', properties: np, geometry: f.geometry };
+        });
+        return { type: 'FeatureCollection', features: result };
       }
       function raise() { orderLayers(); }
       function ensure() {
@@ -611,11 +847,11 @@
         const np = ['!=', ['geometry-type'], 'Point'];
         const addTo = (id, src, def) => { if (!map.getLayer(id)) map.addLayer(Object.assign({ id, source: src }, def), before); };
         const add = (id, def) => addTo(id, SRC, def);
-        add('atlas-sketch-fill', { type: 'fill', filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['!=', ['get', 'fill'], null]], paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': 0.3 } });
-        add('atlas-sketch-halo', { type: 'line', filter: np, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#fafaf9', 'line-width': ['+', ['to-number', ['get', 'width']], 2.2], 'line-opacity': 0.9 } });
-        add('atlas-sketch-line', { type: 'line', filter: ['all', np, ['any', ['!', ['has', 'dash']], ['==', ['get', 'dash'], 'solid']]], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']] } });
-        add('atlas-sketch-line-dash', { type: 'line', filter: ['all', np, ['==', ['get', 'dash'], 'dash']], layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-dasharray': [2.5, 1.8] } });
-        add('atlas-sketch-line-dot', { type: 'line', filter: ['all', np, ['==', ['get', 'dash'], 'dot']], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-dasharray': [0, 1.9] } });
+        add('atlas-sketch-fill', { type: 'fill', filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['!=', ['get', 'fill'], null]], layout: { 'fill-sort-key': ['get', 'li'] }, paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': ['*', ['get', 'lo'], 0.3] } });
+        add('atlas-sketch-halo', { type: 'line', filter: np, layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': '#fafaf9', 'line-width': ['+', ['to-number', ['get', 'width']], 2.2], 'line-opacity': ['*', ['get', 'lo'], 0.9] } });
+        add('atlas-sketch-line', { type: 'line', filter: ['all', np, ['any', ['!', ['has', 'dash']], ['==', ['get', 'dash'], 'solid']]], layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-opacity': ['get', 'lo'] } });
+        add('atlas-sketch-line-dash', { type: 'line', filter: ['all', np, ['==', ['get', 'dash'], 'dash']], layout: { 'line-join': 'round', 'line-cap': 'butt', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-dasharray': [2.5, 1.8], 'line-opacity': ['get', 'lo'] } });
+        add('atlas-sketch-line-dot', { type: 'line', filter: ['all', np, ['==', ['get', 'dash'], 'dot']], layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-dasharray': [0, 1.9], 'line-opacity': ['get', 'lo'] } });
         add('atlas-sketch-vtx', { type: 'circle', filter: ['==', ['get', 'vtx'], true], paint: { 'circle-radius': ['case', ['get', 'first'], 6, 4], 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'colour'], 'circle-stroke-width': 1.6 } });
         if (!map.getSource(SELS)) map.addSource(SELS, { type: 'geojson', data: SEL_EMPTY });
         addTo('atlas-sketch-sel-box', SELS, { type: 'line', filter: ['==', ['geometry-type'], 'Polygon'], layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': '#1c1917', 'line-width': 1, 'line-dasharray': [2, 2] } });
@@ -711,7 +947,7 @@
         }
         const coords = toGeo(pts);
         if (coords.length === 1) coords.push([coords[0][0] + 1e-7, coords[0][1] + 1e-7]);
-        const prev = JSON.stringify(features);
+        const prev = snap();
         if (closed) {
           const ring = coords.slice();
           if (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1]) ring.push(ring[0]);
@@ -761,7 +997,7 @@
       }
       function commitShape(endPt, shift) {
         const a = shapeStart, b = constrain(a, endPt, shift);
-        const prev = JSON.stringify(features);
+        const prev = snap();
         if (shape === 'line' || shape === 'arrow') {
           const ga = toGeo([a])[0], gb = toGeo([b])[0];
           const f = makeFeature({ type: 'LineString', coordinates: [ga, gb] }, { kind: shape, fill: null, pts: [ga, gb] });
@@ -785,7 +1021,7 @@
         if (commitIt && v.length >= 3) {
           const coords = v.slice();
           if (coords[0][0] !== coords[coords.length - 1][0] || coords[0][1] !== coords[coords.length - 1][1]) coords.push(coords[0]);
-          const prev = JSON.stringify(features);
+          const prev = snap();
           features.push(makeFeature({ type: 'Polygon', coordinates: [coords] }, { kind: 'polygon', fill: null }));
           commit(prev);
         }
@@ -806,11 +1042,12 @@
       function doFill(p) {
         for (let i = features.length - 1; i >= 0; i--) {
           const f = features[i];
+          if (!layerVisible(f)) continue;
           if (f.geometry.type !== 'Polygon') continue;
           const ring = f.geometry.coordinates[0];
           if (!ring || ring.length < 3) continue;
           if (pointInPoly(toScreen(ring), p.pt)) {
-            const prev = JSON.stringify(features);
+            const prev = snap();
             f.properties.fill = (f.properties.fill === colour) ? null : colour;
             commit(prev);
             paint();
@@ -881,6 +1118,7 @@
         const newFeats = [];
         let changed = false;
         for (const f of features) {
+          if (!layerVisible(f)) { newFeats.push(f); continue; }
           const g = f.geometry;
           let pts, isPoly = false;
           if (g.type === 'Polygon') { pts = toScreen(g.coordinates[0]); isPoly = true; }
@@ -902,7 +1140,7 @@
             for (const line of pieces) {
               const coords = toGeo(line);
               if (coords.length < 2) continue;
-              newFeats.push(makeFeature({ type: 'LineString', coordinates: coords }, { kind: 'free', fill: null, colour: f.properties.colour, width: f.properties.width, dash: f.properties.dash }));
+              newFeats.push(makeFeature({ type: 'LineString', coordinates: coords }, { kind: 'free', fill: null, colour: f.properties.colour, width: f.properties.width, dash: f.properties.dash, layer: f.properties.layer }));
             }
             changed = true;
           } else {
@@ -911,7 +1149,7 @@
               const coords = toGeo(line);
               if (coords.length < 2) continue;
               const kind = (f.properties.kind === 'line' || f.properties.kind === 'arrow') ? 'free' : f.properties.kind;
-              newFeats.push(makeFeature({ type: 'LineString', coordinates: coords }, { kind: kind, fill: null, colour: f.properties.colour, width: f.properties.width, dash: f.properties.dash }));
+              newFeats.push(makeFeature({ type: 'LineString', coordinates: coords }, { kind: kind, fill: null, colour: f.properties.colour, width: f.properties.width, dash: f.properties.dash, layer: f.properties.layer }));
             }
             changed = true;
           }
@@ -923,7 +1161,7 @@
         erasePrevJSON = null; eraseChanged = false; lastErase = null;
       }
       function cancelLive() {
-        if (erasePrevJSON != null) { features = JSON.parse(erasePrevJSON); recalcNextId(); erasePrevJSON = null; eraseChanged = false; lastErase = null; showRing(false); }
+        if (erasePrevJSON != null) { restoreState(erasePrevJSON); erasePrevJSON = null; eraseChanged = false; lastErase = null; showRing(false); }
         live = null; livePts = null; shapeStart = null;
         paint();
       }
@@ -990,7 +1228,7 @@
         if (tool === 'select') {
           const handle = handleAt(p);
           if (handle) {
-            drag = { mode: handle === 'bend' ? 'bend' : 'endpoint', which: handle, pointerId: e.pointerId, startPt: p.pt, prevJSON: JSON.stringify(features), orig: JSON.parse(JSON.stringify(selected())), moved: false };
+            drag = { mode: handle === 'bend' ? 'bend' : 'endpoint', which: handle, pointerId: e.pointerId, startPt: p.pt, prevJSON: snap(), orig: JSON.parse(JSON.stringify(selected())), moved: false };
             try { map.dragPan.disable(); } catch (err) {}
             e.preventDefault();
             return;
@@ -998,7 +1236,7 @@
           const id = hitTest(p);
           if (id != null) {
             if (id !== selId) selectFeature(id);
-            drag = { mode: 'move', pointerId: e.pointerId, startPt: p.pt, prevJSON: JSON.stringify(features), orig: JSON.parse(JSON.stringify(selected())), screenGeom: geomToScreen(selected().geometry), scrPts: selected().properties.pts ? toScreen(selected().properties.pts) : null, scrCtrl: selected().properties.ctrl ? toScreen([selected().properties.ctrl])[0] : null, moved: false };
+            drag = { mode: 'move', pointerId: e.pointerId, startPt: p.pt, prevJSON: snap(), orig: JSON.parse(JSON.stringify(selected())), screenGeom: geomToScreen(selected().geometry), scrPts: selected().properties.pts ? toScreen(selected().properties.pts) : null, scrCtrl: selected().properties.ctrl ? toScreen([selected().properties.ctrl])[0] : null, moved: false };
             try { map.dragPan.disable(); } catch (err) {}
             e.preventDefault();
             return;
@@ -1008,7 +1246,7 @@
             const bb = featureBBoxPx(sf);
             const pad = 6;
             if (p.pt.x >= bb.minX - pad && p.pt.x <= bb.maxX + pad && p.pt.y >= bb.minY - pad && p.pt.y <= bb.maxY + pad) {
-              drag = { mode: 'move', pointerId: e.pointerId, startPt: p.pt, prevJSON: JSON.stringify(features), orig: JSON.parse(JSON.stringify(sf)), screenGeom: geomToScreen(sf.geometry), scrPts: sf.properties.pts ? toScreen(sf.properties.pts) : null, scrCtrl: sf.properties.ctrl ? toScreen([sf.properties.ctrl])[0] : null, moved: false };
+              drag = { mode: 'move', pointerId: e.pointerId, startPt: p.pt, prevJSON: snap(), orig: JSON.parse(JSON.stringify(sf)), screenGeom: geomToScreen(sf.geometry), scrPts: sf.properties.pts ? toScreen(sf.properties.pts) : null, scrCtrl: sf.properties.ctrl ? toScreen([sf.properties.ctrl])[0] : null, moved: false };
               try { map.dragPan.disable(); } catch (err) {}
               e.preventDefault();
               return;
@@ -1020,7 +1258,7 @@
         if (tool === 'erase') {
           try { map.dragPan.disable(); } catch (err) {}
           e.preventDefault();
-          erasePrevJSON = JSON.stringify(features);
+          erasePrevJSON = snap();
           eraseChanged = false;
           lastErase = p.pt;
           eraseAt(p.pt);
@@ -1175,13 +1413,19 @@
           return;
         }
         if (b.getAttribute('data-colour')) { colour = b.getAttribute('data-colour'); recolourSelection(colour); save(); renderBar(); paint(); return; }
+        if (b.getAttribute('data-layer-eye')) { toggleLayer(b.getAttribute('data-layer-eye')); return; }
+        if (b.getAttribute('data-layer-up')) { moveLayer(b.getAttribute('data-layer-up'), -1); return; }
+        if (b.getAttribute('data-layer-down')) { moveLayer(b.getAttribute('data-layer-down'), 1); return; }
+        if (b.getAttribute('data-layer-del')) { deleteLayer(b.getAttribute('data-layer-del')); return; }
+        if (b.getAttribute('data-layer-add')) { addLayer(); return; }
+        if (b.getAttribute('data-layer-activate')) { setActiveLayer(b.getAttribute('data-layer-activate')); return; }
         const act = b.getAttribute('data-act');
         if (act === 'dash') {
           const nd = b.getAttribute('data-dash');
           if (nd && DASHES.indexOf(nd) >= 0) {
             dash = nd;
             const df = selected();
-            if (df) { const dp = JSON.stringify(features); df.properties.dash = dash; commit(dp); }
+            if (df) { const dp = snap(); df.properties.dash = dash; commit(dp); }
             save(); renderBar(); paint();
           }
           return;
@@ -1203,7 +1447,7 @@
         width = v;
         const f = selected();
         if (f) {
-          if (widthPrevJSON == null) widthPrevJSON = JSON.stringify(features);
+          if (widthPrevJSON == null) widthPrevJSON = snap();
           f.properties.width = v;
         }
         save(); paint();

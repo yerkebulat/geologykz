@@ -429,7 +429,18 @@
     "dir.N": { en: "N", kk: "С", ru: "С" },
     "dir.S": { en: "S", kk: "О", ru: "Ю" },
     "dir.E": { en: "E", kk: "Ш", ru: "В" },
-    "dir.W": { en: "W", kk: "Б", ru: "З" }
+    "dir.W": { en: "W", kk: "Б", ru: "З" },
+    "sketch.tab.layers": { en: "Layers", kk: "Қабаттар", ru: "Слои" },
+    "sketch.layer": { en: "Layer", kk: "Қабат", ru: "Слой" },
+    "sketch.layerShow": { en: "Show layer", kk: "Қабатты көрсету", ru: "Показать слой" },
+    "sketch.layerHide": { en: "Hide layer", kk: "Қабатты жасыру", ru: "Скрыть слой" },
+    "sketch.layerRename": { en: "Rename layer", kk: "Қабатты қайта атау", ru: "Переименовать слой" },
+    "sketch.layerDelete": { en: "Delete layer", kk: "Қабатты жою", ru: "Удалить слой" },
+    "sketch.layerDeleteConfirm": { en: "Delete?", kk: "Жою керек пе?", ru: "Удалить?" },
+    "sketch.layerAdd": { en: "New layer", kk: "Жаңа қабат", ru: "Новый слой" },
+    "sketch.layerMoveUp": { en: "Move up", kk: "Жоғары жылжыту", ru: "Переместить вверх" },
+    "sketch.layerMoveDown": { en: "Move down", kk: "Төмен жылжыту", ru: "Переместить вниз" },
+    "sketch.layerOpacity": { en: "Opacity", kk: "Мөлдірлік", ru: "Непрозрачность" }
   };
 
   var current = 'en';
