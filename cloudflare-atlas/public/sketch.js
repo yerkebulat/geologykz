@@ -2044,6 +2044,7 @@
       function applyTabTool() {
         if (tab === 'shapes') { setTool('shape'); return; }
         if (tab === 'text') { setTool('text'); return; }
+        if (tab === 'symbols') { setTool('symbol'); return; }
         if (tab === 'draw' && tool !== 'pencil' && tool !== 'erase' && tool !== 'fill' && tool !== 'select') setTool('pencil');
       }
       function setTab(id) {
@@ -2079,6 +2080,16 @@
         if (b.getAttribute('data-layer-del')) { deleteLayer(b.getAttribute('data-layer-del')); return; }
         if (b.getAttribute('data-layer-add')) { addLayer(); return; }
         if (b.getAttribute('data-layer-activate')) { setActiveLayer(b.getAttribute('data-layer-activate')); return; }
+        if (b.getAttribute('data-sym')) {
+          const ns = b.getAttribute('data-sym');
+          if (SYMS.indexOf(ns) >= 0) {
+            symKind = ns;
+            const sf = selected();
+            if (sf && sf.properties.kind === 'symbol') { const dp = snap(); sf.properties.sym = ns; commit(dp); }
+            save(); renderBar(); paint();
+          }
+          return;
+        }
         if (b.getAttribute('data-geo')) {
           const ng = b.getAttribute('data-geo');
           if (GEOS.some(g => g.id === ng)) {
@@ -2174,6 +2185,57 @@
       textSizeSlider.addEventListener('change', () => {
         if (textSizePrevJSON != null) { commit(textSizePrevJSON); textSizePrevJSON = null; }
       });
+      function selectedSymbolStrike() {
+        const sf = selected();
+        return (sf && sf.properties.kind === 'symbol' && sf.properties.sym === 'strike') ? sf : null;
+      }
+      symSizeSlider.addEventListener('input', () => {
+        const v = Number(symSizeSlider.value);
+        symSize = Math.max(0.6, Math.min(2, v));
+        const sf = selected();
+        if (sf && sf.properties.kind === 'symbol') {
+          if (symSizePrevJSON == null) symSizePrevJSON = snap();
+          sf.properties.size = symSize;
+        }
+        save(); paint();
+      });
+      symSizeSlider.addEventListener('change', () => {
+        if (symSizePrevJSON != null) { commit(symSizePrevJSON); symSizePrevJSON = null; }
+      });
+      function applySymStrike(v) {
+        const nv = ((Math.round(v || 0) % 360) + 360) % 360;
+        symStrike = nv;
+        const sf = selectedSymbolStrike();
+        if (sf) {
+          if (symStrikePrevJSON == null) symStrikePrevJSON = snap();
+          sf.properties.strike = nv;
+        }
+        strikeDial.value = String(nv);
+        if (document.activeElement !== strikeInput) strikeInput.value = String(nv);
+        save(); paint();
+      }
+      function endSymStrike() {
+        if (symStrikePrevJSON != null) { commit(symStrikePrevJSON); symStrikePrevJSON = null; }
+      }
+      strikeInput.addEventListener('input', () => applySymStrike(parseInt(strikeInput.value, 10)));
+      strikeInput.addEventListener('change', endSymStrike);
+      strikeDial.addEventListener('input', () => applySymStrike(parseInt(strikeDial.value, 10)));
+      strikeDial.addEventListener('change', endSymStrike);
+      function applySymDip(v) {
+        const nv = Math.max(0, Math.min(90, Math.round(v || 0)));
+        symDip = nv;
+        const sf = selectedSymbolStrike();
+        if (sf) {
+          if (symDipPrevJSON == null) symDipPrevJSON = snap();
+          sf.properties.dip = nv;
+        }
+        save(); paint();
+      }
+      function endSymDip() {
+        if (symDipPrevJSON != null) { commit(symDipPrevJSON); symDipPrevJSON = null; }
+      }
+      dipInput.addEventListener('input', () => applySymDip(parseInt(dipInput.value, 10)));
+      dipInput.addEventListener('change', endSymDip);
       document.addEventListener('keydown', e => {
         if (!on) return;
         const tgt = e.target;
