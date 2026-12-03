@@ -9,7 +9,7 @@
       const SRC = 'atlas-sketch';
       const SELS = 'atlas-sketch-sel';
       const SEL_EMPTY = { type: 'FeatureCollection', features: [] };
-      const LIDS = ['atlas-sketch-fill', 'atlas-sketch-line', 'atlas-sketch-line-dash', 'atlas-sketch-line-dot'];
+      const LIDS = ['atlas-sketch-fill', 'atlas-sketch-line', 'atlas-sketch-line-dash', 'atlas-sketch-line-dot', 'atlas-sketch-geo-fault', 'atlas-sketch-geo-thrust', 'atlas-sketch-geo-anticline', 'atlas-sketch-geo-syncline'];
       const COLOURS = [
         { id: 'red', hex: '#dc2626', labelKey: 'color.red' },
         { id: 'black', hex: '#1c1917', labelKey: 'color.black' },
@@ -19,7 +19,7 @@
       const QUICK = COLOURS.map(c => c.hex.toLowerCase());
       const SHAPES = ['line', 'arrow', 'rect', 'ellipse', 'polygon'];
       const DASHES = ['solid', 'dash', 'dot'];
-      const LAYER_RANK = { 'atlas-sketch-fill': 0, 'atlas-sketch-halo': 1, 'atlas-sketch-line': 2, 'atlas-sketch-line-dash': 3, 'atlas-sketch-line-dot': 4 };
+      const LAYER_RANK = { 'atlas-sketch-fill': 0, 'atlas-sketch-halo': 1, 'atlas-sketch-line': 2, 'atlas-sketch-line-dash': 3, 'atlas-sketch-line-dot': 4, 'atlas-sketch-geo-fault': 2, 'atlas-sketch-geo-thrust': 2, 'atlas-sketch-geo-anticline': 2, 'atlas-sketch-geo-syncline': 2 };
       const ico = {
         select: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3l12 8.2-5.6 1.1L9.6 19z"/></svg>',
         pencil: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 20.2 5.1 16 16.6 4.5a2 2 0 0 1 2.8 0l.1.1a2 2 0 0 1 0 2.8L8 19.1 3.8 20.4 4 20.2zm10.1-13.4 2.9 2.9"/></svg>',
@@ -37,6 +37,14 @@
         solid: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12h16"/></svg>',
         dash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12h3.5M9.5 12h3.5M15 12h3.5"/></svg>',
         dot: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="18" cy="12" r="1.5" fill="currentColor"/></svg>',
+        geoNone: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12h16"/></svg>',
+        geoFault: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12h16M12 12V6"/></svg>',
+        geoThrust: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 12h16"/><path fill="currentColor" d="M8 12l2-2.5 2 2.5zM14 12l2-2.5 2 2.5z"/></svg>',
+        geoAnticline: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 12h16"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M7 10l-2 2 2 2M17 10l2 2-2 2"/></svg>',
+        geoSyncline: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 12h16"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 10l2 2-2 2M19 10l-2 2 2 2"/></svg>',
+        geoInferred: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12h7M16 12h4"/></svg>',
+        geoConcealed: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="18" cy="12" r="1.5" fill="currentColor"/></svg>',
+        geoFlip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12h16M8 9l-3 3 3 3M16 9l3 3-3 3"/></svg>',
         delete: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7m3 0-.6 12a2 2 0 0 1-2 1.9H8.6a2 2 0 0 1-2-1.9L6 7"/></svg>',
         panel: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M9 4v16"/></svg>',
         collapse: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>',
@@ -47,6 +55,16 @@
         down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M6 13l6 6 6-6"/></svg>',
         plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>'
       };
+      const GEOS = [
+        { id: 'none', icon: ico.geoNone, labelKey: 'sketch.geoNone' },
+        { id: 'fault', icon: ico.geoFault, labelKey: 'sketch.geoFault' },
+        { id: 'thrust', icon: ico.geoThrust, labelKey: 'sketch.geoThrust' },
+        { id: 'anticline', icon: ico.geoAnticline, labelKey: 'sketch.geoAnticline' },
+        { id: 'syncline', icon: ico.geoSyncline, labelKey: 'sketch.geoSyncline' },
+        { id: 'inferred', icon: ico.geoInferred, labelKey: 'sketch.geoInferred' },
+        { id: 'concealed', icon: ico.geoConcealed, labelKey: 'sketch.geoConcealed' }
+      ];
+      const GEO_SPACING = { fault: 28, thrust: 30, anticline: 140, syncline: 140 };
       const TABS = [
         { id: 'draw', icon: ico.pencil, labelKey: 'sketch.tab.draw' },
         { id: 'shapes', icon: ico.line, labelKey: 'sketch.tab.shapes' },
@@ -56,6 +74,7 @@
       let on = false, tool = 'pencil', shape = 'line';
       let panelOpen = false, tab = 'draw';
       let colour = COLOURS[0].hex, width = 2.5, dash = 'solid', eraser = 22;
+      let geo = 'none', geoFlip = false;
       let fontSel = 'serif', textSize = 16, textBold = false, textBg = 'none';
       let recent = [];
       let features = [], undoStack = [], redoStack = [], nextId = 1;
@@ -64,7 +83,7 @@
       let erasePrevJSON = null, eraseChanged = false, lastErase = null;
       let arrowRaf = 0;
       let selId = null, drag = null, selRaf = 0, widthPrevJSON = null, lastBendTap = 0;
-      let textEditor = null, textImgProps = new Map(), textSizePrevJSON = null;
+      let textEditor = null, textImgProps = new Map(), geoImgProps = new Map(), textSizePrevJSON = null;
       let lastTextTap = 0, lastTextTapId = null;
       let layers = defaultLayers();
       let activeLayer = layers[0].id;
@@ -107,6 +126,8 @@
             if (typeof raw.textSize === 'number') textSize = Math.max(10, Math.min(48, raw.textSize));
             if (typeof raw.textBold === 'boolean') textBold = raw.textBold;
             if (['none', 'white', 'dark', 'tint'].indexOf(raw.textBg) >= 0) textBg = raw.textBg;
+            if (GEOS.some(g => g.id === raw.geo)) geo = raw.geo;
+            if (typeof raw.geoFlip === 'boolean') geoFlip = raw.geoFlip;
             if (Array.isArray(raw.recent)) recent = raw.recent.filter(r => /^#[0-9a-f]{6}$/i.test(r) && QUICK.indexOf(r.toLowerCase()) < 0).slice(0, 3);
             if (TABS.some(tb => tb.id === raw.tab)) tab = raw.tab;
           } else {
@@ -275,6 +296,24 @@
       });
       dashSec.appendChild(dashRow);
       drawPane.appendChild(dashSec);
+      const geoSec = document.createElement('div');
+      geoSec.className = 'sketch-section';
+      geoSec.appendChild(textLabel('sketch-section-label', 'sketch.geology'));
+      const geoGrid = document.createElement('div');
+      geoGrid.className = 'sketch-geo-grid';
+      GEOS.forEach(g => {
+        const b = mkBtn({ 'data-act': 'geo', 'data-geo': g.id }, g.icon);
+        labelEl(b, g.labelKey);
+        geoGrid.appendChild(b);
+      });
+      geoSec.appendChild(geoGrid);
+      const geoFlipRow = makeRow();
+      const geoFlipBtn = mkBtn({ 'data-act': 'geo-flip', class: 'sketch-geo-flip' }, ico.geoFlip);
+      geoFlipBtn.appendChild(textLabel('sketch-geo-flip-label', 'sketch.geoFlip'));
+      labelEl(geoFlipBtn, 'sketch.geoFlip');
+      geoFlipRow.appendChild(geoFlipBtn);
+      geoSec.appendChild(geoFlipRow);
+      drawPane.appendChild(geoSec);
       body.appendChild(drawPane);
       const shapesPane = document.createElement('div');
       shapesPane.className = 'sketch-tab-pane';
@@ -396,10 +435,10 @@
       }
       function save() {
         try {
-          let payload = JSON.stringify({ features, layers, activeLayer, colour, width, dash, eraser, recent, tab, fontSel, textSize, textBold, textBg });
+          let payload = JSON.stringify({ features, layers, activeLayer, colour, width, dash, eraser, recent, tab, fontSel, textSize, textBold, textBg, geo, geoFlip });
           if (payload.length > 900000) {
             features = features.slice(Math.floor(features.length / 3));
-            payload = JSON.stringify({ features, layers, activeLayer, colour, width, dash, eraser, recent, tab, fontSel, textSize, textBold, textBg });
+            payload = JSON.stringify({ features, layers, activeLayer, colour, width, dash, eraser, recent, tab, fontSel, textSize, textBold, textBg, geo, geoFlip });
           }
           localStorage.setItem(STORE, payload);
         } catch (e) {}
@@ -604,6 +643,12 @@
         textSizeSlider.value = String(tp.size);
         panel.querySelectorAll('[data-act="text-bold"]').forEach(b => b.setAttribute('aria-pressed', tp.bold ? 'true' : 'false'));
         panel.querySelectorAll('[data-act="text-bg"]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-bg') === tp.bg ? 'true' : 'false'));
+        const gsf = (stf && stf.geometry && stf.geometry.type === 'LineString') ? stf.properties : null;
+        const ggeo = gsf ? (gsf.geo || 'none') : geo;
+        const gflip = gsf ? !!gsf.flip : geoFlip;
+        panel.querySelectorAll('[data-geo]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-geo') === ggeo ? 'true' : 'false'));
+        const gf = panel.querySelector('[data-act="geo-flip"]');
+        if (gf) gf.setAttribute('aria-pressed', gflip ? 'true' : 'false');
         deleteBtn.hidden = selId == null;
         clearBtn.hidden = selId != null;
         tabs.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-tab') === tab ? 'true' : 'false'));
@@ -759,6 +804,64 @@
           ctx.fillText(ln, m.width / 2, cy);
         });
         return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+      }
+      function geoImgId(kind, colour, flip) {
+        return 'sk-geo-' + kind + '-' + String(colour || '').replace('#', '') + (flip ? '-f' : '');
+      }
+      function drawGeoImage(kind, colour, flip) {
+        const dpr = Math.max(2, window.devicePixelRatio || 1);
+        const S = 32, cx = S / 2, cy = S / 2;
+        const canvas = document.createElement('canvas');
+        canvas.width = S * dpr;
+        canvas.height = S * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        ctx.fillStyle = colour || COLOURS[0].hex;
+        ctx.strokeStyle = colour || COLOURS[0].hex;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (kind === 'fault') {
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(flip ? cx - 8 : cx + 8, cy);
+          ctx.stroke();
+        } else if (kind === 'thrust') {
+          ctx.beginPath();
+          if (flip) { ctx.moveTo(cx, cy - 5); ctx.lineTo(cx, cy + 5); ctx.lineTo(cx - 8, cy); }
+          else { ctx.moveTo(cx, cy - 5); ctx.lineTo(cx, cy + 5); ctx.lineTo(cx + 8, cy); }
+          ctx.closePath();
+          ctx.fill();
+        } else if (kind === 'anticline') {
+          ctx.beginPath(); ctx.moveTo(cx - 6, cy - 5); ctx.lineTo(cx - 6, cy + 5); ctx.lineTo(cx - 11, cy); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(cx + 6, cy - 5); ctx.lineTo(cx + 6, cy + 5); ctx.lineTo(cx + 11, cy); ctx.closePath(); ctx.fill();
+        } else if (kind === 'syncline') {
+          ctx.beginPath(); ctx.moveTo(cx - 11, cy - 5); ctx.lineTo(cx - 11, cy + 5); ctx.lineTo(cx - 6, cy); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(cx + 11, cy - 5); ctx.lineTo(cx + 11, cy + 5); ctx.lineTo(cx + 6, cy); ctx.closePath(); ctx.fill();
+        }
+        return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+      }
+      function syncGeoImages() {
+        if (!map.getStyle() || !map.getStyle().layers) return;
+        const used = new Set();
+        features.forEach(f => {
+          if (!f.properties || f.geometry.type !== 'LineString') return;
+          const g = f.properties.geo;
+          if (g !== 'fault' && g !== 'thrust' && g !== 'anticline' && g !== 'syncline') return;
+          if (!layerVisible(f)) return;
+          const id = geoImgId(g, f.properties.colour, !!f.properties.flip);
+          used.add(id);
+          if (!map.hasImage(id)) {
+            geoImgProps.set(id, { kind: g, colour: f.properties.colour, flip: !!f.properties.flip });
+            try { map.addImage(id, drawGeoImage(g, f.properties.colour, !!f.properties.flip), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (e) {}
+          }
+        });
+        geoImgProps.forEach((props, id) => {
+          if (!used.has(id)) {
+            if (map.hasImage(id)) { try { map.removeImage(id); } catch (e) {} }
+            geoImgProps.delete(id);
+          }
+        });
       }
       function syncTextImages() {
         if (!map.getStyle() || !map.getStyle().layers) return;
@@ -985,7 +1088,9 @@
         return { type: 'LineString', coordinates: toGeo(pts) };
       }
       function makeFeature(geometry, props) {
-        return { type: 'Feature', properties: Object.assign({ id: nextId++, kind: 'free', colour, width, dash, fill: null, layer: activeLayer }, props), geometry };
+        const base = { id: nextId++, kind: 'free', colour, width, dash, fill: null, layer: activeLayer };
+        if (geometry.type === 'LineString') { base.geo = geo; base.flip = geoFlip; }
+        return { type: 'Feature', properties: Object.assign(base, props), geometry };
       }
       function arrowHeads(f) {
         const g = f.geometry;
@@ -1036,6 +1141,14 @@
           const idx = (lid != null && layerIdx[lid] != null) ? layerIdx[lid] : -1;
           const np = Object.assign({}, f.properties, { lo: idx >= 0 ? layerOp[lid] : 1, li: idx >= 0 ? (layers.length - idx) : layers.length });
           if (f.properties && f.properties.kind === 'text') np._img = textImgId(f.properties);
+          if (f.properties) {
+            const g = f.properties.geo;
+            np._geo = null;
+            if (f.geometry.type === 'LineString' && (g === 'fault' || g === 'thrust' || g === 'anticline' || g === 'syncline')) {
+              np._geo = geoImgId(g, f.properties.colour, !!f.properties.flip);
+            }
+            np._dash = (g === 'inferred') ? 'dash' : (g === 'concealed') ? 'dot' : (f.properties.dash || 'solid');
+          }
           return { type: 'Feature', properties: np, geometry: f.geometry };
         });
         return { type: 'FeatureCollection', features: result };
@@ -1052,11 +1165,14 @@
         const add = (id, def) => addTo(id, SRC, def);
         add('atlas-sketch-fill', { type: 'fill', filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['!=', ['get', 'fill'], null]], layout: { 'fill-sort-key': ['get', 'li'] }, paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': ['*', ['get', 'lo'], 0.3] } });
         add('atlas-sketch-halo', { type: 'line', filter: np, layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': '#fafaf9', 'line-width': ['+', ['to-number', ['get', 'width']], 2.2], 'line-opacity': ['*', ['get', 'lo'], 0.9] } });
-        add('atlas-sketch-line', { type: 'line', filter: ['all', np, ['any', ['!', ['has', 'dash']], ['==', ['get', 'dash'], 'solid']]], layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-opacity': ['get', 'lo'] } });
-        add('atlas-sketch-line-dash', { type: 'line', filter: ['all', np, ['==', ['get', 'dash'], 'dash']], layout: { 'line-join': 'round', 'line-cap': 'butt', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-dasharray': [2.5, 1.8], 'line-opacity': ['get', 'lo'] } });
-        add('atlas-sketch-line-dot', { type: 'line', filter: ['all', np, ['==', ['get', 'dash'], 'dot']], layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-dasharray': [0, 1.9], 'line-opacity': ['get', 'lo'] } });
+        add('atlas-sketch-line', { type: 'line', filter: ['all', np, ['==', ['get', '_dash'], 'solid']], layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-opacity': ['get', 'lo'] } });
+        add('atlas-sketch-line-dash', { type: 'line', filter: ['all', np, ['==', ['get', '_dash'], 'dash']], layout: { 'line-join': 'round', 'line-cap': 'butt', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-dasharray': [2.5, 1.8], 'line-opacity': ['get', 'lo'] } });
+        add('atlas-sketch-line-dot', { type: 'line', filter: ['all', np, ['==', ['get', '_dash'], 'dot']], layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-dasharray': [0, 1.9], 'line-opacity': ['get', 'lo'] } });
         add('atlas-sketch-vtx', { type: 'circle', filter: ['==', ['get', 'vtx'], true], paint: { 'circle-radius': ['case', ['get', 'first'], 6, 4], 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'colour'], 'circle-stroke-width': 1.6 } });
         add('atlas-sketch-text', { type: 'symbol', filter: ['==', ['get', 'kind'], 'text'], layout: { 'icon-image': ['get', '_img'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-anchor': 'center', 'icon-rotate': ['get', 'rot'], 'symbol-sort-key': ['get', 'li'] }, paint: { 'icon-opacity': ['get', 'lo'] } });
+        ['fault', 'thrust', 'anticline', 'syncline'].forEach(kind => {
+          add('atlas-sketch-geo-' + kind, { type: 'symbol', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'geo'], kind]], layout: { 'symbol-placement': 'line', 'symbol-spacing': GEO_SPACING[kind], 'icon-image': ['get', '_geo'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-rotation-alignment': 'map', 'icon-keep-upright': false, 'icon-anchor': 'center', 'icon-size': ['*', ['to-number', ['get', 'width']], 0.4], 'symbol-sort-key': ['get', 'li'] }, paint: { 'icon-opacity': ['get', 'lo'] } });
+        });
         if (!map.getSource(SELS)) map.addSource(SELS, { type: 'geojson', data: SEL_EMPTY });
         addTo('atlas-sketch-sel-box', SELS, { type: 'line', filter: ['==', ['geometry-type'], 'Polygon'], layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': '#1c1917', 'line-width': 1, 'line-dasharray': [2, 2] } });
         addTo('atlas-sketch-sel-handle', SELS, { type: 'circle', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': phone ? 7 : 5, 'circle-color': '#ffffff', 'circle-stroke-color': '#1c1917', 'circle-stroke-width': 1.5 } });
@@ -1065,6 +1181,7 @@
       function paint() {
         ensure();
         syncTextImages();
+        syncGeoImages();
         if (map.getSource(SRC)) map.getSource(SRC).setData(fc());
         if (selId != null) paintSelection();
       }
@@ -1077,9 +1194,14 @@
       map.on('rotate', onArrowRepaint);
       map.on('styleimagemissing', e => {
         if (!e || !e.id) return;
-        const props = textImgProps.get(e.id);
-        if (props) {
-          try { map.addImage(e.id, drawTextImage(props), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (err) {}
+        const tprops = textImgProps.get(e.id);
+        if (tprops) {
+          try { map.addImage(e.id, drawTextImage(tprops), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (err) {}
+          return;
+        }
+        const gprops = geoImgProps.get(e.id);
+        if (gprops) {
+          try { map.addImage(e.id, drawGeoImage(gprops.kind, gprops.colour, gprops.flip), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (err) {}
         }
       });
       map.on('movestart', () => { if (textEditor) commitTextEditor(); });
@@ -1360,7 +1482,7 @@
             for (const line of pieces) {
               const coords = toGeo(line);
               if (coords.length < 2) continue;
-              newFeats.push(makeFeature({ type: 'LineString', coordinates: coords }, { kind: 'free', fill: null, colour: f.properties.colour, width: f.properties.width, dash: f.properties.dash, layer: f.properties.layer }));
+              newFeats.push(makeFeature({ type: 'LineString', coordinates: coords }, { kind: 'free', fill: null, colour: f.properties.colour, width: f.properties.width, dash: f.properties.dash, geo: f.properties.geo || 'none', flip: !!f.properties.flip, layer: f.properties.layer }));
             }
             changed = true;
           } else {
@@ -1369,7 +1491,7 @@
               const coords = toGeo(line);
               if (coords.length < 2) continue;
               const kind = (f.properties.kind === 'line' || f.properties.kind === 'arrow') ? 'free' : f.properties.kind;
-              newFeats.push(makeFeature({ type: 'LineString', coordinates: coords }, { kind: kind, fill: null, colour: f.properties.colour, width: f.properties.width, dash: f.properties.dash, layer: f.properties.layer }));
+              newFeats.push(makeFeature({ type: 'LineString', coordinates: coords }, { kind: kind, fill: null, colour: f.properties.colour, width: f.properties.width, dash: f.properties.dash, geo: f.properties.geo || 'none', flip: !!f.properties.flip, layer: f.properties.layer }));
             }
             changed = true;
           }
@@ -1727,7 +1849,26 @@
         if (b.getAttribute('data-layer-del')) { deleteLayer(b.getAttribute('data-layer-del')); return; }
         if (b.getAttribute('data-layer-add')) { addLayer(); return; }
         if (b.getAttribute('data-layer-activate')) { setActiveLayer(b.getAttribute('data-layer-activate')); return; }
+        if (b.getAttribute('data-geo')) {
+          const ng = b.getAttribute('data-geo');
+          if (GEOS.some(g => g.id === ng)) {
+            geo = ng;
+            const df = selected();
+            if (df && df.geometry.type === 'LineString') { const dp = snap(); df.properties.geo = ng; commit(dp); }
+            save(); renderBar(); paint();
+          }
+          return;
+        }
         const act = b.getAttribute('data-act');
+        if (act === 'geo-flip') {
+          const df = selected();
+          const cur = (df && df.geometry.type === 'LineString') ? !!df.properties.flip : geoFlip;
+          const nv = !cur;
+          geoFlip = nv;
+          if (df && df.geometry.type === 'LineString') { const dp = snap(); df.properties.flip = nv; commit(dp); }
+          save(); renderBar(); paint();
+          return;
+        }
         if (act === 'dash') {
           const nd = b.getAttribute('data-dash');
           if (nd && DASHES.indexOf(nd) >= 0) {
