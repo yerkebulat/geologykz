@@ -913,24 +913,22 @@
         ctx.strokeStyle = colour || COLOURS[0].hex;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
+        const sd = flip ? 1 : -1;
         if (kind === 'fault') {
-          ctx.lineWidth = 2.4;
-          ctx.beginPath();
-          ctx.moveTo(cx, cy);
-          ctx.lineTo(flip ? cx - 8 : cx + 8, cy);
-          ctx.stroke();
+          ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy + sd * 9); ctx.stroke();
         } else if (kind === 'thrust') {
-          ctx.beginPath();
-          if (flip) { ctx.moveTo(cx, cy - 5); ctx.lineTo(cx, cy + 5); ctx.lineTo(cx - 8, cy); }
-          else { ctx.moveTo(cx, cy - 5); ctx.lineTo(cx, cy + 5); ctx.lineTo(cx + 8, cy); }
-          ctx.closePath();
-          ctx.fill();
-        } else if (kind === 'anticline') {
-          ctx.beginPath(); ctx.moveTo(cx - 6, cy - 5); ctx.lineTo(cx - 6, cy + 5); ctx.lineTo(cx - 11, cy); ctx.closePath(); ctx.fill();
-          ctx.beginPath(); ctx.moveTo(cx + 6, cy - 5); ctx.lineTo(cx + 6, cy + 5); ctx.lineTo(cx + 11, cy); ctx.closePath(); ctx.fill();
-        } else if (kind === 'syncline') {
-          ctx.beginPath(); ctx.moveTo(cx - 11, cy - 5); ctx.lineTo(cx - 11, cy + 5); ctx.lineTo(cx - 6, cy); ctx.closePath(); ctx.fill();
-          ctx.beginPath(); ctx.moveTo(cx + 11, cy - 5); ctx.lineTo(cx + 11, cy + 5); ctx.lineTo(cx + 6, cy); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(cx - 5.5, cy); ctx.lineTo(cx + 5.5, cy); ctx.lineTo(cx, cy + sd * 9); ctx.closePath(); ctx.fill();
+        } else if (kind === 'anticline' || kind === 'syncline') {
+          ctx.lineWidth = 1.8;
+          const out = kind === 'anticline';
+          [-1, 1].forEach(dir => {
+            const a = cy + dir * 2.5, b = cy + dir * 12.5;
+            const tip = out ? b : a, base = out ? a : b;
+            ctx.beginPath(); ctx.moveTo(cx, base); ctx.lineTo(cx, tip); ctx.stroke();
+            const hb = tip - Math.sign(tip - base) * 4.5;
+            ctx.beginPath(); ctx.moveTo(cx - 3.5, hb); ctx.lineTo(cx, tip); ctx.lineTo(cx + 3.5, hb); ctx.closePath(); ctx.fill();
+          });
         }
         return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
       }
