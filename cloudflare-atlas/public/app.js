@@ -4405,14 +4405,16 @@
     if (window.atlasGps && window.atlasGps.relabel) window.atlasGps.relabel();
     const cbn = $('compare-btn');
     if (cbn) { cbn.title = t('tool.compare'); cbn.setAttribute('aria-label', t('tool.compare')); }
-    const bar = $('sketch-bar');
-    if (bar) {
-      bar.querySelectorAll('[data-tkey]').forEach(el => {
+    ['sketch-bar', 'sketch-panel'].forEach(id => {
+      const root = $(id);
+      if (!root) return;
+      root.querySelectorAll('[data-tkey]').forEach(el => {
         const k = el.getAttribute('data-tkey');
         el.title = t(k);
         el.setAttribute('aria-label', t(k));
+        if (el.hasAttribute('data-tkey-text')) el.textContent = t(k);
       });
-    }
+    });
     const copy = document.querySelector('#copy-link, .copy-link, button.share-copy');
     if (copy && copy.textContent !== t('panel.copied')) copy.textContent = t('panel.copyLink');
     const ccopy = document.querySelector('.coord-copy');

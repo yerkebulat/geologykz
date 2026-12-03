@@ -36,9 +36,16 @@
         solid: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12h16"/></svg>',
         dash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12h3.5M9.5 12h3.5M15 12h3.5"/></svg>',
         dot: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="18" cy="12" r="1.5" fill="currentColor"/></svg>',
-        delete: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7m3 0-.6 12a2 2 0 0 1-2 1.9H8.6a2 2 0 0 1-2-1.9L6 7"/></svg>'
+        delete: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7m3 0-.6 12a2 2 0 0 1-2 1.9H8.6a2 2 0 0 1-2-1.9L6 7"/></svg>',
+        panel: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M9 4v16"/></svg>',
+        collapse: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>'
       };
+      const TABS = [
+        { id: 'draw', icon: ico.pencil, labelKey: 'sketch.tab.draw' },
+        { id: 'shapes', icon: ico.line, labelKey: 'sketch.tab.shapes' }
+      ];
       let on = false, tool = 'pencil', shape = 'line';
+      let panelOpen = false, tab = 'draw';
       let colour = COLOURS[0].hex, width = 2.5, dash = 'solid', eraser = 22;
       let recent = [];
       let features = [], undoStack = [], redoStack = [], nextId = 1;
@@ -79,6 +86,7 @@
             if (DASHES.indexOf(raw.dash) >= 0) dash = raw.dash;
             if (typeof raw.eraser === 'number') eraser = Math.max(6, Math.min(60, raw.eraser));
             if (Array.isArray(raw.recent)) recent = raw.recent.filter(r => /^#[0-9a-f]{6}$/i.test(r) && QUICK.indexOf(r.toLowerCase()) < 0).slice(0, 3);
+            if (TABS.some(tb => tb.id === raw.tab)) tab = raw.tab;
           } else {
             migrate();
           }
@@ -103,45 +111,156 @@
       function makeRow() { const r = document.createElement('div'); r.className = 'sketch-row'; return r; }
       function mkBtn(attrs, html) { const b = document.createElement('button'); b.type = 'button'; for (const k in attrs) b.setAttribute(k, attrs[k]); b.innerHTML = html; return b; }
       function labelEl(el, key) { el.setAttribute('data-tkey', key); el.title = t(key); el.setAttribute('aria-label', t(key)); }
-      const row1 = makeRow();
-      const selectBtn = mkBtn({ 'data-tool': 'select' }, ico.select); labelEl(selectBtn, 'tool.select');
+      const colourInputs = [], recentWraps = [], customLabels = [];
+      function bindColourInput(input) {
+        input.addEventListener('input', () => { colour = input.value; renderBar(); paint(); });
+        input.addEventListener('change', () => {
+          const c = input.value;
+          colour = c;
+          const low = c.toLowerCase();
+          if (QUICK.indexOf(low) < 0) {
+            recent = recent.filter(r => r.toLowerCase() !== low);
+            recent.unshift(c);
+            if (recent.length > 3) recent = recent.slice(0, 3);
+          }
+          recolourSelection(c);
+          save(); renderBar(); paint();
+        });
+      }
+      function buildColours() {
+        const wrap = document.createElement('div');
+        wrap.className = 'sketch-colours';
+        const quickWrap = document.createElement('div');
+        quickWrap.className = 'sketch-colours-quick';
+        COLOURS.forEach(c => {
+          const b = mkBtn({ 'data-colour': c.hex, class: 'sketch-color' }, '<span class="sketch-sw" style="background:' + c.hex + '"></span>');
+          labelEl(b, c.labelKey);
+          quickWrap.appendChild(b);
+        });
+        const customLabel = document.createElement('label');
+        customLabel.className = 'sketch-color-custom';
+        labelEl(customLabel, 'tool.customColour');
+        const customInput = document.createElement('input');
+        customInput.type = 'color';
+        customInput.className = 'sketch-color-input';
+        customInput.value = colour;
+        const rainbow = document.createElement('span'); rainbow.className = 'sketch-sw sketch-sw-rainbow';
+        customLabel.appendChild(customInput);
+        customLabel.appendChild(rainbow);
+        quickWrap.appendChild(customLabel);
+        const recentWrap = document.createElement('span'); recentWrap.className = 'sketch-recent';
+        wrap.appendChild(quickWrap);
+        wrap.appendChild(recentWrap);
+        colourInputs.push(customInput);
+        recentWraps.push(recentWrap);
+        customLabels.push(customLabel);
+        bindColourInput(customInput);
+        return wrap;
+      }
+
+      const quickRow = makeRow();
       const pencilBtn = mkBtn({ 'data-tool': 'pencil' }, ico.pencil); labelEl(pencilBtn, 'tool.pencil');
-      const shapeBtn = mkBtn({ 'data-tool': 'shape' }, ico.line); labelEl(shapeBtn, 'tool.shapes');
-      const fillBtn = mkBtn({ 'data-tool': 'fill' }, ico.fill); labelEl(fillBtn, 'tool.fill');
       const eraseBtn = mkBtn({ 'data-tool': 'erase' }, ico.eraser); labelEl(eraseBtn, 'tool.eraser');
-      const sep = document.createElement('span'); sep.className = 'sketch-sep';
+      const colourSwatch = mkBtn({ 'data-act': 'colour-open', class: 'sketch-color' }, '<span class="sketch-sw sketch-sw-current"></span>'); labelEl(colourSwatch, 'tool.colour');
       const undoBtn = mkBtn({ 'data-act': 'undo' }, ico.undo); labelEl(undoBtn, 'tool.undo');
       const redoBtn = mkBtn({ 'data-act': 'redo' }, ico.redo); labelEl(redoBtn, 'tool.redo');
+      const expandBtn = mkBtn({ 'data-act': 'expand' }, ico.panel); labelEl(expandBtn, 'sketch.expand');
+      quickRow.appendChild(pencilBtn); quickRow.appendChild(eraseBtn); quickRow.appendChild(colourSwatch); quickRow.appendChild(undoBtn); quickRow.appendChild(redoBtn); quickRow.appendChild(expandBtn);
+      bar.appendChild(quickRow);
+
+      const popover = document.createElement('div');
+      popover.className = 'sketch-popover';
+      popover.hidden = true;
+      popover.appendChild(buildColours());
+      bar.appendChild(popover);
+      box.insertBefore(bar, box.firstChild);
+
+      const panel = document.createElement('div');
+      panel.id = 'sketch-panel';
+      panel.className = 'sketch-panel';
+      panel.hidden = true;
+      (document.querySelector('.wrap') || map.getContainer() || document.body).appendChild(panel);
+
+      const head = document.createElement('div');
+      head.className = 'sketch-panel-head';
+      const tools = document.createElement('div');
+      tools.className = 'sketch-tools';
+      const selectBtn = mkBtn({ 'data-tool': 'select' }, ico.select); labelEl(selectBtn, 'tool.select');
+      const panelPencil = mkBtn({ 'data-tool': 'pencil' }, ico.pencil); labelEl(panelPencil, 'tool.pencil');
+      const shapeBtn = mkBtn({ 'data-tool': 'shape' }, ico.line); labelEl(shapeBtn, 'tool.shapes');
+      const fillBtn = mkBtn({ 'data-tool': 'fill' }, ico.fill); labelEl(fillBtn, 'tool.fill');
+      const panelErase = mkBtn({ 'data-tool': 'erase' }, ico.eraser); labelEl(panelErase, 'tool.eraser');
+      tools.appendChild(selectBtn); tools.appendChild(panelPencil); tools.appendChild(shapeBtn); tools.appendChild(fillBtn); tools.appendChild(panelErase);
+      head.appendChild(tools);
+      const actions = document.createElement('div');
+      actions.className = 'sketch-tools-actions';
+      const panelUndo = mkBtn({ 'data-act': 'undo' }, ico.undo); labelEl(panelUndo, 'tool.undo');
+      const panelRedo = mkBtn({ 'data-act': 'redo' }, ico.redo); labelEl(panelRedo, 'tool.redo');
       const clearBtn = mkBtn({ 'data-act': 'clear' }, ico.clear); labelEl(clearBtn, 'tool.clear');
       const deleteBtn = mkBtn({ 'data-act': 'delete' }, ico.delete); labelEl(deleteBtn, 'tool.delete');
       deleteBtn.hidden = true;
-      row1.appendChild(selectBtn); row1.appendChild(pencilBtn); row1.appendChild(shapeBtn); row1.appendChild(fillBtn); row1.appendChild(eraseBtn); row1.appendChild(sep); row1.appendChild(undoBtn); row1.appendChild(redoBtn); row1.appendChild(clearBtn); row1.appendChild(deleteBtn);
-      const shapeRow = makeRow(); shapeRow.id = 'sketch-shape-row';
-      SHAPES.forEach(s => { const b = mkBtn({ 'data-shape': s }, ico[s]); labelEl(b, 'tool.' + s); shapeRow.appendChild(b); });
-      const colourRow = makeRow(); colourRow.id = 'sketch-colour-row';
-      COLOURS.forEach(c => { const b = mkBtn({ 'data-colour': c.hex, class: 'sketch-color' }, '<span class="sketch-sw" style="background:' + c.hex + '"></span>'); labelEl(b, c.labelKey); colourRow.appendChild(b); });
-      const customLabel = document.createElement('label');
-      customLabel.className = 'sketch-color-custom';
-      labelEl(customLabel, 'tool.customColour');
-      const customInput = document.createElement('input');
-      customInput.type = 'color';
-      customInput.className = 'sketch-color-input';
-      customInput.value = colour;
-      customLabel.appendChild(customInput);
-      const rainbow = document.createElement('span'); rainbow.className = 'sketch-sw sketch-sw-rainbow';
-      customLabel.appendChild(rainbow);
-      colourRow.appendChild(customLabel);
-      const recentWrap = document.createElement('span'); recentWrap.className = 'sketch-recent';
-      colourRow.appendChild(recentWrap);
-      const row4 = makeRow();
+      actions.appendChild(panelUndo); actions.appendChild(panelRedo); actions.appendChild(clearBtn); actions.appendChild(deleteBtn);
+      head.appendChild(actions);
+      const collapseBtn = mkBtn({ 'data-act': 'collapse' }, ico.collapse); labelEl(collapseBtn, 'sketch.collapse');
+      head.appendChild(collapseBtn);
+      panel.appendChild(head);
+
+      function textLabel(cls, key) {
+        const sp = document.createElement('span');
+        sp.className = cls;
+        sp.setAttribute('data-tkey', key);
+        sp.setAttribute('data-tkey-text', '');
+        sp.textContent = t(key);
+        return sp;
+      }
+      const tabs = document.createElement('div');
+      tabs.className = 'sketch-tabs';
+      TABS.forEach(tb => {
+        const b = mkBtn({ 'data-tab': tb.id }, tb.icon);
+        b.appendChild(textLabel('sketch-tab-label', tb.labelKey));
+        labelEl(b, tb.labelKey);
+        tabs.appendChild(b);
+      });
+      panel.appendChild(tabs);
+
+      const body = document.createElement('div');
+      body.className = 'sketch-tab-body';
+      const drawPane = document.createElement('div');
+      drawPane.className = 'sketch-tab-pane';
+      drawPane.setAttribute('data-tab', 'draw');
+      const colourSec = document.createElement('div');
+      colourSec.className = 'sketch-section';
+      colourSec.appendChild(textLabel('sketch-section-label', 'tool.colour'));
+      colourSec.appendChild(buildColours());
+      drawPane.appendChild(colourSec);
+      const widthRow = makeRow();
       const widthSlider = document.createElement('input');
       widthSlider.type = 'range';
       widthSlider.id = 'sketch-width';
       labelEl(widthSlider, 'tool.width');
-      const dashBtn = mkBtn({ 'data-act': 'dash' }, ico.solid); labelEl(dashBtn, 'tool.lineStyle');
-      row4.appendChild(widthSlider); row4.appendChild(dashBtn);
-      bar.appendChild(row1); bar.appendChild(shapeRow); bar.appendChild(colourRow); bar.appendChild(row4);
-      box.insertBefore(bar, box.firstChild);
+      widthRow.appendChild(widthSlider);
+      drawPane.appendChild(widthRow);
+      const dashSec = document.createElement('div');
+      dashSec.className = 'sketch-section';
+      dashSec.appendChild(textLabel('sketch-section-label', 'tool.lineStyle'));
+      const dashRow = makeRow();
+      DASHES.forEach(d => {
+        const b = mkBtn({ 'data-act': 'dash', 'data-dash': d }, ico[d]);
+        labelEl(b, 'tool.line' + d[0].toUpperCase() + d.slice(1));
+        dashRow.appendChild(b);
+      });
+      dashSec.appendChild(dashRow);
+      drawPane.appendChild(dashSec);
+      body.appendChild(drawPane);
+      const shapesPane = document.createElement('div');
+      shapesPane.className = 'sketch-tab-pane';
+      shapesPane.setAttribute('data-tab', 'shapes');
+      const shapeRow = makeRow();
+      shapeRow.id = 'sketch-shape-row';
+      SHAPES.forEach(s => { const b = mkBtn({ 'data-shape': s }, ico[s]); labelEl(b, 'tool.' + s); shapeRow.appendChild(b); });
+      shapesPane.appendChild(shapeRow);
+      body.appendChild(shapesPane);
+      panel.appendChild(body);
 
       const eraserRing = document.createElement('div');
       eraserRing.className = 'sketch-eraser-ring';
@@ -150,10 +269,10 @@
 
       function save() {
         try {
-          let payload = JSON.stringify({ features, colour, width, dash, eraser, recent });
+          let payload = JSON.stringify({ features, colour, width, dash, eraser, recent, tab });
           if (payload.length > 900000) {
             features = features.slice(Math.floor(features.length / 3));
-            payload = JSON.stringify({ features, colour, width, dash, eraser, recent });
+            payload = JSON.stringify({ features, colour, width, dash, eraser, recent, tab });
           }
           localStorage.setItem(STORE, payload);
         } catch (e) {}
@@ -163,28 +282,36 @@
         features.forEach(f => { const id = Number(f.properties.id); if (isFinite(id) && id >= nextId) nextId = id + 1; });
       }
       function renderRecent() {
-        recentWrap.innerHTML = '';
-        recent.forEach(c => {
-          const b = mkBtn({ 'data-colour': c, class: 'sketch-color' }, '<span class="sketch-sw" style="background:' + c + '"></span>');
-          b.title = c; b.setAttribute('aria-label', c);
-          recentWrap.appendChild(b);
+        recentWraps.forEach(recentWrap => {
+          recentWrap.innerHTML = '';
+          recent.forEach(c => {
+            const b = mkBtn({ 'data-colour': c, class: 'sketch-color' }, '<span class="sketch-sw" style="background:' + c + '"></span>');
+            b.title = c; b.setAttribute('aria-label', c);
+            recentWrap.appendChild(b);
+          });
         });
       }
+      function qAll(sel) {
+        return Array.prototype.slice.call(bar.querySelectorAll(sel)).concat(Array.prototype.slice.call(panel.querySelectorAll(sel)));
+      }
       function renderBar() {
-        bar.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-tool') === tool ? 'true' : 'false'));
-        shapeRow.hidden = tool !== 'shape';
-        bar.querySelectorAll('[data-shape]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-shape') === shape ? 'true' : 'false'));
+        qAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-tool') === tool ? 'true' : 'false'));
+        qAll('[data-shape]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-shape') === shape ? 'true' : 'false'));
         shapeBtn.innerHTML = ico[shape];
-        colourRow.hidden = tool === 'erase';
         renderRecent();
         const cur = colour.toLowerCase();
-        bar.querySelectorAll('[data-colour]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-colour').toLowerCase() === cur ? 'true' : 'false'));
+        qAll('[data-colour]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-colour').toLowerCase() === cur ? 'true' : 'false'));
         const isQuick = QUICK.indexOf(cur) >= 0;
         const inRecent = recent.some(r => r.toLowerCase() === cur);
-        customLabel.setAttribute('aria-pressed', (!isQuick && !inRecent) ? 'true' : 'false');
-        customInput.value = colour;
-        undoBtn.disabled = undoStack.length === 0;
+        customLabels.forEach(cl => cl.setAttribute('aria-pressed', (!isQuick && !inRecent) ? 'true' : 'false'));
+        colourInputs.forEach(ci => { ci.value = colour; });
+        const sw = colourSwatch.querySelector('.sketch-sw');
+        if (sw) sw.style.background = colour;
+        const noUndo = undoStack.length === 0;
+        undoBtn.disabled = noUndo;
+        panelUndo.disabled = noUndo;
         redoBtn.disabled = redoStack.length === 0;
+        panelRedo.disabled = redoStack.length === 0;
         const eraseMode = tool === 'erase';
         widthSlider.min = eraseMode ? '6' : '1';
         widthSlider.max = eraseMode ? '60' : '12';
@@ -194,10 +321,14 @@
         widthSlider.setAttribute('data-tkey', wKey);
         widthSlider.title = t(wKey);
         widthSlider.setAttribute('aria-label', t(wKey));
-        dashBtn.hidden = (tool === 'erase' || tool === 'fill');
-        dashBtn.innerHTML = ico[dash];
+        panel.querySelectorAll('[data-dash]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-dash') === dash ? 'true' : 'false'));
         deleteBtn.hidden = selId == null;
         clearBtn.hidden = selId != null;
+        tabs.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-tab') === tab ? 'true' : 'false'));
+        body.querySelectorAll('[data-tab]').forEach(p => { p.hidden = p.getAttribute('data-tab') !== tab; });
+        bar.hidden = !on || panelOpen;
+        panel.hidden = !on || !panelOpen;
+        document.body.classList.toggle('sketch-panel-open', on && panelOpen);
       }
       function commit(prevJSON) {
         undoStack.push(prevJSON);
@@ -808,10 +939,10 @@
       function setOn(v) {
         on = !!v;
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        bar.hidden = !on;
         document.body.classList.toggle('sketch-on', on);
         if (on) {
           setTool('pencil');
+          if (tab === 'shapes') setTool('shape');
           ensure();
           paint();
           closeFeaturePopup();
@@ -1013,24 +1144,59 @@
       canvas.addEventListener('mouseleave', () => { if (tool === 'erase') showRing(false); });
 
       btn.addEventListener('click', ev => { ev.stopPropagation(); setOn(!on); });
-      bar.addEventListener('click', ev => {
+      function applyTabTool() {
+        if (tab === 'shapes') { setTool('shape'); return; }
+        if (tab === 'draw' && tool !== 'pencil' && tool !== 'erase' && tool !== 'fill' && tool !== 'select') setTool('pencil');
+      }
+      function setTab(id) {
+        if (!TABS.some(tb => tb.id === id)) return;
+        tab = id;
+        applyTabTool();
+        save();
+        renderBar();
+      }
+      function setPanelOpen(v) {
+        panelOpen = !!v;
+        if (panelOpen) popover.hidden = true;
+        renderBar();
+      }
+      function onUiClick(ev) {
         ev.stopPropagation();
         const b = ev.target.closest('button');
         if (!b) return;
-        if (b.getAttribute('data-tool')) setTool(b.getAttribute('data-tool'));
-        else if (b.getAttribute('data-shape')) { const ns = b.getAttribute('data-shape'); if (isPoly() && ns !== 'polygon') finishPolygon(true); shape = ns; renderBar(); }
-        else if (b.getAttribute('data-colour')) { colour = b.getAttribute('data-colour'); recolourSelection(colour); save(); renderBar(); paint(); }
-        else if (b.getAttribute('data-act') === 'dash') {
-          dash = DASHES[(DASHES.indexOf(dash) + 1) % DASHES.length];
-          const df = selected();
-          if (df) { const dp = JSON.stringify(features); df.properties.dash = dash; commit(dp); }
-          save(); renderBar(); paint();
+        if (b.getAttribute('data-tool')) { setTool(b.getAttribute('data-tool')); return; }
+        if (b.getAttribute('data-tab')) { setTab(b.getAttribute('data-tab')); return; }
+        if (b.getAttribute('data-shape')) {
+          const ns = b.getAttribute('data-shape');
+          if (isPoly() && ns !== 'polygon') finishPolygon(true);
+          shape = ns;
+          if (tool !== 'shape') setTool('shape');
+          renderBar();
+          return;
         }
-        else if (b.getAttribute('data-act') === 'undo') undo();
-        else if (b.getAttribute('data-act') === 'redo') redo();
-        else if (b.getAttribute('data-act') === 'clear') clearAll();
-        else if (b.getAttribute('data-act') === 'delete') deleteSelected();
-      });
+        if (b.getAttribute('data-colour')) { colour = b.getAttribute('data-colour'); recolourSelection(colour); save(); renderBar(); paint(); return; }
+        const act = b.getAttribute('data-act');
+        if (act === 'dash') {
+          const nd = b.getAttribute('data-dash');
+          if (nd && DASHES.indexOf(nd) >= 0) {
+            dash = nd;
+            const df = selected();
+            if (df) { const dp = JSON.stringify(features); df.properties.dash = dash; commit(dp); }
+            save(); renderBar(); paint();
+          }
+          return;
+        }
+        if (act === 'undo') { undo(); return; }
+        if (act === 'redo') { redo(); return; }
+        if (act === 'clear') { clearAll(); return; }
+        if (act === 'delete') { deleteSelected(); return; }
+        if (act === 'colour-open') { popover.hidden = !popover.hidden; return; }
+        if (act === 'expand') { setPanelOpen(true); return; }
+        if (act === 'collapse') { setPanelOpen(false); return; }
+      }
+      bar.addEventListener('click', onUiClick);
+      panel.addEventListener('click', onUiClick);
+      document.addEventListener('click', ev => { if (!popover.hidden && !bar.contains(ev.target)) popover.hidden = true; });
       widthSlider.addEventListener('input', () => {
         const v = Number(widthSlider.value);
         if (tool === 'erase') { eraser = v; ringSize(); save(); return; }
@@ -1044,19 +1210,6 @@
       });
       widthSlider.addEventListener('change', () => {
         if (widthPrevJSON != null) { commit(widthPrevJSON); widthPrevJSON = null; }
-      });
-      customInput.addEventListener('input', () => { colour = customInput.value; renderBar(); paint(); });
-      customInput.addEventListener('change', () => {
-        const c = customInput.value;
-        colour = c;
-        const low = c.toLowerCase();
-        if (QUICK.indexOf(low) < 0) {
-          recent = recent.filter(r => r.toLowerCase() !== low);
-          recent.unshift(c);
-          if (recent.length > 3) recent = recent.slice(0, 3);
-        }
-        recolourSelection(c);
-        save(); renderBar(); paint();
       });
       document.addEventListener('keydown', e => {
         if (!on) return;
