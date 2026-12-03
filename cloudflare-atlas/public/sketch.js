@@ -65,6 +65,7 @@
       let arrowRaf = 0;
       let selId = null, drag = null, selRaf = 0, widthPrevJSON = null, lastBendTap = 0;
       let textEditor = null, textImgProps = new Map(), textSizePrevJSON = null;
+      let lastTextTap = 0, lastTextTapId = null;
       let layers = defaultLayers();
       let activeLayer = layers[0].id;
       let layerSeq = 2;
@@ -679,7 +680,6 @@
         for (const ln of lines) { const w = textMeasureCtx.measureText(ln).width; if (w > maxW) maxW = w; }
         return { size, padX, padY, lineH, lines, width: Math.ceil(maxW + padX * 2), height: Math.ceil(lines.length * lineH + padY * 2), font: textFontString(p) };
       }
-      function textDims(p) { return textMetrics(p); }
       function textBoxPx(f) {
         const dims = textMetrics(f.properties);
         const c = map.project({ lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] });
@@ -1640,6 +1640,15 @@
             const now = Date.now();
             if (now - lastBendTap < 350) { lastBendTap = 0; straightenSelected(); }
             else lastBendTap = now;
+          } else {
+            const df = selected();
+            if (df && df.properties.kind === 'text') {
+              const now = Date.now();
+              if (now - lastTextTap < 400 && lastTextTapId === String(df.properties.id)) {
+                lastTextTap = 0; lastTextTapId = null;
+                openTextEditor(eventPoint(e), df);
+              } else { lastTextTap = now; lastTextTapId = String(df.properties.id); }
+            }
           }
           drag = null;
         }
@@ -1674,11 +1683,6 @@
         if (tool === 'select') {
           const p = eventPoint(ev);
           if (handleAt(p) === 'bend') { ev.preventDefault(); straightenSelected(); return; }
-          const tid = hitTest(p);
-          if (tid != null) {
-            const tf = features.find(f => String(f.properties.id) === tid);
-            if (tf && tf.properties.kind === 'text') { ev.preventDefault(); openTextEditor(p, tf); return; }
-          }
         }
         if (isPoly() && polyVerts) { ev.preventDefault(); if (polyVerts.length >= 4) polyVerts.pop(); finishPolygon(true); }
       });
