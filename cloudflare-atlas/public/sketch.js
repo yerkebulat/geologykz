@@ -758,7 +758,7 @@
           ctx.fillStyle = drawColour;
           ctx.fillText(ln, m.width / 2, cy);
         });
-        return canvas;
+        return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
       }
       function syncTextImages() {
         if (!map.getStyle() || !map.getStyle().layers) return;
