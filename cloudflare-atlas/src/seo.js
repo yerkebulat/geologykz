@@ -8,7 +8,7 @@ import { GEOLOGY_PATH, geologyBody, geologyCopy } from "./geology.js";
 export const SITE = "https://kzgeology.com";
 const LANGS = ["en", "ru", "kk"];
 const OG_IMAGE = SITE + "/og.png";
-const SEO_V = "9"; // bump to drop cached pages after a template change
+const SEO_V = "10"; // bump to drop cached pages after a template change
 const SPA_PATHS = ["/", "/about", "/about/made", "/about/geology", "/about/maps", "/sources", "/contribute", "/open-source", "/authors"];
 const SITEMAP_SPA_PATHS = SPA_PATHS.filter((p) => p !== "/about/geology" && p !== "/about/maps");
 const LOCALE = { en: "en_US", ru: "ru_RU", kk: "kk_KZ" };
