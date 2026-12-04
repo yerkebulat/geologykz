@@ -93,7 +93,8 @@
       let bez = null, bezDrag = null, bezHover = null;
       let erasePrevJSON = null, eraseChanged = false, lastErase = null;
       let arrowRaf = 0;
-      let selId = null, drag = null, selRaf = 0, widthPrevJSON = null, lastBendTap = 0;
+      let selIds = [], drag = null, selRaf = 0, widthPrevJSON = null, lastBendTap = 0;
+      let boxSel = null, boxSelTimer = 0, spaceHeld = false;
       let textEditor = null, textImgProps = new Map(), geoImgProps = new Map(), symImgProps = new Map(), patImgProps = new Map(), textSizePrevJSON = null;
       let symSizePrevJSON = null, symStrikePrevJSON = null, symDipPrevJSON = null;
       let lastTextTap = 0, lastTextTapId = null;
@@ -581,6 +582,12 @@
         lastLayerTap = now;
         activeLayer = l.id;
         layerDeleteConfirm = null;
+        if (selIds.length) {
+          const prev = snap();
+          selFeatures().forEach(f => { f.properties.layer = l.id; });
+          commit(prev);
+          paint();
+        }
         save();
         renderBar();
       }
@@ -778,8 +785,8 @@
         strikeInput.value = String(cStrike);
         dipInput.value = String(cDip);
         strikeDial.value = String(cStrike);
-        deleteBtn.hidden = selId == null;
-        clearBtn.hidden = selId != null;
+        deleteBtn.hidden = selIds.length === 0;
+        clearBtn.hidden = selIds.length !== 0;
         tabs.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-tab') === tab ? 'true' : 'false'));
         body.querySelectorAll('[data-tab]').forEach(p => { p.hidden = p.getAttribute('data-tab') !== tab; });
         renderLayers();
@@ -1239,9 +1246,12 @@
         }
         return null;
       }
+      function selFeatures() {
+        return features.filter(f => selIds.indexOf(String(f.properties.id)) >= 0);
+      }
       function selected() {
-        if (selId == null) return null;
-        return features.find(f => String(f.properties.id) === selId) || null;
+        if (selIds.length !== 1) return null;
+        return features.find(f => String(f.properties.id) === selIds[0]) || null;
       }
       function geomToScreen(g) {
         if (g.type === 'Point') return { type: 'Point', coordinates: toScreen([g.coordinates])[0] };
@@ -1377,8 +1387,28 @@
         return null;
       }
       function selData() {
-        const f = selected();
-        if (!f) return SEL_EMPTY;
+        if (!selIds.length) return SEL_EMPTY;
+        if (selIds.length === 1) return singleSelData(selected());
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        selFeatures().forEach(f => {
+          const bb = featureBBoxPx(f);
+          if (bb.minX < minX) minX = bb.minX;
+          if (bb.minY < minY) minY = bb.minY;
+          if (bb.maxX > maxX) maxX = bb.maxX;
+          if (bb.maxY > maxY) maxY = bb.maxY;
+        });
+        if (!isFinite(minX)) return SEL_EMPTY;
+        const pad = 6;
+        const corners = [
+          { x: minX - pad, y: minY - pad },
+          { x: maxX + pad, y: minY - pad },
+          { x: maxX + pad, y: maxY + pad },
+          { x: minX - pad, y: maxY + pad },
+          { x: minX - pad, y: minY - pad }
+        ];
+        return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [toGeo(corners)] } }] };
+      }
+      function singleSelData(f) {
         const sc = selCorners(f);
         const corners = sc.c.slice();
         corners.push({ x: sc.c[0].x, y: sc.c[0].y });
@@ -1407,7 +1437,7 @@
       }
       function paintSelection() {
         if (!map.getSource(SELS)) return;
-        map.getSource(SELS).setData(selId == null ? SEL_EMPTY : selData());
+        map.getSource(SELS).setData(selData());
       }
       function paintBezierSel() {
         if (!map.getSource(SELS) || !bez) return;
@@ -1417,13 +1447,21 @@
         bezDoneBtn.hidden = !(on && tool === 'bezier' && bez && bez.anchors.length >= 2);
       }
       function deselect() {
-        selId = null;
+        selIds = [];
         widthPrevJSON = null;
         if (map.getSource(SELS)) map.getSource(SELS).setData(SEL_EMPTY);
         renderBar();
       }
       function selectFeature(id) {
-        selId = id;
+        selIds = [id];
+        paintSelection();
+        renderBar();
+      }
+      function toggleSelect(id) {
+        const s = String(id);
+        const i = selIds.indexOf(s);
+        if (i >= 0) selIds.splice(i, 1);
+        else selIds.push(s);
         paintSelection();
         renderBar();
       }
@@ -1435,31 +1473,56 @@
         }
       }
       function cancelSelectDrag() {
-        if (drag) { restoreOrig(drag); drag = null; paint(); }
+        if (drag) {
+          if (drag.mode === 'move' && drag.items) {
+            for (const item of drag.items) {
+              const idx = features.findIndex(x => String(x.properties.id) === String(item.orig.properties.id));
+              if (idx >= 0) features[idx] = JSON.parse(JSON.stringify(item.orig));
+            }
+          } else {
+            restoreOrig(drag);
+          }
+          drag = null;
+          paint();
+        }
+      }
+      function applyMoveToFeature(orig, dx, dy, item) {
+        if (orig.properties.kind === 'bezier' && item.bezScr) {
+          const scr = item.bezScr;
+          commitBezFromScr(orig, {
+            anchors: scr.anchors.map(p => ({ x: p.x + dx, y: p.y + dy })),
+            ctrl: scr.ctrl.map(c => ({ in: c.in ? { x: c.in.x + dx, y: c.in.y + dy } : null, out: c.out ? { x: c.out.x + dx, y: c.out.y + dy } : null })),
+            closed: scr.closed
+          });
+        } else if (orig.properties.kind === 'line' || orig.properties.kind === 'arrow') {
+          if (item.scrPts) orig.properties.pts = toGeo(item.scrPts.map(p => ({ x: p.x + dx, y: p.y + dy })));
+          orig.properties.ctrl = item.scrCtrl ? toGeo([{ x: item.scrCtrl.x + dx, y: item.scrCtrl.y + dy }])[0] : null;
+          orig.geometry = lineGeom(orig);
+        } else {
+          orig.geometry = screenGeomToGeo(shiftScreenGeom(item.screenGeom, dx, dy));
+        }
       }
       function applySelectDrag(pt, shift) {
+        if (!drag) return;
+        if (drag.mode === 'move') {
+          const dx = pt.x - drag.startPt.x, dy = pt.y - drag.startPt.y;
+          for (const item of drag.items) {
+            const idx = features.findIndex(x => String(x.properties.id) === String(item.orig.properties.id));
+            if (idx < 0) continue;
+            const orig = JSON.parse(JSON.stringify(item.orig));
+            applyMoveToFeature(orig, dx, dy, item);
+            features[idx] = orig;
+          }
+          paint();
+          return;
+        }
         const f = selected();
-        if (!f || !drag) return;
+        if (!f) return;
         if (drag.mode === 'endpoint' || drag.mode === 'bend' || drag.mode === 'bez') {
           pt = snapPoint(pt, String(f.properties.id));
         }
         const dx = pt.x - drag.startPt.x, dy = pt.y - drag.startPt.y;
-        if (drag.mode === 'move') {
-          if (f.properties.kind === 'bezier' && drag.bezScr) {
-            const scr = drag.bezScr;
-            commitBezFromScr(f, {
-              anchors: scr.anchors.map(p => ({ x: p.x + dx, y: p.y + dy })),
-              ctrl: scr.ctrl.map(c => ({ in: c.in ? { x: c.in.x + dx, y: c.in.y + dy } : null, out: c.out ? { x: c.out.x + dx, y: c.out.y + dy } : null })),
-              closed: scr.closed
-            });
-          } else if (f.properties.kind === 'line' || f.properties.kind === 'arrow') {
-            if (drag.scrPts) f.properties.pts = toGeo(drag.scrPts.map(p => ({ x: p.x + dx, y: p.y + dy })));
-            f.properties.ctrl = drag.scrCtrl ? toGeo([{ x: drag.scrCtrl.x + dx, y: drag.scrCtrl.y + dy }])[0] : null;
-            f.geometry = lineGeom(f);
-          } else {
-            f.geometry = screenGeomToGeo(shiftScreenGeom(drag.screenGeom, dx, dy));
-          }
-        } else if (drag.mode === 'bez') {
+        if (drag.mode === 'bez') {
           const idx = drag.bezIdx, scr = drag.bezScr;
           const a = scr.anchors[idx], c = scr.ctrl[idx];
           const na = { x: a.x + dx, y: a.y + dy };
@@ -1526,22 +1589,22 @@
         paint();
       }
       function deleteSelected() {
-        const f = selected();
-        if (!f) return;
+        if (!selIds.length) return;
         const prev = snap();
-        const idx = features.indexOf(f);
-        if (idx >= 0) features.splice(idx, 1);
-        selId = null;
+        const ids = new Set(selIds.map(String));
+        features = features.filter(f => !ids.has(String(f.properties.id)));
+        selIds = [];
         if (map.getSource(SELS)) map.getSource(SELS).setData(SEL_EMPTY);
         commit(prev);
         paint();
       }
       function recolourSelection(c) {
-        const f = selected();
-        if (!f) return;
+        if (!selIds.length) return;
         const prev = snap();
-        f.properties.colour = c;
-        if (f.properties.fill != null) f.properties.fill = c;
+        selFeatures().forEach(f => {
+          f.properties.colour = c;
+          if (f.properties.fill != null) f.properties.fill = c;
+        });
         commit(prev);
       }
       function straightenSelected() {
@@ -1685,7 +1748,7 @@
         syncPatternImages();
         if (map.getSource(SRC)) map.getSource(SRC).setData(fc());
         if (bez) paintBezierSel();
-        else if (selId != null) paintSelection();
+        else if (selIds.length) paintSelection();
         else if (map.getSource(SELS)) map.getSource(SELS).setData(SEL_EMPTY);
         updateBezierDone();
       }
@@ -1725,7 +1788,7 @@
       map.on('movestart', () => { if (textEditor) commitTextEditor(); });
       map.on('zoomstart', () => { if (textEditor) commitTextEditor(); });
       function onSelMove() {
-        if (selId == null) return;
+        if (!selIds.length) return;
         if (selRaf) return;
         selRaf = requestAnimationFrame(() => { selRaf = 0; paintSelection(); });
       }
@@ -2167,6 +2230,7 @@
           closeFeaturePopup();
           clearSel();
           try { map.doubleClickZoom.disable(); } catch (e) {}
+          try { map.boxZoom.disable(); } catch (e) {}
           if (window.atlasMeasure && window.atlasMeasure.active && window.atlasMeasure.active()) window.atlasMeasure.setOn(false);
           if (window.atlasProfile && window.atlasProfile.active && window.atlasProfile.active()) window.atlasProfile.setOn(false);
           if (window.atlasCompare && window.atlasCompare.active && window.atlasCompare.active()) window.atlasCompare.setOn(false);
@@ -2186,6 +2250,7 @@
           if (!(window.atlasMeasure && window.atlasMeasure.active && window.atlasMeasure.active())) {
             try { map.doubleClickZoom.enable(); } catch (e) {}
           }
+          try { map.boxZoom.enable(); } catch (e) {}
           map.getCanvas().style.cursor = '';
         }
         renderBar();
@@ -2303,6 +2368,51 @@
         textEditor = null;
         if (ed.el && ed.el.parentNode) ed.el.parentNode.removeChild(ed.el);
       }
+      function startMoveDrag(p, pointerId) {
+        drag = {
+          mode: 'move',
+          pointerId,
+          startPt: p.pt,
+          prevJSON: snap(),
+          items: selFeatures().map(f => ({
+            orig: JSON.parse(JSON.stringify(f)),
+            screenGeom: geomToScreen(f.geometry),
+            scrPts: f.properties.pts ? toScreen(f.properties.pts) : null,
+            scrCtrl: f.properties.ctrl ? toScreen([f.properties.ctrl])[0] : null,
+            bezScr: f.properties.kind === 'bezier' ? bezScrFromFeature(f) : null
+          })),
+          moved: false
+        };
+        try { map.dragPan.disable(); } catch (err) {}
+      }
+      function boxSelData(a, b) {
+        const corners = [
+          { x: a.x, y: a.y },
+          { x: b.x, y: a.y },
+          { x: b.x, y: b.y },
+          { x: a.x, y: b.y },
+          { x: a.x, y: a.y }
+        ];
+        return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [toGeo(corners)] } }] };
+      }
+      function finishBoxSel(pt, shiftKey) {
+        if (!boxSel) return;
+        const a = boxSel.startPt, b = pt.pt;
+        const ids = [];
+        for (const f of features) {
+          if (!layerVisible(f)) continue;
+          const bb = featureBBoxPx(f);
+          if (bb.maxX >= Math.min(a.x, b.x) && bb.minX <= Math.max(a.x, b.x) && bb.maxY >= Math.min(a.y, b.y) && bb.minY <= Math.max(a.y, b.y)) ids.push(String(f.properties.id));
+        }
+        if (shiftKey) {
+          ids.forEach(id => { if (selIds.indexOf(id) < 0) selIds.push(id); });
+        } else {
+          selIds = ids;
+        }
+        boxSel = null;
+        paintSelection();
+        renderBar();
+      }
       function onDown(e) {
         if (!on) return;
         if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -2346,9 +2456,13 @@
           }
           const id = hitTest(p);
           if (id != null) {
-            if (id !== selId) selectFeature(id);
-            drag = { mode: 'move', pointerId: e.pointerId, startPt: p.pt, prevJSON: snap(), orig: JSON.parse(JSON.stringify(selected())), screenGeom: geomToScreen(selected().geometry), scrPts: selected().properties.pts ? toScreen(selected().properties.pts) : null, scrCtrl: selected().properties.ctrl ? toScreen([selected().properties.ctrl])[0] : null, bezScr: selected().properties.kind === 'bezier' ? bezScrFromFeature(selected()) : null, moved: false };
-            try { map.dragPan.disable(); } catch (err) {}
+            if (e.shiftKey) {
+              toggleSelect(id);
+              e.preventDefault();
+              return;
+            }
+            if (selIds.indexOf(String(id)) < 0) selectFeature(id);
+            startMoveDrag(p, e.pointerId);
             e.preventDefault();
             return;
           }
@@ -2357,11 +2471,22 @@
             const bb = featureBBoxPx(sf);
             const pad = 6;
             if (p.pt.x >= bb.minX - pad && p.pt.x <= bb.maxX + pad && p.pt.y >= bb.minY - pad && p.pt.y <= bb.maxY + pad) {
-              drag = { mode: 'move', pointerId: e.pointerId, startPt: p.pt, prevJSON: snap(), orig: JSON.parse(JSON.stringify(sf)), screenGeom: geomToScreen(sf.geometry), scrPts: sf.properties.pts ? toScreen(sf.properties.pts) : null, scrCtrl: sf.properties.ctrl ? toScreen([sf.properties.ctrl])[0] : null, bezScr: sf.properties.kind === 'bezier' ? bezScrFromFeature(sf) : null, moved: false };
-              try { map.dragPan.disable(); } catch (err) {}
+              startMoveDrag(p, e.pointerId);
               e.preventDefault();
               return;
             }
+          }
+          if (phone) {
+            boxSel = { pointerId: e.pointerId, startPt: p.pt, armed: false, moved: false };
+            boxSelTimer = setTimeout(() => {
+              if (boxSel && boxSel.pointerId === e.pointerId && !boxSel.armed) {
+                boxSel.armed = true;
+                try { map.dragPan.disable(); } catch (err) {}
+              }
+            }, 350);
+          } else if (!spaceHeld) {
+            boxSel = { pointerId: e.pointerId, startPt: p.pt, armed: true, moved: false };
+            try { map.dragPan.disable(); } catch (err) {}
           }
           pending.selectEmpty = true;
           return;
@@ -2443,6 +2568,19 @@
             const dist = Math.hypot(dx, dy);
             if (!drag.moved && dist >= 2) drag.moved = true;
             if (drag.moved) applySelectDrag(p.pt, e.shiftKey);
+          } else if (boxSel && boxSel.pointerId === e.pointerId) {
+            const d = Math.hypot(p.pt.x - boxSel.startPt.x, p.pt.y - boxSel.startPt.y);
+            if (!boxSel.armed) {
+              if (d >= 8) {
+                clearTimeout(boxSelTimer);
+                boxSel = null;
+                if (pending && pending.id === e.pointerId) pending.moved = true;
+                try { map.dragPan.enable(); } catch (err) {}
+              }
+              return;
+            }
+            if (!boxSel.moved && d >= 3) { boxSel.moved = true; e.preventDefault(); }
+            if (boxSel.moved && map.getSource(SELS)) map.getSource(SELS).setData(boxSelData(boxSel.startPt, p.pt));
           } else if (pending && pending.id === e.pointerId && pending.selectEmpty) {
             const d = Math.hypot(p.pt.x - pending.start.pt.x, p.pt.y - pending.start.pt.y);
             if (d >= 4) pending.moved = true;
@@ -2503,6 +2641,15 @@
             }
           }
           drag = null;
+        }
+        if (tool === 'select' && boxSel && boxSel.pointerId === e.pointerId) {
+          clearTimeout(boxSelTimer);
+          if (boxSel.armed && boxSel.moved) {
+            finishBoxSel(eventPoint(e), e.shiftKey);
+            if (pending && pending.id === e.pointerId) pending.selectEmpty = false;
+          } else {
+            boxSel = null;
+          }
         }
         if (pending && pending.id === e.pointerId) {
           const p = eventPoint(e);
@@ -2588,11 +2735,13 @@
           const np = b.getAttribute('data-pat');
           if (PATS.indexOf(np) >= 0) {
             pat = np;
-            const pf = selected();
-            if (pf && pf.geometry.type === 'Polygon') {
+            const pfs = selFeatures().filter(f => f.geometry.type === 'Polygon');
+            if (pfs.length) {
               const dp = snap();
-              pf.properties.pat = np;
-              if (pf.properties.fill == null) pf.properties.fill = pf.properties.colour || colour;
+              pfs.forEach(pf => {
+                pf.properties.pat = np;
+                if (pf.properties.fill == null) pf.properties.fill = pf.properties.colour || colour;
+              });
               commit(dp);
             }
             save(); renderBar(); paint();
@@ -2600,10 +2749,10 @@
           return;
         }
         if (b.getAttribute('data-fill-none')) {
-          const pf = selected();
-          if (pf && pf.geometry.type === 'Polygon' && pf.properties.fill != null) {
+          const pfs = selFeatures().filter(f => f.geometry.type === 'Polygon' && f.properties.fill != null);
+          if (pfs.length) {
             const dp = snap();
-            pf.properties.fill = null;
+            pfs.forEach(pf => { pf.properties.fill = null; });
             commit(dp);
             paint();
           }
@@ -2630,19 +2779,19 @@
           const ng = b.getAttribute('data-geo');
           if (GEOS.some(g => g.id === ng)) {
             geo = ng;
-            const df = selected();
-            if (df && df.geometry.type === 'LineString') { const dp = snap(); df.properties.geo = ng; commit(dp); }
+            const dfs = selFeatures().filter(f => f.geometry.type === 'LineString');
+            if (dfs.length) { const dp = snap(); dfs.forEach(f => { f.properties.geo = ng; }); commit(dp); }
             save(); renderBar(); paint();
           }
           return;
         }
         const act = b.getAttribute('data-act');
         if (act === 'geo-flip') {
-          const df = selected();
-          const cur = (df && df.geometry.type === 'LineString') ? !!df.properties.flip : geoFlip;
+          const dfs = selFeatures().filter(f => f.geometry.type === 'LineString');
+          const cur = dfs.length ? !!dfs[0].properties.flip : geoFlip;
           const nv = !cur;
           geoFlip = nv;
-          if (df && df.geometry.type === 'LineString') { const dp = snap(); df.properties.flip = nv; commit(dp); }
+          if (dfs.length) { const dp = snap(); dfs.forEach(f => { f.properties.flip = nv; }); commit(dp); }
           save(); renderBar(); paint();
           return;
         }
@@ -2650,8 +2799,8 @@
           const nd = b.getAttribute('data-dash');
           if (nd && DASHES.indexOf(nd) >= 0) {
             dash = nd;
-            const df = selected();
-            if (df) { const dp = snap(); df.properties.dash = dash; commit(dp); }
+            const dfs = selFeatures();
+            if (dfs.length) { const dp = snap(); dfs.forEach(f => { f.properties.dash = dash; }); commit(dp); }
             save(); renderBar(); paint();
           }
           return;
@@ -2698,10 +2847,10 @@
         const v = Number(widthSlider.value);
         if (tool === 'erase') { eraser = v; ringSize(); save(); return; }
         width = v;
-        const f = selected();
-        if (f) {
+        const fs = selFeatures();
+        if (fs.length) {
           if (widthPrevJSON == null) widthPrevJSON = snap();
-          f.properties.width = v;
+          fs.forEach(f => { f.properties.width = v; });
         }
         save(); paint();
       });
@@ -2774,11 +2923,13 @@
       dipInput.addEventListener('change', endSymDip);
       document.addEventListener('keydown', e => {
         if (e.key === 'Alt') { altHeld = true; hideSnap(); }
+        if (e.code === 'Space' || e.key === ' ') { spaceHeld = true; }
       });
       document.addEventListener('keyup', e => {
         if (e.key === 'Alt') altHeld = false;
+        if (e.code === 'Space' || e.key === ' ') { spaceHeld = false; }
       });
-      window.addEventListener('blur', () => { altHeld = false; });
+      window.addEventListener('blur', () => { altHeld = false; spaceHeld = false; });
       document.addEventListener('keydown', e => {
         if (!on) return;
         const tgt = e.target;
@@ -2794,10 +2945,10 @@
           paint();
           return;
         }
-        if (e.key === 'Delete' || e.key === 'Backspace') { if (selId != null) { e.preventDefault(); deleteSelected(); return; } }
+        if (e.key === 'Delete' || e.key === 'Backspace') { if (selIds.length) { e.preventDefault(); deleteSelected(); return; } }
         if (e.key === 'Escape') {
           if (tool === 'bezier' && bez) { e.preventDefault(); cancelBezier(); return; }
-          if (selId != null) { e.preventDefault(); cancelSelectDrag(); deselect(); return; }
+          if (selIds.length) { e.preventDefault(); cancelSelectDrag(); deselect(); return; }
         }
         if (e.key === 'Enter' && tool === 'bezier' && bez) { e.preventDefault(); finishBezier(false); return; }
         if (isPoly()) {
@@ -2814,15 +2965,16 @@
       }
       function cursorAt(point) {
         if (tool !== 'select') return '';
-        if (selId != null) {
-          const f = selected();
-          if (f) {
+        if (selIds.length) {
+          for (const f of selFeatures()) {
             const bb = featureBBoxPx(f);
             const pad = 6;
             if (point.x >= bb.minX - pad && point.x <= bb.maxX + pad && point.y >= bb.minY - pad && point.y <= bb.maxY + pad) return 'move';
           }
-          if (handleAt({ pt: point }) != null) return 'pointer';
-          if (bezHandleAt({ pt: point }) != null) return 'pointer';
+          if (selIds.length === 1) {
+            if (handleAt({ pt: point }) != null) return 'pointer';
+            if (bezHandleAt({ pt: point }) != null) return 'pointer';
+          }
         }
         if (hitTest({ pt: point }) != null) return 'pointer';
         return '';
