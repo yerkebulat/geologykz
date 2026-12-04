@@ -800,3 +800,13 @@ a.about-cta-primary{color:var(--paper)}
   .obs-img{transition:none}
   .obs-lightbox-img{transition:none}
 }
+
+/* Map navigation: pan cursors, compass drag, 3D tilt and rotate buttons */
+body.sketch-pan #mapview .maplibregl-canvas,body.sketch-pan #mapview .maplibregl-canvas-container{cursor:grab !important}
+body.sketch-panning #mapview .maplibregl-canvas,body.nav-panning #mapview .maplibregl-canvas{cursor:grabbing !important}
+.north{touch-action:none;-webkit-user-select:none;user-select:none}
+.nav3d-group[hidden]{display:none}
+.nav3d-group button{display:flex;align-items:center;justify-content:center;color:var(--text)}
+.nav3d-group button svg{width:18px;height:18px;display:block}
+/* Room above the zoom buttons for the 3D tilt and rotate group, so the legend does not sit on it */
+body.mode-3d{--map-tools-reserve:calc(68px + env(safe-area-inset-bottom, 0px) + 4 * 40px + 3 * 6px)}

@@ -135,6 +135,13 @@
     attributionControl: false, maxZoom: 19, maxPitch: 0
   });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+  // Wheel zoom a little quicker (it already zooms toward the cursor).
+  try { map.scrollZoom.setWheelZoomRate(1 / 350); map.scrollZoom.setZoomRate(1 / 80); } catch (e) {}
+  // Double-click zoom is replaced by a smooth fly-in (initNav). Touch double-tap zoom stays native.
+  try {
+    const cz = map.doubleClickZoom._clickZoom;
+    if (cz && typeof cz.disable === 'function') { cz.disable(); cz.enable = function () {}; }
+  } catch (e) {}
   map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
 
   // Basemap: OpenFreeMap light (default) or a chosen satellite source, with the light style's labels on top (except Google Hybrid, which has its own).
@@ -2027,7 +2034,39 @@
       if (el.isContentEditable) return true;
       return !!(el.closest && el.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]'));
     }
-    $('map-north').addEventListener('click', () => { resetPlanView(300); });
+    // Compass: tap resets north (Shift also levels the tilt); dragging around it rotates the map.
+    const northBtn = $('map-north');
+    let northDrag = null, northSuppress = false;
+    northBtn.addEventListener('pointerdown', ev => {
+      if (ev.button !== 0) return;
+      const r = northBtn.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      northDrag = { id: ev.pointerId, cx, cy, sx: ev.clientX, sy: ev.clientY, last: Math.atan2(ev.clientY - cy, ev.clientX - cx), total: 0, b0: map.getBearing(), moved: false };
+      try { northBtn.setPointerCapture(ev.pointerId); } catch (e) {}
+    });
+    northBtn.addEventListener('pointermove', ev => {
+      const d = northDrag;
+      if (!d || d.id !== ev.pointerId) return;
+      if (!d.moved && Math.hypot(ev.clientX - d.sx, ev.clientY - d.sy) < 5) return;
+      d.moved = true;
+      const a = Math.atan2(ev.clientY - d.cy, ev.clientX - d.cx);
+      let da = a - d.last;
+      if (da > Math.PI) da -= 2 * Math.PI; else if (da < -Math.PI) da += 2 * Math.PI;
+      d.total += da; d.last = a;
+      map.jumpTo({ bearing: d.b0 - d.total * 180 / Math.PI });
+    });
+    const northEnd = ev => {
+      const d = northDrag;
+      if (!d || d.id !== ev.pointerId) return;
+      northSuppress = d.moved;
+      northDrag = null;
+    };
+    northBtn.addEventListener('pointerup', northEnd);
+    northBtn.addEventListener('pointercancel', northEnd);
+    northBtn.addEventListener('click', ev => {
+      if (northSuppress) { northSuppress = false; return; }
+      map.easeTo({ bearing: 0, pitch: ev.shiftKey ? 0 : map.getPitch(), duration: 300 });
+    });
     const topBtn = $('topview-btn');
     if (topBtn) topBtn.addEventListener('click', () => { resetPlanView(300); });
     document.addEventListener('keydown', ev => {
@@ -4186,6 +4225,8 @@
     function apply(v, save, animate) {
       on = !!v;
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      document.body.classList.toggle('mode-3d', on);
+      try { window.dispatchEvent(new Event('atlas-3d')); } catch (e) {}
       if (save) persist(on);
       if (!map.getStyle()) return;
       if (on) {
@@ -4233,11 +4274,145 @@
     else map.once('load', () => apply(on, false, !on ? false : true));
   }
 
+  // Navigation: orbit around the cursor in 3D, middle-drag pan, fly-in on double-click, tilt and rotate buttons, N and R keys.
+  function initNav() {
+    const cvs = map.getCanvas();
+    const box = map.getContainer();
+    const body = document.body;
+    const is3d = () => body.classList.contains('mode-3d');
+    const typing = el => !!(el && (/^(input|textarea|select)$/i.test(el.tagName || '') || el.isContentEditable));
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    function anchorAt(pt) {
+      try {
+        const ll = map.unproject([pt.x, pt.y]);
+        if (!ll || !isFinite(ll.lng) || !isFinite(ll.lat)) return null;
+        const back = map.project(ll);
+        return Math.hypot(back.x - pt.x, back.y - pt.y) <= 12 ? ll : null;
+      } catch (e) { return null; }
+    }
+    function keepAnchor(anchor, pt) {
+      if (!anchor) return;
+      for (let i = 0; i < 4; i++) {
+        const q = map.project(anchor);
+        const ox = q.x - pt.x, oy = q.y - pt.y;
+        if (Math.abs(ox) < 0.4 && Math.abs(oy) < 0.4) break;
+        map.panBy([ox, oy], { duration: 0 });
+      }
+    }
+    // 3D: right-drag, Ctrl+drag and Shift+drag rotate and tilt around the point under the cursor.
+    // Middle-drag pans in every mode. Both replace MapLibre's own mouse handling for those gestures.
+    let drag = null;
+    function onDragMove(ev) {
+      if (!drag) return;
+      const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+      drag.x = ev.clientX; drag.y = ev.clientY;
+      if (drag.kind === 'orbit') {
+        map.jumpTo({ bearing: map.getBearing() + dx * 0.6, pitch: clamp(map.getPitch() - dy * 0.5, 0, map.getMaxPitch()) });
+        keepAnchor(drag.anchor, drag.pt);
+      } else if (drag.anchor) {
+        drag.pt = { x: drag.pt.x + dx, y: drag.pt.y + dy };
+        keepAnchor(drag.anchor, drag.pt);
+      } else {
+        map.panBy([-dx, -dy], { duration: 0 });
+      }
+    }
+    function onDragEnd() {
+      if (!drag) return;
+      drag = null;
+      body.classList.remove('nav-panning');
+      window.removeEventListener('mousemove', onDragMove, true);
+      window.removeEventListener('mouseup', onDragEnd, true);
+    }
+    box.addEventListener('mousedown', ev => {
+      if (ev.target !== cvs) return;
+      const drawing = body.classList.contains('sketch-on');
+      let kind = null;
+      if (ev.button === 1) kind = 'pan';
+      else if (is3d() && ev.button === 2) kind = 'orbit';
+      else if (is3d() && ev.button === 0 && !drawing && (ev.ctrlKey || ev.shiftKey)) kind = 'orbit';
+      if (!kind) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      try { cvs.focus({ preventScroll: true }); } catch (e) {}
+      map.stop();
+      const r = cvs.getBoundingClientRect();
+      const pt = { x: ev.clientX - r.left, y: ev.clientY - r.top };
+      drag = { kind, x: ev.clientX, y: ev.clientY, pt, anchor: anchorAt(pt) };
+      if (kind === 'pan') body.classList.add('nav-panning');
+      window.addEventListener('mousemove', onDragMove, true);
+      window.addEventListener('mouseup', onDragEnd, true);
+    }, true);
+    cvs.addEventListener('contextmenu', ev => { if (is3d()) ev.preventDefault(); });
+    window.addEventListener('blur', onDragEnd);
+
+    // Double-click flies in two zoom levels to the clicked spot, but never while a drawing or measuring tool owns double-click.
+    function toolBusy() {
+      if (body.classList.contains('sketch-on')) return true;
+      return ['atlasMeasure', 'atlasProfile', 'atlasCompare'].some(k => window[k] && window[k].active && window[k].active());
+    }
+    map.on('dblclick', ev => {
+      if (toolBusy()) return;
+      if (ev.originalEvent && ev.originalEvent.button !== undefined && ev.originalEvent.button !== 0) return;
+      map.flyTo({ center: ev.lngLat, zoom: Math.min(map.getZoom() + 2, map.getMaxZoom()), duration: 900, essential: true });
+    });
+
+    // Tilt and rotate buttons, 3D only, under the zoom buttons.
+    const ic = {
+      up: '<path d="M6 14.5 12 8.5l6 6"/>',
+      down: '<path d="M6 9.5l6 6 6-6"/>',
+      left: '<path d="M5 12a7 7 0 1 0 2.3-5.2"/><path d="M5 4.5v4h4"/>',
+      right: '<path d="M19 12a7 7 0 1 1-2.3-5.2"/><path d="M19 4.5v4h-4"/>'
+    };
+    const defs = [
+      ['nav.tiltUp', ic.up, () => map.easeTo({ pitch: clamp(map.getPitch() + 15, 0, map.getMaxPitch()), duration: 250 })],
+      ['nav.tiltDown', ic.down, () => map.easeTo({ pitch: clamp(map.getPitch() - 15, 0, map.getMaxPitch()), duration: 250 })],
+      ['nav.rotateLeft', ic.left, () => map.easeTo({ bearing: map.getBearing() - 15, duration: 250 })],
+      ['nav.rotateRight', ic.right, () => map.easeTo({ bearing: map.getBearing() + 15, duration: 250 })]
+    ];
+    const group = document.createElement('div');
+    group.className = 'maplibregl-ctrl maplibregl-ctrl-group nav3d-group';
+    group.hidden = !is3d();
+    defs.forEach(d => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('data-i18n-title', d[0]);
+      b.setAttribute('data-i18n-aria', d[0]);
+      b.title = t(d[0]);
+      b.setAttribute('aria-label', t(d[0]));
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d[1] + '</svg>';
+      b.addEventListener('click', d[2]);
+      group.appendChild(b);
+    });
+    map.addControl({ onAdd() { return group; }, onRemove() { group.remove(); } }, 'bottom-right');
+    window.addEventListener('atlas-3d', () => { group.hidden = !is3d(); });
+
+    // Keys: N resets north, R resets the view. Arrows pan when the map does not have focus
+    // (with the map focused, MapLibre's own keyboard handler pans, and Shift+arrows rotate and tilt).
+    document.addEventListener('keydown', ev => {
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (typing(ev.target) || typing(document.activeElement)) return;
+      if (document.querySelector('.wrap[inert]')) return;
+      const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+      if (k === 'n') { ev.preventDefault(); map.easeTo({ bearing: 0, duration: 300 }); return; }
+      if (k === 'r') { ev.preventDefault(); map.easeTo({ bearing: 0, pitch: is3d() ? 45 : 0, duration: 400 }); return; }
+      const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+      if (!arrow || ev.target !== document.body) return;
+      ev.preventDefault();
+      if (ev.shiftKey) {
+        if (arrow[0]) map.easeTo({ bearing: map.getBearing() + arrow[0] * 15, duration: 200 });
+        else if (is3d()) map.easeTo({ pitch: clamp(map.getPitch() - arrow[1] * 10, 0, map.getMaxPitch()), duration: 200 });
+      } else {
+        map.panBy([arrow[0] * 120, arrow[1] * 120], { duration: 200 });
+      }
+    });
+  }
+
   initActiveUi();
   initScaleChrome();
   initMeasure();
   window.atlasInitSketch({ map, t, $, phone, placeToolBtn, orderLayers, closeFeaturePopup, clearSel });
   initGlobeMode();
+  initNav();
   initGrid();
   initProfile();
   initCompare();

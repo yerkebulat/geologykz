@@ -22,6 +22,7 @@
       const PATS = ['solid', 'dots', 'hatch', 'crosshatch', 'brick'];
       const LAYER_RANK = { 'atlas-sketch-fill': 0, 'atlas-sketch-fill-pattern': 0, 'atlas-sketch-halo': 1, 'atlas-sketch-line': 2, 'atlas-sketch-line-dash': 3, 'atlas-sketch-line-dot': 4, 'atlas-sketch-geo-fault': 2, 'atlas-sketch-geo-thrust': 2, 'atlas-sketch-geo-anticline': 2, 'atlas-sketch-geo-syncline': 2, 'atlas-sketch-symbol': 6 };
       const ico = {
+        hand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>',
         select: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3l12 8.2-5.6 1.1L9.6 19z"/></svg>',
         pencil: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 20.2 5.1 16 16.6 4.5a2 2 0 0 1 2.8 0l.1.1a2 2 0 0 1 0 2.8L8 19.1 3.8 20.4 4 20.2zm10.1-13.4 2.9 2.9"/></svg>',
         bezier: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 21l1.7-4.9L19.7 4.1a1.6 1.6 0 0 1 2.3 0l1.8 1.8a1.6 1.6 0 0 1 0 2.3L11.8 20.2 7 22l-1-1z"/><circle cx="12.4" cy="9.6" r="1.2" fill="currentColor"/></svg>',
@@ -98,7 +99,7 @@
       let erasePrevJSON = null, eraseChanged = false, lastErase = null;
       let arrowRaf = 0;
       let selIds = [], drag = null, selRaf = 0, widthPrevJSON = null, lastBendTap = 0;
-      let boxSel = null, boxSelTimer = 0, spaceHeld = false;
+      let boxSel = null, boxSelTimer = 0, spaceHeld = false, panPtr = null;
       let textEditor = null, textImgProps = new Map(), geoImgProps = new Map(), symImgProps = new Map(), patImgProps = new Map(), textSizePrevJSON = null;
       let symSizePrevJSON = null, symStrikePrevJSON = null, symDipPrevJSON = null;
       let lastTextTap = 0, lastTextTapId = null;
@@ -179,7 +180,7 @@
       function makeRow() { const r = document.createElement('div'); r.className = 'sketch-row'; return r; }
       function mkBtn(attrs, html) { const b = document.createElement('button'); b.type = 'button'; for (const k in attrs) b.setAttribute(k, attrs[k]); b.innerHTML = html; return b; }
       // Desktop shortcut letters shown in tooltips.
-      const KBD = phone ? {} : { 'tool.pencil': 'B', 'tool.eraser': 'E', 'tool.bezier': 'P', 'tool.select': 'V', 'tool.text': 'T', 'tool.undo': 'Ctrl+Z', 'tool.redo': 'Ctrl+Shift+Z', 'tool.width': '[ ]' };
+      const KBD = phone ? {} : { 'tool.pencil': 'B', 'tool.eraser': 'E', 'tool.bezier': 'P', 'tool.select': 'V', 'tool.hand': 'H', 'tool.text': 'T', 'tool.undo': 'Ctrl+Z', 'tool.redo': 'Ctrl+Shift+Z', 'tool.width': '[ ]' };
       function labelEl(el, key) {
         el.setAttribute('data-tkey', key);
         if (KBD[key]) el.setAttribute('data-kbd', KBD[key]);
@@ -236,11 +237,12 @@
       const quickRow = makeRow();
       const pencilBtn = mkBtn({ 'data-tool': 'pencil' }, ico.pencil); labelEl(pencilBtn, 'tool.pencil');
       const eraseBtn = mkBtn({ 'data-tool': 'erase' }, ico.eraser); labelEl(eraseBtn, 'tool.eraser');
+      const handBtn = mkBtn({ 'data-tool': 'hand' }, ico.hand); labelEl(handBtn, 'tool.hand');
       const colourSwatch = mkBtn({ 'data-act': 'colour-open', class: 'sketch-color' }, '<span class="sketch-sw sketch-sw-current"></span>'); labelEl(colourSwatch, 'tool.colour');
       const undoBtn = mkBtn({ 'data-act': 'undo' }, ico.undo); labelEl(undoBtn, 'tool.undo');
       const redoBtn = mkBtn({ 'data-act': 'redo' }, ico.redo); labelEl(redoBtn, 'tool.redo');
       const expandBtn = mkBtn({ 'data-act': 'expand' }, ico.panel); labelEl(expandBtn, 'sketch.expand');
-      quickRow.appendChild(pencilBtn); quickRow.appendChild(eraseBtn); quickRow.appendChild(colourSwatch); quickRow.appendChild(undoBtn); quickRow.appendChild(redoBtn); quickRow.appendChild(expandBtn);
+      quickRow.appendChild(pencilBtn); quickRow.appendChild(eraseBtn); quickRow.appendChild(handBtn); quickRow.appendChild(colourSwatch); quickRow.appendChild(undoBtn); quickRow.appendChild(redoBtn); quickRow.appendChild(expandBtn);
       bar.appendChild(quickRow);
 
       const popover = document.createElement('div');
@@ -261,13 +263,14 @@
       const tools = document.createElement('div');
       tools.className = 'sketch-tools';
       const selectBtn = mkBtn({ 'data-tool': 'select' }, ico.select); labelEl(selectBtn, 'tool.select');
+      const panelHand = mkBtn({ 'data-tool': 'hand' }, ico.hand); labelEl(panelHand, 'tool.hand');
       const panelPencil = mkBtn({ 'data-tool': 'pencil' }, ico.pencil); labelEl(panelPencil, 'tool.pencil');
       const bezierBtn = mkBtn({ 'data-tool': 'bezier' }, ico.bezier); labelEl(bezierBtn, 'tool.bezier');
       const shapeBtn = mkBtn({ 'data-tool': 'shape' }, ico.line); labelEl(shapeBtn, 'tool.shapes');
       const fillBtn = mkBtn({ 'data-tool': 'fill' }, ico.fill); labelEl(fillBtn, 'tool.fill');
       const panelErase = mkBtn({ 'data-tool': 'erase' }, ico.eraser); labelEl(panelErase, 'tool.eraser');
       const textBtn = mkBtn({ 'data-tool': 'text' }, ico.text); labelEl(textBtn, 'tool.text');
-      tools.appendChild(selectBtn); tools.appendChild(panelPencil); tools.appendChild(bezierBtn); tools.appendChild(shapeBtn); tools.appendChild(fillBtn); tools.appendChild(panelErase); tools.appendChild(textBtn);
+      tools.appendChild(panelHand); tools.appendChild(selectBtn); tools.appendChild(panelPencil); tools.appendChild(bezierBtn); tools.appendChild(shapeBtn); tools.appendChild(fillBtn); tools.appendChild(panelErase); tools.appendChild(textBtn);
       head.appendChild(tools);
       const actions = document.createElement('div');
       actions.className = 'sketch-tools-actions';
@@ -2269,12 +2272,20 @@
         hideSnap();
         if (t !== 'select') deselect();
         tool = t;
+        if (t === 'hand') { try { map.dragPan.enable(); } catch (err) {} }
         renderBar();
+        syncPanCursor();
+      }
+      // Grab cursor while the hand tool is active or Space is held over the map.
+      function syncPanCursor() {
+        document.body.classList.toggle('sketch-pan', !!on && (tool === 'hand' || spaceHeld));
+        if (panPtr == null) document.body.classList.remove('sketch-panning');
       }
       function setOn(v) {
         on = !!v;
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
         document.body.classList.toggle('sketch-on', on);
+        syncPanCursor();
         if (on) {
           setTool('pencil');
           if (tab === 'shapes') setTool('shape');
@@ -2468,13 +2479,31 @@
         paintSelection();
         renderBar();
       }
+      // A second finger means the user wants to move the map: drop the stroke in progress and let the map take the gesture.
+      function abortTouchDraw() {
+        if (live || livePts || shapeStart || erasePrevJSON != null) cancelLive();
+        cancelSelectDrag();
+        clearTimeout(boxSelTimer); boxSel = null;
+        if (tool === 'bezier' && bezDrag) {
+          if (bez && !bezDrag.moved && bez.anchors.length > bezDrag.idx) { bez.anchors.splice(bezDrag.idx, 1); bez.ctrl.splice(bezDrag.idx, 1); }
+          bezDrag = null;
+          paint();
+        }
+        pending = null;
+        try { map.dragPan.enable(); } catch (err) {}
+      }
       function onDown(e) {
         if (!on) return;
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         pointers.add(e.pointerId);
         if (e.pointerType === 'touch' && pointers.size >= 2) {
-          cancelLive();
-          cancelSelectDrag();
+          abortTouchDraw();
+          return;
+        }
+        // Hand tool, or Space held with the mouse: the map pans and nothing is drawn.
+        if (tool === 'hand' || (spaceHeld && e.pointerType === 'mouse')) {
+          panPtr = e.pointerId;
+          document.body.classList.add('sketch-panning');
           try { map.dragPan.enable(); } catch (err) {}
           return;
         }
@@ -2579,18 +2608,17 @@
       }
       function onMove(e) {
         if (!on) return;
-        if (tool === 'erase' && e.pointerType === 'mouse') { const hp = eventPoint(e); moveRing(hp.pt); }
+        if (tool === 'erase' && e.pointerType === 'mouse' && !spaceHeld && panPtr == null) { const hp = eventPoint(e); moveRing(hp.pt); }
         if (!pointers.has(e.pointerId)) {
           if (isPoly() && polyVerts && polyVerts.length) { const hp = eventPoint(e); polyHover = snapPoint(hp.pt, null); paint(); }
           if (tool === 'bezier' && bez && bez.anchors.length) { const hp = eventPoint(e); bezHover = snapPoint(hp.pt, null); paint(); }
           return;
         }
         if (e.pointerType === 'touch' && pointers.size >= 2) {
-          if (live || livePts || shapeStart) cancelLive();
-          cancelSelectDrag();
-          try { map.dragPan.enable(); } catch (err) {}
+          abortTouchDraw();
           return;
         }
+        if (panPtr === e.pointerId) return;
         const p = eventPoint(e);
         if (tool === 'erase' && pending && pending.id === e.pointerId) {
           e.preventDefault();
@@ -2673,6 +2701,7 @@
       }
       function onUp(e) {
         pointers.delete(e.pointerId);
+        if (panPtr === e.pointerId) { panPtr = null; syncPanCursor(); }
         hideSnap();
         if (tool === 'erase' && erasePrevJSON != null) {
           finishErase();
@@ -2757,7 +2786,7 @@
         if (tab === 'shapes') { setTool('shape'); return; }
         if (tab === 'text') { setTool('text'); return; }
         if (tab === 'symbols') { setTool('symbol'); return; }
-        if (tab === 'draw' && tool !== 'pencil' && tool !== 'erase' && tool !== 'fill' && tool !== 'select') setTool('pencil');
+        if (tab === 'draw' && tool !== 'pencil' && tool !== 'erase' && tool !== 'fill' && tool !== 'select' && tool !== 'hand') setTool('pencil');
       }
       function setTab(id) {
         if (!TABS.some(tb => tb.id === id)) return;
@@ -2983,15 +3012,28 @@
       }
       dipInput.addEventListener('input', () => applySymDip(parseInt(dipInput.value, 10)));
       dipInput.addEventListener('change', endSymDip);
+      function typingIn(tgt) {
+        return !!(tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable));
+      }
       document.addEventListener('keydown', e => {
         if (e.key === 'Alt') { altHeld = true; hideSnap(); }
-        if (e.code === 'Space' || e.key === ' ') { spaceHeld = true; }
+        if ((e.code === 'Space' || e.key === ' ') && on && !typingIn(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          // Space is the pan key while drawing, so it must not scroll the page or press a focused button.
+          e.preventDefault();
+          spaceHeld = true;
+          if (tool === 'erase') showRing(false);
+          syncPanCursor();
+        }
       });
       document.addEventListener('keyup', e => {
         if (e.key === 'Alt') altHeld = false;
-        if (e.code === 'Space' || e.key === ' ') { spaceHeld = false; }
+        if (e.code === 'Space' || e.key === ' ') {
+          if (spaceHeld && on && !typingIn(e.target)) e.preventDefault();
+          spaceHeld = false;
+          syncPanCursor();
+        }
       });
-      window.addEventListener('blur', () => { altHeld = false; spaceHeld = false; });
+      window.addEventListener('blur', () => { altHeld = false; spaceHeld = false; syncPanCursor(); });
       document.addEventListener('keydown', e => {
         if (!on) return;
         const tgt = e.target;
@@ -3015,7 +3057,7 @@
         if (e.key === 'Enter' && tool === 'bezier' && bez) { e.preventDefault(); finishBezier(false); return; }
         if (!mod && !e.altKey && !phone && !textEditor && !isPoly() && !(tool === 'bezier' && bez)) {
           const k = (e.key || '').toLowerCase();
-          const map1 = { b: 'pencil', e: 'erase', p: 'bezier', v: 'select', t: 'text' };
+          const map1 = { b: 'pencil', e: 'erase', p: 'bezier', v: 'select', t: 'text', h: 'hand' };
           if (map1[k]) { e.preventDefault(); setTool(map1[k]); return; }
           if (e.key === '[' || e.key === ']') {
             const sl = document.getElementById('sketch-width');
