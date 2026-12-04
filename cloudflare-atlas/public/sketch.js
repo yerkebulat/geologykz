@@ -59,7 +59,9 @@
         eyeOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.6 5.9A9.5 9.5 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.5 3.4M6.2 6.2A16.5 16.5 0 0 0 2.5 12S6 18.5 12 18.5c1.2 0 2.3-.2 3.3-.6"/></svg>',
         up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 19V5M6 11l6-6 6 6"/></svg>',
         down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M6 13l6 6 6-6"/></svg>',
-        plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>'
+        plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>',
+        export: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>',
+        import: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 19V8m0 0-4 4m4-4 4 4M5 4h14"/></svg>'
       };
       const GEOS = [
         { id: 'none', icon: ico.geoNone, labelKey: 'sketch.geoNone' },
@@ -78,7 +80,8 @@
         { id: 'shapes', icon: ico.line, labelKey: 'sketch.tab.shapes' },
         { id: 'text', icon: ico.text, labelKey: 'sketch.tab.text' },
         { id: 'symbols', icon: ico.symStrike, labelKey: 'sketch.tab.symbols' },
-        { id: 'layers', icon: ico.layers, labelKey: 'sketch.tab.layers' }
+        { id: 'layers', icon: ico.layers, labelKey: 'sketch.tab.layers' },
+        { id: 'export', icon: ico.export, labelKey: 'sketch.tab.export' }
       ];
       let on = false, tool = 'pencil', shape = 'line';
       let panelOpen = false, tab = 'draw';
@@ -464,6 +467,36 @@
       layersPane.className = 'sketch-tab-pane';
       layersPane.setAttribute('data-tab', 'layers');
       body.appendChild(layersPane);
+      const exportPane = document.createElement('div');
+      exportPane.className = 'sketch-tab-pane';
+      exportPane.setAttribute('data-tab', 'export');
+      const onlyVisibleLabel = document.createElement('label');
+      onlyVisibleLabel.className = 'sketch-export-check';
+      const onlyVisibleInput = document.createElement('input');
+      onlyVisibleInput.type = 'checkbox';
+      onlyVisibleInput.checked = false;
+      onlyVisibleLabel.appendChild(onlyVisibleInput);
+      onlyVisibleLabel.appendChild(textLabel('sketch-export-check-label', 'sketch.onlyVisible'));
+      exportPane.appendChild(onlyVisibleLabel);
+      const exportGeoBtn = mkBtn({ 'data-export': 'geojson', class: 'sketch-export-btn' }, ico.export);
+      exportGeoBtn.appendChild(textLabel('sketch-export-label', 'sketch.export.geojson'));
+      exportPane.appendChild(exportGeoBtn);
+      const exportKmlBtn = mkBtn({ 'data-export': 'kml', class: 'sketch-export-btn' }, ico.export);
+      exportKmlBtn.appendChild(textLabel('sketch-export-label', 'sketch.export.kml'));
+      exportPane.appendChild(exportKmlBtn);
+      const importBtn = mkBtn({ 'data-import': '1', class: 'sketch-export-btn' }, ico.import);
+      importBtn.appendChild(textLabel('sketch-export-label', 'sketch.import'));
+      exportPane.appendChild(importBtn);
+      const importInput = document.createElement('input');
+      importInput.type = 'file';
+      importInput.accept = '.geojson,.json,.kml';
+      importInput.hidden = true;
+      exportPane.appendChild(importInput);
+      const statusEl = document.createElement('div');
+      statusEl.className = 'sketch-export-status';
+      statusEl.hidden = true;
+      exportPane.appendChild(statusEl);
+      body.appendChild(exportPane);
       panel.appendChild(body);
 
       const eraserRing = document.createElement('div');
@@ -2765,6 +2798,8 @@
         if (b.getAttribute('data-layer-del')) { deleteLayer(b.getAttribute('data-layer-del')); return; }
         if (b.getAttribute('data-layer-add')) { addLayer(); return; }
         if (b.getAttribute('data-layer-activate')) { setActiveLayer(b.getAttribute('data-layer-activate')); return; }
+        if (b.getAttribute('data-export')) { exportFile(b.getAttribute('data-export')); return; }
+        if (b.getAttribute('data-import')) { importInput.value = ''; importInput.click(); return; }
         if (b.getAttribute('data-sym')) {
           const ns = b.getAttribute('data-sym');
           if (SYMS.indexOf(ns) >= 0) {
@@ -2842,6 +2877,11 @@
       }
       bar.addEventListener('click', onUiClick);
       panel.addEventListener('click', onUiClick);
+      importInput.addEventListener('change', () => {
+        const file = importInput.files && importInput.files[0];
+        if (file) handleImportFile(file);
+        importInput.value = '';
+      });
       document.addEventListener('click', ev => { if (!popover.hidden && !bar.contains(ev.target)) popover.hidden = true; });
       widthSlider.addEventListener('input', () => {
         const v = Number(widthSlider.value);
@@ -2951,11 +2991,290 @@
           if (selIds.length) { e.preventDefault(); cancelSelectDrag(); deselect(); return; }
         }
         if (e.key === 'Enter' && tool === 'bezier' && bez) { e.preventDefault(); finishBezier(false); return; }
+        if (!mod && !e.altKey && !phone && !isPoly() && !(tool === 'bezier' && bez)) {
+          const k = (e.key || '').toLowerCase();
+          const map1 = { b: 'pencil', e: 'erase', p: 'bezier', v: 'select', t: 'text' };
+          if (map1[k]) { e.preventDefault(); setTool(map1[k]); return; }
+        }
         if (isPoly()) {
           if (e.key === 'Enter') { e.preventDefault(); finishPolygon(true); }
           else if (e.key === 'Escape') { e.preventDefault(); finishPolygon(false); }
         }
       });
+      function pad2(n) { return (n < 10 ? '0' : '') + n; }
+      function dateStamp() {
+        const d = new Date();
+        return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+      }
+      function downloadBlob(data, name, type) {
+        const blob = new Blob([data], { type: type || 'application/octet-stream' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      }
+      function exportStatus(msg) {
+        statusEl.textContent = msg || '';
+        statusEl.hidden = !msg;
+        if (msg) {
+          if (exportStatusTimer) clearTimeout(exportStatusTimer);
+          exportStatusTimer = setTimeout(function () { statusEl.hidden = true; }, 5000);
+        }
+      }
+      let exportStatusTimer = 0;
+      function onlyVisibleChecked() { return !!onlyVisibleInput.checked; }
+      function exportProps(f) {
+        const p = f.properties || {};
+        const out = {};
+        ['kind', 'colour', 'width', 'dash', 'fill', 'pat', 'geo', 'flip', 'text', 'size', 'bold', 'font', 'bg', 'rot', 'sym', 'strike', 'dip'].forEach(function (k) {
+          if (p[k] !== undefined && p[k] !== null) out[k] = p[k];
+        });
+        out.layerName = (layerOf(f) || layers[0]).name;
+        return out;
+      }
+      function exportFile(kind) {
+        const only = onlyVisibleChecked();
+        if (kind === 'kml') { exportKML(only); } else { exportGeoJSON(only); }
+      }
+      function exportGeoJSON(only) {
+        const out = [];
+        features.forEach(function (f) {
+          if (only && !layerVisible(f)) return;
+          if (!f.geometry || !f.geometry.coordinates) return;
+          out.push({ type: 'Feature', properties: exportProps(f), geometry: f.geometry });
+        });
+        if (!out.length) { exportStatus(t('sketch.exportEmpty')); return; }
+        downloadBlob(JSON.stringify({ type: 'FeatureCollection', features: out }), 'kzgeology-sketch-' + dateStamp() + '.geojson', 'application/geo+json');
+      }
+      function kmlColour(hex) {
+        const c = String(hex || '').replace('#', '');
+        if (c.length < 6) return 'ff000000';
+        return 'ff' + c.slice(4, 6) + c.slice(2, 4) + c.slice(0, 2);
+      }
+      function kmlEscape(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+      function kmlCoordsString(coords) {
+        return coords.map(function (c) { return c[0] + ',' + c[1] + ',0'; }).join(' ');
+      }
+      function kmlPlacemark(f) {
+        const p = f.properties;
+        const g = f.geometry;
+        let name = '';
+        let geom;
+        if (g.type === 'Point') {
+          name = p.kind === 'text' ? (p.text || '') : (p.sym || '');
+          geom = '<Point><coordinates>' + kmlCoordsString([g.coordinates]) + '</coordinates></Point>';
+        } else if (g.type === 'LineString') {
+          geom = '<LineString><coordinates>' + kmlCoordsString(g.coordinates) + '</coordinates></LineString>';
+        } else if (g.type === 'Polygon') {
+          geom = '<Polygon><outerBoundaryIs><LinearRing><coordinates>' + kmlCoordsString(g.coordinates[0]) + '</coordinates></LinearRing></outerBoundaryIs></Polygon>';
+        } else {
+          return '';
+        }
+        const style = '<Style>' +
+          '<LineStyle><color>' + kmlColour(p.colour) + '</color><width>' + (p.width || 2.5) + '</width></LineStyle>' +
+          '<PolyStyle><color>' + (p.fill ? kmlColour(p.fill) : '00000000') + '</color></PolyStyle>' +
+          '</Style>';
+        return '<Placemark><name>' + kmlEscape(name) + '</name>' + style + geom + '</Placemark>';
+      }
+      function exportKML(only) {
+        const folders = [];
+        let any = false;
+        layers.forEach(function (l) {
+          const marks = [];
+          features.forEach(function (f) {
+            if (String(f.properties.layer) !== String(l.id)) return;
+            if (only && l.visible === false) return;
+            const pm = kmlPlacemark(f);
+            if (pm) { marks.push(pm); any = true; }
+          });
+          if (marks.length) folders.push('<Folder><name>' + kmlEscape(l.name) + '</name>' + marks.join('') + '</Folder>');
+        });
+        if (!any) { exportStatus(t('sketch.exportEmpty')); return; }
+        const kml = '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document>\n<name>kzgeology sketch</name>\n' +
+          folders.join('\n') + '\n</Document>\n</kml>';
+        downloadBlob(kml, 'kzgeology-sketch-' + dateStamp() + '.kml', 'application/vnd.google-earth.kml+xml');
+      }
+      function splitGeom(g) {
+        const t = g && g.type;
+        if (t === 'Point' || t === 'LineString' || t === 'Polygon') return [g];
+        if (t === 'MultiPoint') return (g.coordinates || []).map(function (c) { return { type: 'Point', coordinates: c }; });
+        if (t === 'MultiLineString') return (g.coordinates || []).map(function (c) { return { type: 'LineString', coordinates: c }; });
+        if (t === 'MultiPolygon') return (g.coordinates || []).map(function (c) { return { type: 'Polygon', coordinates: c }; });
+        if (t === 'GeometryCollection') {
+          const out = [];
+          (g.geometries || []).forEach(function (sub) { out.push.apply(out, splitGeom(sub)); });
+          return out;
+        }
+        return [];
+      }
+      function parseGeoJSON(text) {
+        const obj = JSON.parse(text);
+        const feats = [];
+        const push = function (f) { if (f && f.type === 'Feature' && f.geometry) feats.push(f); };
+        if (obj.type === 'FeatureCollection' && Array.isArray(obj.features)) obj.features.forEach(push);
+        else push(obj);
+        const out = [];
+        feats.forEach(function (f) {
+          splitGeom(f.geometry).forEach(function (g) { out.push({ geometry: g, properties: f.properties || {} }); });
+        });
+        return out;
+      }
+      function kmlTextOf(el, tag) {
+        const nodes = el.getElementsByTagNameNS('*', tag);
+        return nodes && nodes.length ? (nodes[0].textContent || '') : '';
+      }
+      function kmlCoordTuples(text) {
+        return String(text || '').trim().split(/\s+/).filter(Boolean).map(function (s) {
+          const p = s.split(',');
+          return [parseFloat(p[0]), parseFloat(p[1])];
+        }).filter(function (c) { return isFinite(c[0]) && isFinite(c[1]); });
+      }
+      function kmlParseColour(v) {
+        v = String(v || '').trim();
+        if (v.length < 6) return null;
+        return '#' + v.slice(6, 8) + v.slice(4, 6) + v.slice(2, 4);
+      }
+      function parseKml(text) {
+        const doc = new DOMParser().parseFromString(text, 'application/xml');
+        if (doc.getElementsByTagName('parsererror').length) throw new Error('bad kml');
+        const places = doc.getElementsByTagNameNS('*', 'Placemark');
+        const out = [];
+        for (let i = 0; i < places.length; i++) {
+          const pm = places[i];
+          const name = kmlTextOf(pm, 'name').trim();
+          let colour = null;
+          const styles = pm.getElementsByTagNameNS('*', 'Style');
+          if (styles.length) {
+            const ls = styles[0].getElementsByTagNameNS('*', 'LineStyle');
+            if (ls.length) colour = kmlParseColour(kmlTextOf(ls[0], 'color'));
+          }
+          const pts = pm.getElementsByTagNameNS('*', 'Point');
+          if (pts.length) {
+            const tuples = kmlCoordTuples(kmlTextOf(pts[0], 'coordinates'));
+            if (tuples.length) out.push({ geometry: { type: 'Point', coordinates: tuples[0] }, properties: { name: name, colour: colour } });
+          }
+          const lines = pm.getElementsByTagNameNS('*', 'LineString');
+          if (lines.length) {
+            const tuples = kmlCoordTuples(kmlTextOf(lines[0], 'coordinates'));
+            if (tuples.length >= 2) out.push({ geometry: { type: 'LineString', coordinates: tuples }, properties: { name: name, colour: colour } });
+          }
+          const polys = pm.getElementsByTagNameNS('*', 'Polygon');
+          for (let j = 0; j < polys.length; j++) {
+            const outer = polys[j].getElementsByTagNameNS('*', 'outerBoundaryIs');
+            const rings = polys[j].getElementsByTagNameNS('*', 'LinearRing');
+            const ringEl = outer.length ? outer[0].getElementsByTagNameNS('*', 'LinearRing')[0] : rings[0];
+            if (!ringEl) continue;
+            const tuples = kmlCoordTuples(kmlTextOf(ringEl, 'coordinates'));
+            if (tuples.length >= 3) {
+              const ring = tuples.slice();
+              if (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1]) ring.push(ring[0]);
+              out.push({ geometry: { type: 'Polygon', coordinates: [ring] }, properties: { name: name, colour: colour } });
+            }
+          }
+        }
+        return out;
+      }
+      function importNum(v, min, max, dflt) {
+        const n = Number(v);
+        return (isFinite(n) && n >= min && n <= max) ? n : dflt;
+      }
+      function importColour(v) {
+        return (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) ? v : COLOURS[0].hex;
+      }
+      function importFeature(g, props, lid) {
+        const p = {
+          id: nextId++,
+          kind: 'free',
+          colour: importColour(props.colour),
+          width: importNum(props.width, 1, 12, 2.5),
+          dash: DASHES.indexOf(props.dash) >= 0 ? props.dash : 'solid',
+          fill: null,
+          layer: lid
+        };
+        if (g.type === 'Point') {
+          const text = (typeof props.text === 'string' && props.text) ? props.text : (typeof props.name === 'string' && props.name ? props.name : '');
+          if (text) {
+            p.kind = 'text';
+            p.text = text;
+            p.size = importNum(props.size, 10, 48, 16);
+            p.bold = !!props.bold;
+            p.font = props.font === 'sans' ? 'sans' : 'serif';
+            p.bg = ['none', 'white', 'dark', 'tint'].indexOf(props.bg) >= 0 ? props.bg : 'none';
+            p.rot = importNum(props.rot, 0, 360, 0);
+          } else {
+            p.kind = 'symbol';
+            p.sym = SYMS.indexOf(props.sym) >= 0 ? props.sym : 'sample';
+            p.size = importNum(props.size, 0.6, 2, 1);
+            p.strike = importNum(props.strike, 0, 360, 0);
+            p.dip = importNum(props.dip, 0, 90, 30);
+          }
+        } else if (g.type === 'Polygon') {
+          p.kind = 'free';
+          if (typeof props.fill === 'string' && /^#[0-9a-f]{6}$/i.test(props.fill)) p.fill = props.fill;
+          p.pat = PATS.indexOf(props.pat) >= 0 ? props.pat : 'solid';
+        } else {
+          p.geo = GEOS.some(function (gg) { return gg.id === props.geo; }) ? props.geo : 'none';
+          p.flip = !!props.flip;
+        }
+        return { type: 'Feature', properties: p, geometry: g };
+      }
+      function collectBounds(g, out) {
+        if (g.type === 'Point') out.push(g.coordinates);
+        else if (g.type === 'LineString') g.coordinates.forEach(function (c) { out.push(c); });
+        else if (g.type === 'Polygon') (g.coordinates[0] || []).forEach(function (c) { out.push(c); });
+      }
+      function fitImportedBounds(bounds) {
+        let minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity;
+        bounds.forEach(function (c) {
+          if (c[0] < minLng) minLng = c[0];
+          if (c[0] > maxLng) maxLng = c[0];
+          if (c[1] < minLat) minLat = c[1];
+          if (c[1] > maxLat) maxLat = c[1];
+        });
+        if (!isFinite(minLng)) return;
+        if (maxLng - minLng < 0.001 && maxLat - minLat < 0.001) {
+          minLng -= 0.001; maxLng += 0.001; minLat -= 0.001; maxLat += 0.001;
+        }
+        map.fitBounds([[minLng, minLat], [maxLng, maxLat]], { padding: 40, maxZoom: 15 });
+      }
+      function handleImportFile(file) {
+        const baseName = String(file.name || '').replace(/\.(geojson|json|kml)$/i, '') || t('sketch.layer');
+        const isKml = /\.kml$/i.test(file.name || '');
+        const reader = new FileReader();
+        reader.onload = function () {
+          try {
+            const text = String(reader.result);
+            let items;
+            if (isKml || (text.charAt(0) === '<' && /<kml|<Placemark/i.test(text))) items = parseKml(text);
+            else items = parseGeoJSON(text);
+            if (!items.length) { exportStatus(t('sketch.importError')); return; }
+            const prev = snap();
+            const id = layerSeq++;
+            layers.unshift({ id: id, name: baseName || (t('sketch.layer') + ' ' + id), visible: true, opacity: 1 });
+            activeLayer = id;
+            const bounds = [];
+            items.forEach(function (item) {
+              features.push(importFeature(item.geometry, item.properties, id));
+              collectBounds(item.geometry, bounds);
+            });
+            recalcNextId();
+            commit(prev);
+            deselect();
+            paint();
+            if (bounds.length) fitImportedBounds(bounds);
+            exportStatus(t('sketch.importCount', { n: items.length }));
+          } catch (e) {
+            exportStatus(t('sketch.importError'));
+          }
+        };
+        reader.onerror = function () { exportStatus(t('sketch.importError')); };
+        reader.readAsText(file);
+      }
       function whenStyleReady(fn) {
         if (map.isStyleLoaded()) fn();
         else map.once('styledata', function wait() {
@@ -2988,6 +3307,6 @@
         });
       }
       renderBar();
-      window.atlasSketch = { setOn, active: () => on, redraw: paint, tool: () => tool, cursorAt };
+      window.atlasSketch = { setOn, active: () => on, redraw: paint, tool: () => tool, cursorAt, hideUi: () => { try { cancelSelectDrag(); deselect(); paint(); } catch (e) {} } };
   };
 })();

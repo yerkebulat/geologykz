@@ -497,6 +497,7 @@
 
   function openModal() {
     if (!window.atlasMap) return;
+    if (window.atlasSketch && window.atlasSketch.hideUi) window.atlasSketch.hideUi();
     build();
     modal.hidden = false;
     setStatus(t('print.loadingView'));
