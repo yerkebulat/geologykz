@@ -294,6 +294,7 @@ body.panel-closed .map-scale{left:max(12px, calc(env(safe-area-inset-left, 0px) 
 @keyframes tool-btn-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .measure-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:auto}
 .measure-actions button{height:30px;font-size:12.5px}
+#measure-done,#measure-clear{width:auto;min-width:40px;padding:0 12px}
 .measure-mode{display:flex;gap:2px;pointer-events:auto}
 .measure-mode button{width:34px;height:30px;border-radius:8px;background:var(--soft)}
 .measure-mode button[aria-pressed="true"]{background:var(--text);color:#fff;border-color:var(--text)}
@@ -350,7 +351,7 @@ body.panel-closed .map-scale{left:max(12px, calc(env(safe-area-inset-left, 0px) 
 .gps-del{flex:none;width:20px;height:20px;border:0;border-radius:6px;background:none;color:var(--muted);font:inherit;font-size:14px;line-height:1;cursor:pointer}
 .gps-del:hover{background:var(--soft);color:var(--text)}
 .gps-actions{display:flex;gap:4px;margin-top:6px}
-.gps-actions button{flex:1;font:inherit;font-size:11.5px;padding:4px 6px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);cursor:pointer}
+.gps-actions button{flex:1;font:inherit;font-size:11.5px;padding:4px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);cursor:pointer}
 .gps-actions button:hover{background:var(--soft)}
 .gps-mk{position:relative;width:14px;height:14px}
 .gps-mk-dot{position:absolute;inset:0;border-radius:50%;background:#1c1917;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
@@ -424,7 +425,10 @@ body.sketch-on #mapview .maplibregl-canvas{touch-action:manipulation}
 .sketch-panel .sketch-color[aria-pressed="true"]{background:none;box-shadow:inset 0 0 0 2px var(--text)}
 .sketch-panel .sketch-color-custom{width:36px;height:36px}
 .sketch-tabs{display:flex;gap:2px;padding:6px 8px;border-bottom:1px solid var(--line);flex:none}
-.sketch-tabs button{flex:1;gap:6px;height:36px}
+/* width:auto beats .sketch-panel button{width:36px/40px}, which was clipping the selected label */
+.sketch-panel .sketch-tabs button{flex:1 1 0;min-width:36px;width:auto;gap:6px;height:36px;padding:0 8px}
+.sketch-panel .sketch-tabs button[aria-pressed="true"]{flex:0 0 auto;padding:0 12px}
+.sketch-panel .sketch-tabs button svg{width:18px;height:18px;flex:none}
 .sketch-tab-label{font-size:12px;font-weight:500;white-space:nowrap}
 .sketch-tab-body{flex:1;min-height:0;overflow:auto;padding:8px}
 .sketch-tab-pane{display:flex;flex-direction:column;gap:10px}
@@ -496,7 +500,7 @@ body.sketch-on #mapview .maplibregl-canvas{touch-action:manipulation}
 @media (max-width:700px){
   .sketch-panel{left:0;right:0;bottom:0;top:auto;width:auto;max-height:55vh;border-radius:14px 14px 0 0}
   .sketch-panel button,.sketch-panel .sketch-color-custom{width:40px;height:40px}
-  .sketch-tabs button{height:40px}
+  .sketch-panel .sketch-tabs button{height:40px;width:auto}
 }
 @media (prefers-reduced-motion: reduce){
   .sketch-panel,.sketch-panel button{transition:none}
