@@ -42,6 +42,33 @@ function photoType(name) {
   return /\.webp$/i.test(name || "") ? "image/webp" : "image/jpeg";
 }
 
+export function sanitizeCaption(value) {
+  return String(value == null ? "" : value)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+    .replace(/\r\n|\r|\n/g, " ")
+    .trim()
+    .slice(0, 200);
+}
+
+export function parsePhotoCaptions(form, n) {
+  let fromJson = null;
+  try {
+    const raw = String(form.get("captions") || "");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) fromJson = parsed;
+    }
+  } catch (e) {}
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const key = "caption_" + i;
+    const hasField = typeof form.has === "function" ? form.has(key) : form.get(key) != null;
+    const raw = hasField ? form.get(key) : (fromJson && fromJson[i] != null ? fromJson[i] : "");
+    out.push(sanitizeCaption(raw));
+  }
+  return out;
+}
+
 async function listPrefix(env, prefix) {
   const keys = [];
   let cursor;
@@ -149,6 +176,7 @@ async function upload(request, env, opts) {
 
   const id = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
   const at = new Date().toISOString();
+  const captions = parsePhotoCaptions(form, stored.length);
   const photoMeta = [];
   let place;
   try {
@@ -157,7 +185,10 @@ async function upload(request, env, opts) {
       const name = i + "." + s.ext;
       const key = PENDING_PREFIX + id + "/" + name;
       await env.TILES.put(key, s.bytes, { httpMetadata: { contentType: photoType(name) } });
-      photoMeta.push({ n: i, name, w: s.w, h: s.h });
+      const meta = { n: i, name, w: s.w, h: s.h };
+      const cap = captions[i];
+      if (cap) meta.cap = cap;
+      photoMeta.push(meta);
     }
     place = { id, name, typ, lat, lon, observations, interpretation, person, contact, at, photos: photoMeta };
     await env.TILES.put(PENDING_PREFIX + id + "/place.json", JSON.stringify(place, null, 2), {
@@ -176,10 +207,15 @@ async function upload(request, env, opts) {
     "Contact: " + (place.contact || "(none)"),
     "Coordinates: " + place.lat + ", " + place.lon,
     "Photos: " + String(place.photos.length),
+  ];
+  place.photos.forEach((p, i) => {
+    if (p && p.cap) body.push("  " + (i + 1) + ". " + p.cap);
+  });
+  body.push(
     "",
     "Observations:",
     place.observations,
-  ];
+  );
   if (place.interpretation) {
     body.push("", "Interpretation:", place.interpretation);
   }
@@ -214,10 +250,14 @@ async function listPending(env) {
     try {
       const obj = await env.TILES.get(key);
       const j = JSON.parse(await obj.text());
-      j.photos = (j.photos || []).map((p) => ({
-        n: p.n,
-        url: "/__obs/pending-photo?id=" + encodeURIComponent(j.id) + "&n=" + encodeURIComponent(String(p.n)),
-      }));
+      j.photos = (j.photos || []).map((p) => {
+        const out = {
+          n: p.n,
+          url: "/__obs/pending-photo?id=" + encodeURIComponent(j.id) + "&n=" + encodeURIComponent(String(p.n)),
+        };
+        if (p.cap) out.cap = p.cap;
+        return out;
+      });
       places.push(j);
     } catch (e) {}
   }
@@ -276,11 +316,14 @@ async function approve(request, env, opts) {
     if (!obj) continue;
     const pubKey = PUBLIC_PHOTO_PREFIX + id + "/" + p.name;
     await env.TILES.put(pubKey, obj.body, { httpMetadata: { contentType: photoType(p.name) } });
-    publicPhotos.push({
+    const pub = {
       src: "/data/observations/" + id + "/" + p.name,
       w: p.w || null,
       h: p.h || null,
-    });
+    };
+    const cap = sanitizeCaption(p.cap);
+    if (cap) pub.cap = cap;
+    publicPhotos.push(pub);
   }
 
   const feature = {
@@ -341,7 +384,9 @@ h1{font-size:20px;margin:0 0 4px}.sub{color:#78716c;font-size:13px;margin:0 0 20
 .body{white-space:pre-wrap;margin:2px 0 0}
 .interp{color:#78716c;font-size:13px}
 .photos{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
-.photos img{width:120px;height:90px;object-fit:cover;border-radius:8px;border:1px solid #e7e5e4;background:#f5f5f4;cursor:pointer}
+.photo{width:120px}
+.photos img{width:120px;height:90px;object-fit:cover;border-radius:8px;border:1px solid #e7e5e4;background:#f5f5f4;cursor:pointer;display:block}
+.photo .cap{font-size:11px;color:#78716c;margin:4px 0 0;line-height:1.35;overflow-wrap:anywhere}
 .actions{display:flex;gap:8px;margin-top:12px}
 button{font:inherit;font-size:13px;padding:7px 14px;border-radius:9px;border:1px solid #e7e5e4;background:#fff;cursor:pointer}
 .approve{border-color:#1c1917;background:#1c1917;color:#fff}
@@ -376,7 +421,7 @@ button:disabled{opacity:.5;cursor:default}
       list.innerHTML=places.map(function(p){
         photoMap[p.id]=(p.photos||[]).map(function(ph){return ph.url;});
         var photos=(p.photos||[]).map(function(ph,i){
-          return '<img src="'+esc(ph.url)+'" alt="" loading="lazy" data-photo="'+i+'">';
+          return '<div class="photo"><img src="'+esc(ph.url)+'" alt="" loading="lazy" data-photo="'+i+'">'+(ph.cap?'<div class="cap">'+esc(ph.cap)+'</div>':'')+'</div>';
         }).join('');
         return '<div class="place" data-id="'+esc(p.id)+'">'+
           '<h2><span class="sw" style="background:#6a6864"></span>'+esc(p.n)+'</h2>'+

@@ -57,6 +57,12 @@
     var t = opts.t || function (k) { return k; };
     var esc = opts.esc || function (s) { return String(s); };
     var onUpdate = opts.onUpdate || function () {};
+    function capOf(ph) {
+      return ph && ph.cap != null ? String(ph.cap) : "";
+    }
+    function hasAnyCap(photos) {
+      return (photos || []).some(function (ph) { return capOf(ph).trim(); });
+    }
 
     var on = false;
     var built = false;
@@ -386,6 +392,8 @@
         (photos.length > 1 ? '<button type="button" class="obs-prev" data-obs-prev aria-label="' + esc(t("obs.back")) + '">&lsaquo;</button>' +
           '<button type="button" class="obs-next" data-obs-next aria-label="' + esc(t("obs.next")) + '">&rsaquo;</button>' : '') +
         (dots ? '<div class="obs-dots">' + dots + "</div>" : "") +
+        (hasAnyCap(photos) ? '<button type="button" class="obs-cap-hint" data-i18n-title="obs.captionsHint" data-i18n-aria="obs.captionsHint" title="Captions in full screen" aria-label="Captions in full screen">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M5 6.5h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-6.2L8 20.5v-3H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z"/></svg></button>' : "") +
         "</div>" +
         '<h2 class="obs-name">' + esc(p.n || "") + "</h2>" +
         '<p class="obs-by"><span data-i18n="obs.addedBy"></span> ' + esc(p.by || "") + '<span class="obs-dotsep">&middot;</span>' + esc(date) + "</p>" +
@@ -447,6 +455,14 @@
         if (swiped) { swiped = false; return; }
         openLightbox(f, idx);
       });
+      var hint = card.querySelector(".obs-cap-hint");
+      if (hint) {
+        hint.addEventListener("click", function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          openLightbox(f, idx);
+        });
+      }
     }
 
     // ---- photo lightbox ---------------------------------------------------
@@ -460,6 +476,10 @@
         '<button type="button" class="obs-lightbox-prev" data-lb-prev aria-label="' + esc(t("obs.back")) + '">&lsaquo;</button>' +
         '<button type="button" class="obs-lightbox-next" data-lb-next aria-label="' + esc(t("obs.next")) + '">&rsaquo;</button>' +
         '<div class="obs-lightbox-stage" data-lb-stage><img class="obs-lightbox-img" alt="" draggable="false"></div>' +
+        '<div class="obs-lightbox-bar" data-lb-bar>' +
+          '<div class="obs-lightbox-cap" data-lb-cap hidden></div>' +
+          '<div class="obs-lightbox-count" data-lb-count></div>' +
+        "</div>" +
         '<div class="obs-lightbox-dots" data-lb-dots></div>';
       document.body.appendChild(lightbox);
       lightbox.addEventListener("click", function (e) {
@@ -470,6 +490,8 @@
         var dot = e.target.closest("[data-lb-dot]");
         if (dot) { lbStepTo(Number(dot.getAttribute("data-lb-dot"))); return; }
         if (e.target.closest(".obs-lightbox-img")) return;
+        if (e.target.closest("[data-lb-bar]")) return;
+        if (e.target.closest("[data-lb-dots]")) return;
         if (e.target.closest("[data-lb-stage]")) { closeLightbox(); return; }
       });
       bindLightboxGestures();
@@ -490,6 +512,8 @@
     function lbRender() {
       var img = lightbox.querySelector(".obs-lightbox-img");
       var dotsEl = lightbox.querySelector("[data-lb-dots]");
+      var capEl = lightbox.querySelector("[data-lb-cap]");
+      var countEl = lightbox.querySelector("[data-lb-count]");
       var photo = lbPhotos[lbIdx];
       if (!photo) return;
       lightbox.querySelector("[data-lb-prev]").hidden = lbPhotos.length < 2;
@@ -497,6 +521,12 @@
       dotsEl.innerHTML = lbPhotos.length > 1 ? lbPhotos.map(function (ph, i) {
         return '<span class="obs-lightbox-dot' + (i === lbIdx ? " on" : "") + '" data-lb-dot="' + i + '"></span>';
       }).join("") : "";
+      var cap = capOf(photo).trim();
+      if (capEl) {
+        if (cap) { capEl.hidden = false; capEl.textContent = cap; }
+        else { capEl.hidden = true; capEl.textContent = ""; }
+      }
+      if (countEl) countEl.textContent = (lbIdx + 1) + " / " + lbPhotos.length;
       lbReset();
       img.classList.add("fading");
       setTimeout(function () {
@@ -515,6 +545,7 @@
       ensureLightbox();
       lbRender();
       lightbox.hidden = false;
+      if (viewer) viewer.hidden = true;
     }
     function closeLightbox() {
       if (!lightbox) return;
@@ -522,13 +553,16 @@
       lbReset();
       lbPhotos = [];
       lbIdx = 0;
+      if (viewer && openIds.length) viewer.hidden = false;
     }
     function bindLightboxGestures() {
       var stage = lightbox.querySelector("[data-lb-stage]");
       if (!stage) return;
+      var swipeStart = null, swiped = false;
       stage.addEventListener("pointerdown", function (e) {
         if (e.button != null && e.button !== 0) return;
         lbPointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+        if (Object.keys(lbPointers).length === 1) swipeStart = { x: e.clientX, y: e.clientY };
         if (stage.setPointerCapture) stage.setPointerCapture(e.pointerId);
         var n = Object.keys(lbPointers).length;
         if (n === 1) {
@@ -556,9 +590,27 @@
           lbApplyTransform();
         }
       });
-      function up(e) { delete lbPointers[e.pointerId]; lbPinch = null; if (lbScale < 1) { lbScale = 1; lbApplyTransform(); } }
+      function up(e) {
+        var start = swipeStart;
+        delete lbPointers[e.pointerId];
+        lbPinch = null;
+        if (lbScale < 1) { lbScale = 1; lbApplyTransform(); }
+        if (!Object.keys(lbPointers).length) {
+          swipeStart = null;
+          if (start && lbScale === 1 && lbPhotos.length > 1) {
+            var dx = e.clientX - start.x, dy = e.clientY - start.y;
+            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+              swiped = true;
+              lbStep(dx > 0 ? -1 : 1);
+            }
+          }
+        }
+      }
       stage.addEventListener("pointerup", up);
       stage.addEventListener("pointercancel", up);
+      stage.addEventListener("click", function (e) {
+        if (swiped) { swiped = false; e.stopPropagation(); }
+      }, true);
       stage.addEventListener("wheel", function (e) {
         e.preventDefault();
         var factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
@@ -677,7 +729,10 @@
           '<input type="file" accept="image/*" multiple data-obs-files></label>' +
           '<div class="obs-photo-grid">';
         draft.photos.forEach(function (ph, i) {
-          out += '<div class="obs-thumb"><img src="' + esc(ph.url) + '" alt=""><button type="button" data-obs-rm="' + i + '" aria-label="' + esc(t("obs.remove")) + '">&times;</button></div>';
+          out += '<div class="obs-thumb-wrap"><div class="obs-thumb"><img src="' + esc(ph.url) + '" alt="">' +
+            '<button type="button" data-obs-rm="' + i + '" aria-label="' + esc(t("obs.remove")) + '">&times;</button></div>' +
+            '<input type="text" class="obs-cap" data-obs-cap="' + i + '" maxlength="200" value="' + esc(capOf(ph)) + '" ' +
+            'placeholder="Caption, optional" data-i18n-placeholder="obs.caption"></div>';
         });
         out += "</div>";
       } else if (s === 2) {
@@ -842,6 +897,7 @@
           return resizePhoto(file).then(function (out) {
             out.gps = gps;
             out.url = URL.createObjectURL(out.blob);
+            out.cap = "";
             draft.photos.push(out);
             if (gps && draft.lat == null && draft.lon == null) {
               draft.lat = gps.lat; draft.lon = gps.lon; draft.locSource = "photo";
@@ -900,9 +956,11 @@
       draft.photos.forEach(function (ph, i) {
         var ext = ph.type === "image/webp" ? "webp" : "jpg";
         fd.append("photos", ph.blob, "photo" + i + "." + ext);
+        fd.append("caption_" + i, capOf(ph));
         dims.push([ph.w, ph.h]);
       });
       fd.append("dims", JSON.stringify(dims));
+      fd.append("captions", JSON.stringify(draft.photos.map(function (ph) { return capOf(ph); })));
       var submitBtn = sheet.querySelector("[data-obs-submit]");
       if (submitBtn) submitBtn.disabled = true;
       fetch("/__obs/upload", { method: "POST", body: fd, credentials: "same-origin" })
@@ -988,6 +1046,10 @@
         else if (el.matches("[data-obs-interp]")) draft.interpretation = el.value;
         else if (el.matches("[data-obs-person]")) draft.person = el.value;
         else if (el.matches("[data-obs-contact]")) draft.contact = el.value;
+        else if (el.matches("[data-obs-cap]")) {
+          var ci = Number(el.getAttribute("data-obs-cap"));
+          if (draft.photos[ci]) draft.photos[ci].cap = String(el.value || "").slice(0, 200);
+        }
       });
       document.addEventListener("change", function (e) {
         if (!draft) return;
@@ -1019,7 +1081,8 @@
       relabel: relabel,
       openAdd: openAdd,
       legendHtml: legendHtml,
-      click: click
+      click: click,
+      openCard: openCard
     };
   }
 

@@ -111,6 +111,8 @@
     "obs.locationFromPhoto": { en: "Location from a photo:", kk: "Орын фотосуреттен алынды:", ru: "Место взято из фотографии:" },
     "obs.locationFromMap": { en: "Location from the map:", kk: "Орын картадан алынды:", ru: "Место указано на карте:" },
     "obs.photos": { en: "Photos", kk: "Фотосуреттер", ru: "Фотографии" },
+    "obs.caption": { en: "Caption, optional", kk: "Жазба, міндетті емес", ru: "Подпись, необязательно" },
+    "obs.captionsHint": { en: "Captions in full screen", kk: "Жазбалар толық экранда", ru: "Подписи в полном экране" },
     "obs.remove": { en: "Remove", kk: "Алып тастау", ru: "Убрать" },
     "obs.obs": { en: "What you see", kk: "Не көріп тұрсыз", ru: "Что видно" },
     "obs.interp": { en: "Interpretation (optional)", kk: "Түсіндірме (міндетті емес)", ru: "Интерпретация (необязательно)" },
