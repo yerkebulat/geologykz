@@ -7,15 +7,15 @@ import { sendNotifyEmail } from "./email.js";
 
 const OBS_TYPES = new Set(["outcrop", "pit", "ore", "waste", "fault", "contact", "fold", "core", "other"]);
 const OBS_COLORS = {
-  outcrop: "#8a7a62",
-  pit: "#6a6e56",
-  ore: "#8a4a32",
-  waste: "#7a6a5a",
-  fault: "#4a5c70",
-  contact: "#5a6e5a",
-  fold: "#6a5a78",
-  core: "#3d5c5a",
-  other: "#6a6864",
+  outcrop: "#0072B2",
+  pit: "#E69F00",
+  ore: "#D55E00",
+  waste: "#6E6E6E",
+  fault: "#CC79A7",
+  contact: "#009E73",
+  fold: "#56B4E9",
+  core: "#332288",
+  other: "#1A1A1A",
 };
 
 const OBS_MAX_BYTES = 20 * 1024 * 1024; // whole request cap
@@ -295,7 +295,7 @@ async function approve(request, env, opts) {
       obs: place.observations,
       interp: place.interpretation || "",
       photos: publicPhotos,
-      c: OBS_COLORS[place.typ] || "#6a6864",
+      c: OBS_COLORS[place.typ] || "#1A1A1A",
     },
   };
 

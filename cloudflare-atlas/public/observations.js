@@ -4,32 +4,42 @@
 (function (global) {
   "use strict";
 
+  // Okabe-Ito / Tol categorical colours: bright, not earth-toned, colour-blind friendlier.
   var TYPES = {
-    outcrop: "#8a7a62",
-    pit: "#6a6e56",
-    ore: "#8a4a32",
-    waste: "#7a6a5a",
-    fault: "#4a5c70",
-    contact: "#5a6e5a",
-    fold: "#6a5a78",
-    core: "#3d5c5a",
-    other: "#6a6864"
+    outcrop: "#0072B2",
+    pit: "#E69F00",
+    ore: "#D55E00",
+    waste: "#6E6E6E",
+    fault: "#CC79A7",
+    contact: "#009E73",
+    fold: "#56B4E9",
+    core: "#332288",
+    other: "#1A1A1A"
   };
   var TYPE_SHAPE = {
-    outcrop: "circle", pit: "square", ore: "diamond", waste: "triangle",
-    fault: "pentagon", contact: "star", fold: "hex", core: "bar", other: "cross"
+    outcrop: "triangle", pit: "square", ore: "diamond", waste: "invtriangle",
+    fault: "strike", contact: "circle", fold: "chevron", core: "bar", other: "cross"
   };
+  var ST = ' fill="{c}" stroke="#fff" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>';
   var SHAPE_PATH = {
-    circle: '<circle cx="12" cy="12" r="8" fill="{c}" stroke="#fff" stroke-width="1.6"/>',
-    square: '<rect x="5" y="5" width="14" height="14" rx="1.5" fill="{c}" stroke="#fff" stroke-width="1.6"/>',
-    diamond: '<path d="M12 3.6 20.4 12 12 20.4 3.6 12Z" fill="{c}" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>',
-    triangle: '<path d="M12 4.4 19.8 18.6H4.2Z" fill="{c}" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>',
-    pentagon: '<path d="M12 3.8 19.4 9.2 16.6 17.9H7.4L4.6 9.2Z" fill="{c}" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>',
-    hex: '<path d="M7.2 5.6H16.8L21.3 12 16.8 18.4H7.2L2.7 12Z" fill="{c}" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>',
-    bar: '<rect x="8.2" y="4.2" width="7.6" height="15.6" rx="2" fill="{c}" stroke="#fff" stroke-width="1.6"/>',
-    star: '<path d="M12 3.4 13.9 9.2 20 9.3 15.1 13 16.9 18.9 12 15.4 7.1 18.9 8.9 13 4 9.3 10.1 9.2Z" fill="{c}" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/>',
-    cross: '<path d="M9.2 4h5.6v5.2H20v5.6h-5.2V20H9.2v-5.2H4V9.2h5.2Z" fill="{c}" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/>'
+    circle: '<circle cx="12" cy="12" r="7.4"' + ST,
+    square: '<rect x="5" y="5" width="14" height="14" rx="1.6"' + ST,
+    diamond: '<path d="M12 3.5 20.5 12 12 20.5 3.5 12Z"' + ST,
+    triangle: '<path d="M12 4.2 19.9 18.8H4.1Z"' + ST,
+    invtriangle: '<path d="M12 19.8 19.9 5.2H4.1Z"' + ST,
+    chevron: '<path d="M3.8 18.8 12 5 20.2 18.8h-4.3L12 11.2 8.1 18.8Z"' + ST,
+    strike: '<path d="M4 9.1h16a1.25 1.25 0 0 1 0 3.6h-6.3V18.7a1.25 1.25 0 0 1-3.4 0v-6H4a1.25 1.25 0 0 1 0-3.6Z"' + ST,
+    bar: '<rect x="8.1" y="3.8" width="7.8" height="16.4" rx="3.9"' + ST,
+    cross: '<path d="M9.2 3.8h5.6v5.4H20v5.6h-5.2V20.2H9.2v-5.4H4V9.2h5.2Z"' + ST
   };
+  function iconInner(typ) {
+    var shape = TYPE_SHAPE[typ] || "cross";
+    var color = TYPES[typ] || TYPES.other;
+    return (SHAPE_PATH[shape] || SHAPE_PATH.cross).split("{c}").join(color);
+  }
+  function iconSvg(typ) {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true">' + iconInner(typ) + "</svg>";
+  }
   var CAMERA_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3.2l1.5-2.5h6.6l1.5 2.5H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>';
 
   var SRC = "atlas-ov-observations";
@@ -120,16 +130,18 @@
       return dataLoading;
     }
 
+    function putImage(id, img) {
+      try { if (map.hasImage(id)) map.removeImage(id); } catch (e) {}
+      try { map.addImage(id, img, { pixelRatio: 2 }); } catch (e) {}
+    }
     function ensureIcons() {
       if (iconsReady) return iconsReady;
       var jobs = Object.keys(TYPE_SHAPE).map(function (type) {
-        var shape = TYPE_SHAPE[type];
-        var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24">' +
-          SHAPE_PATH[shape].split("{c}").join(TYPES[type]) + "</svg>";
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24">' + iconInner(type) + "</svg>";
         var url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
         return new Promise(function (resolve) {
           var img = new Image();
-          img.onload = function () { if (!map.hasImage("obs-" + type)) map.addImage("obs-" + type, img); resolve(); };
+          img.onload = function () { putImage("obs-" + type, img); resolve(); };
           img.onerror = function () { resolve(); };
           img.src = url;
         });
@@ -196,7 +208,7 @@
         });
       }
       addLayer({ id: CL, type: "circle", source: SRC, filter: ["has", "point_count"],
-        paint: { "circle-color": "#3f3a36", "circle-radius": ["step", ["get", "point_count"], 11, 10, 15, 100, 19],
+        paint: { "circle-color": "#334155", "circle-radius": ["step", ["get", "point_count"], 11, 10, 15, 100, 19],
           "circle-stroke-color": "#fafaf9", "circle-stroke-width": 1.2 } });
       addLayer({ id: CL_COUNT, type: "symbol", source: SRC, filter: ["has", "point_count"],
         layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 11, "text-font": ["Noto Sans Bold"], "text-allow-overlap": true },
@@ -207,12 +219,12 @@
           "outcrop", "obs-outcrop", "pit", "obs-pit", "ore", "obs-ore", "waste", "obs-waste",
           "fault", "obs-fault", "contact", "obs-contact", "fold", "obs-fold", "core", "obs-core",
           "obs-other"],
-          "icon-size": 0.42, "icon-allow-overlap": true, "icon-ignore-placement": true } });
+          "icon-size": 0.55, "icon-allow-overlap": true, "icon-ignore-placement": true } });
       addLayer({ id: BADGE, type: "symbol", source: SRC,
         filter: ["all", ["!", ["has", "point_count"]], [">", ["get", "ph"], 0], ["any", ["<", ["zoom"], 14], ["!", ["has", "thumb"]]]],
         layout: { "text-field": ["to-string", ["get", "ph"]], "text-size": 9, "text-font": ["Noto Sans Bold"],
           "text-offset": [0.9, -0.9], "text-allow-overlap": true, "text-ignore-placement": true },
-        paint: { "text-color": "#ffffff", "text-halo-color": "#3f3a36", "text-halo-width": 1.2 } });
+        paint: { "text-color": "#ffffff", "text-halo-color": "#1c1917", "text-halo-width": 1.2 } });
       addLayer({ id: THUMB, type: "symbol", source: SRC, minzoom: 14,
         filter: ["all", ["!", ["has", "point_count"]], ["has", "thumb"]],
         layout: { "icon-image": ["get", "thumb"], "icon-size": 0.46, "icon-allow-overlap": true, "icon-ignore-placement": true } });
@@ -229,6 +241,13 @@
     }
 
     // ---- set/toggle -------------------------------------------------------
+    map.on("style.load", function () {
+      iconsReady = null;
+      if (!on) return;
+      built = false;
+      ensureIcons().then(function () { if (on) buildLayers(); });
+    });
+
     function setOn(v) {
       v = !!v;
       if (v === on && built) return;
@@ -917,7 +936,7 @@
     function legendHtml() {
       var h = "";
       Object.keys(TYPES).forEach(function (typ) {
-        h += '<div class="lg-row"><span class="sw point" style="background:' + TYPES[typ] + '"></span><span>' + esc(t("obs.type." + typ)) + "</span></div>";
+        h += '<div class="lg-row"><span class="lg-sym">' + iconSvg(typ) + "</span><span>" + esc(t("obs.type." + typ)) + "</span></div>";
       });
       return h;
     }

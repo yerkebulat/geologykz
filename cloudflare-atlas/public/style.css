@@ -58,6 +58,10 @@ body.panel-closed .layers-btn{left:12px}
 .lg-row{display:flex;gap:7px;align-items:center;margin:2px 0}
 .sw{flex:none;width:16px;height:11px;border-radius:2px;border:1px solid rgba(0,0,0,.25)}
 .sw.line{height:3px;border:0}.sw.point{width:9px;height:9px;border-radius:50%}
+.lg-sym{flex:none;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;line-height:0}
+.lg-sym svg{width:16px;height:16px;display:block;overflow:visible}
+.lg-row>span:last-child{min-width:0;line-height:1.25}
+
 .loading{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--text);color:#fff;padding:5px 12px;border-radius:999px;font-size:12px;z-index:4}
 .maplibregl-popup-content{font:13px/1.4 var(--sans);padding:10px 12px;max-width:320px;max-height:min(62vh,440px);overflow:auto}
 .eqazyna-loading{margin:0 0 6px;font-size:12px;color:var(--muted)}
@@ -75,7 +79,7 @@ body.panel-closed .layers-btn{left:12px}
  #about-btn,#play-btn{font-size:12px;margin-left:0}
  .panel{top:auto;bottom:0;left:0;right:0;width:auto;max-height:46%;border-radius:var(--r) var(--r) 0 0}
  .layers-btn{top:10px;left:10px}
- .legend{top:10px;right:10px;left:auto;width:min(240px, calc(100% - 132px));max-height:38%}
+ .legend{top:10px;right:10px;left:auto;width:min(220px, calc(100vw - 132px));min-width:168px;max-width:calc(100vw - 20px);max-height:38%}
  .legend.min{top:10px;right:10px;width:auto}
 }
 .bm{display:flex;gap:4px;padding:3px;background:var(--soft);border-radius:10px;margin:4px 0 6px}
