@@ -217,6 +217,7 @@
     "sketch.dip": { en: "Dip", kk: "Құлау", ru: "Падение" },
     "tool.delete": { en: "Delete", kk: "Жою", ru: "Удалить" },
     "tool.pencil": { en: "Pencil", kk: "Қарындаш", ru: "Карандаш" },
+    "tool.bezier": { en: "Pen", kk: "Қалам", ru: "Перо" },
     "tool.eraser": { en: "Eraser", kk: "Өшіргіш", ru: "Ластик" },
     "tool.thin": { en: "Thin", kk: "Жіңішке", ru: "Тонкая" },
     "tool.thick": { en: "Thick", kk: "Жуан", ru: "Толстая" },

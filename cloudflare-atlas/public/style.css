@@ -387,6 +387,9 @@ body.measure-on #mapview .maplibregl-canvas{touch-action:manipulation}
 .sketch-bar input[type=range]{pointer-events:auto;flex:1;min-width:0;height:32px;margin:0;padding:0;accent-color:var(--text);background:none;border:0}
 .sketch-eraser-ring{position:absolute;left:0;top:0;z-index:2;pointer-events:none;border:1.5px solid var(--text);background:rgba(255,255,255,.5);border-radius:50%}
 .sketch-eraser-ring[hidden]{display:none}
+.sketch-bezier-done{position:absolute;right:14px;bottom:56px;z-index:4;width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:var(--text);color:#fff;box-shadow:var(--shadow);cursor:pointer}
+.sketch-bezier-done[hidden]{display:none}
+.sketch-bezier-done svg{width:20px;height:20px;display:block}
 body.sketch-on #mapview,body.sketch-on #mapview *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body.sketch-on #mapview .maplibregl-canvas{touch-action:manipulation}
 @media (max-width:700px){

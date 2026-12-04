@@ -24,6 +24,7 @@
       const ico = {
         select: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3l12 8.2-5.6 1.1L9.6 19z"/></svg>',
         pencil: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 20.2 5.1 16 16.6 4.5a2 2 0 0 1 2.8 0l.1.1a2 2 0 0 1 0 2.8L8 19.1 3.8 20.4 4 20.2zm10.1-13.4 2.9 2.9"/></svg>',
+        bezier: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 21l1.7-4.9L19.7 4.1a1.6 1.6 0 0 1 2.3 0l1.8 1.8a1.6 1.6 0 0 1 0 2.3L11.8 20.2 7 22l-1-1z"/><circle cx="12.4" cy="9.6" r="1.2" fill="currentColor"/></svg>',
         fill: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M10.5 3.5 18 11l-6.4 6.4a1.6 1.6 0 0 1-2.2 0L4 12a1.6 1.6 0 0 1 0-2.2z"/><path fill="currentColor" d="M4.6 11h12.6l-5.6 5.6a1.6 1.6 0 0 1-2.2 0z"/><path fill="currentColor" d="M20 14.5s2 2.4 2 3.6a2 2 0 0 1-4 0c0-1.2 2-3.6 2-3.6z"/></svg>',
         eraser: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 14.8 13.2 6.6a2 2 0 0 1 2.8 0l1.4 1.4a2 2 0 0 1 0 2.8L9.2 19H5v-4.2zM4 20h16v1.8H4z"/></svg>',
         undo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M8 8H4v4"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M5.2 15.2A7 7 0 1 0 6 8.4"/></svg>',
@@ -89,6 +90,7 @@
       let features = [], undoStack = [], redoStack = [], nextId = 1;
       let pointers = new Set(), pending = null, live = null, livePts = null, shapeStart = null;
       let polyVerts = null, polyHover = null;
+      let bez = null, bezDrag = null, bezHover = null;
       let erasePrevJSON = null, eraseChanged = false, lastErase = null;
       let arrowRaf = 0;
       let selId = null, drag = null, selRaf = 0, widthPrevJSON = null, lastBendTap = 0;
@@ -247,11 +249,12 @@
       tools.className = 'sketch-tools';
       const selectBtn = mkBtn({ 'data-tool': 'select' }, ico.select); labelEl(selectBtn, 'tool.select');
       const panelPencil = mkBtn({ 'data-tool': 'pencil' }, ico.pencil); labelEl(panelPencil, 'tool.pencil');
+      const bezierBtn = mkBtn({ 'data-tool': 'bezier' }, ico.bezier); labelEl(bezierBtn, 'tool.bezier');
       const shapeBtn = mkBtn({ 'data-tool': 'shape' }, ico.line); labelEl(shapeBtn, 'tool.shapes');
       const fillBtn = mkBtn({ 'data-tool': 'fill' }, ico.fill); labelEl(fillBtn, 'tool.fill');
       const panelErase = mkBtn({ 'data-tool': 'erase' }, ico.eraser); labelEl(panelErase, 'tool.eraser');
       const textBtn = mkBtn({ 'data-tool': 'text' }, ico.text); labelEl(textBtn, 'tool.text');
-      tools.appendChild(selectBtn); tools.appendChild(panelPencil); tools.appendChild(shapeBtn); tools.appendChild(fillBtn); tools.appendChild(panelErase); tools.appendChild(textBtn);
+      tools.appendChild(selectBtn); tools.appendChild(panelPencil); tools.appendChild(bezierBtn); tools.appendChild(shapeBtn); tools.appendChild(fillBtn); tools.appendChild(panelErase); tools.appendChild(textBtn);
       head.appendChild(tools);
       const actions = document.createElement('div');
       actions.className = 'sketch-tools-actions';
@@ -465,6 +468,15 @@
       eraserRing.className = 'sketch-eraser-ring';
       eraserRing.hidden = true;
       map.getContainer().appendChild(eraserRing);
+
+      const bezDoneBtn = document.createElement('button');
+      bezDoneBtn.type = 'button';
+      bezDoneBtn.className = 'sketch-bezier-done';
+      bezDoneBtn.hidden = true;
+      bezDoneBtn.setAttribute('aria-label', t('tool.done'));
+      bezDoneBtn.title = t('tool.done');
+      bezDoneBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+      map.getContainer().appendChild(bezDoneBtn);
 
       function defaultLayers() {
         return [{ id: 1, name: t('sketch.layer') + ' 1', visible: true, opacity: 1 }];
@@ -768,6 +780,7 @@
         bar.hidden = !on || panelOpen;
         panel.hidden = !on || !panelOpen;
         document.body.classList.toggle('sketch-panel-open', on && panelOpen);
+        updateBezierDone();
       }
       function commit(prevJSON) {
         undoStack.push(prevJSON);
@@ -1254,6 +1267,33 @@
         if (Math.hypot(p.pt.x - h.b.x, p.pt.y - h.b.y) <= r) return 'b';
         return null;
       }
+      function bezScrFromFeature(f) {
+        if (!f || !f.properties || f.properties.kind !== 'bezier') return null;
+        const b = f.properties.bez;
+        if (!b || !Array.isArray(b.anchors)) return null;
+        return {
+          anchors: b.anchors.map(a => toScreen([a])[0]),
+          ctrl: (b.ctrl || []).map(c => ({ in: c && c.in ? toScreen([c.in])[0] : null, out: c && c.out ? toScreen([c.out])[0] : null })),
+          closed: f.geometry.type === 'Polygon'
+        };
+      }
+      function bezHandleAt(p) {
+        const f = selected();
+        if (!f) return null;
+        const scr = bezScrFromFeature(f);
+        if (!scr) return null;
+        const r = phone ? 12 : 9;
+        for (let i = 0; i < scr.anchors.length; i++) {
+          const c = scr.ctrl[i];
+          if (c.in && Math.hypot(p.pt.x - c.in.x, p.pt.y - c.in.y) <= r) return { which: 'in', idx: i };
+          if (c.out && Math.hypot(p.pt.x - c.out.x, p.pt.y - c.out.y) <= r) return { which: 'out', idx: i };
+        }
+        for (let i = 0; i < scr.anchors.length; i++) {
+          const a = scr.anchors[i];
+          if (Math.hypot(p.pt.x - a.x, p.pt.y - a.y) <= r) return { which: 'anchor', idx: i };
+        }
+        return null;
+      }
       function selData() {
         const f = selected();
         if (!f) return SEL_EMPTY;
@@ -1276,11 +1316,22 @@
           feats.push({ type: 'Feature', properties: { handle: 'b' }, geometry: { type: 'Point', coordinates: toGeo([h.b])[0] } });
           feats.push({ type: 'Feature', properties: { handle: 'bend' }, geometry: { type: 'Point', coordinates: toGeo([h.bend])[0] } });
         }
+        if (f.properties.kind === 'bezier') {
+          const scr = bezScrFromFeature(f);
+          if (scr) feats.push(...bezSelFeatures(scr.anchors, scr.ctrl));
+        }
         return { type: 'FeatureCollection', features: feats };
       }
       function paintSelection() {
         if (!map.getSource(SELS)) return;
         map.getSource(SELS).setData(selId == null ? SEL_EMPTY : selData());
+      }
+      function paintBezierSel() {
+        if (!map.getSource(SELS) || !bez) return;
+        map.getSource(SELS).setData({ type: 'FeatureCollection', features: bezSelFeatures(bez.anchors, bez.ctrl) });
+      }
+      function updateBezierDone() {
+        bezDoneBtn.hidden = !(on && tool === 'bezier' && bez && bez.anchors.length >= 2);
       }
       function deselect() {
         selId = null;
@@ -1308,13 +1359,38 @@
         if (!f || !drag) return;
         const dx = pt.x - drag.startPt.x, dy = pt.y - drag.startPt.y;
         if (drag.mode === 'move') {
-          if (f.properties.kind === 'line' || f.properties.kind === 'arrow') {
+          if (f.properties.kind === 'bezier' && drag.bezScr) {
+            const scr = drag.bezScr;
+            commitBezFromScr(f, {
+              anchors: scr.anchors.map(p => ({ x: p.x + dx, y: p.y + dy })),
+              ctrl: scr.ctrl.map(c => ({ in: c.in ? { x: c.in.x + dx, y: c.in.y + dy } : null, out: c.out ? { x: c.out.x + dx, y: c.out.y + dy } : null })),
+              closed: scr.closed
+            });
+          } else if (f.properties.kind === 'line' || f.properties.kind === 'arrow') {
             if (drag.scrPts) f.properties.pts = toGeo(drag.scrPts.map(p => ({ x: p.x + dx, y: p.y + dy })));
             f.properties.ctrl = drag.scrCtrl ? toGeo([{ x: drag.scrCtrl.x + dx, y: drag.scrCtrl.y + dy }])[0] : null;
             f.geometry = lineGeom(f);
           } else {
             f.geometry = screenGeomToGeo(shiftScreenGeom(drag.screenGeom, dx, dy));
           }
+        } else if (drag.mode === 'bez') {
+          const idx = drag.bezIdx, scr = drag.bezScr;
+          const a = scr.anchors[idx], c = scr.ctrl[idx];
+          const na = { x: a.x + dx, y: a.y + dy };
+          let nin = c.in, nout = c.out;
+          if (drag.bezWhich === 'anchor') {
+            if (c.in) nin = { x: c.in.x + dx, y: c.in.y + dy };
+            if (c.out) nout = { x: c.out.x + dx, y: c.out.y + dy };
+          } else if (drag.bezWhich === 'in') {
+            nin = c.in ? { x: c.in.x + dx, y: c.in.y + dy } : { x: a.x + dx, y: a.y + dy };
+          } else if (drag.bezWhich === 'out') {
+            nout = c.out ? { x: c.out.x + dx, y: c.out.y + dy } : { x: a.x + dx, y: a.y + dy };
+          }
+          commitBezFromScr(f, {
+            anchors: scr.anchors.map((p, i) => (i === idx ? na : p)),
+            ctrl: scr.ctrl.map((cc, i) => (i === idx ? { in: nin, out: nout } : cc)),
+            closed: scr.closed
+          });
         } else if (drag.mode === 'endpoint') {
           f.properties.pts[drag.which === 'a' ? 0 : 1] = toGeo([pt])[0];
           f.geometry = lineGeom(f);
@@ -1422,6 +1498,7 @@
         if (live) out.push(live);
         else if (livePts && livePts.length) out.push({ type: 'Feature', properties: { id: -1, kind: 'free', colour, width, dash, fill: null }, geometry: { type: 'LineString', coordinates: toGeo(livePts) } });
         if (polyVerts && polyVerts.length) { for (const d of polyDerived()) out.push(d); }
+        if (bez && bez.anchors.length) { const bl = bezierLiveFeature(); if (bl) out.push(bl); }
         for (const f of out.slice()) { if (f.properties && f.properties.kind === 'arrow') out.push(...arrowHeads(f)); }
         const result = out.map(f => {
           const lid = f.properties && f.properties.layer != null ? String(f.properties.layer) : null;
@@ -1472,7 +1549,10 @@
         });
         if (!map.getSource(SELS)) map.addSource(SELS, { type: 'geojson', data: SEL_EMPTY });
         addTo('atlas-sketch-sel-box', SELS, { type: 'line', filter: ['==', ['geometry-type'], 'Polygon'], layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': '#1c1917', 'line-width': 1, 'line-dasharray': [2, 2] } });
-        addTo('atlas-sketch-sel-handle', SELS, { type: 'circle', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': phone ? 7 : 5, 'circle-color': '#ffffff', 'circle-stroke-color': '#1c1917', 'circle-stroke-width': 1.5 } });
+        addTo('atlas-sketch-sel-handle', SELS, { type: 'circle', filter: ['all', ['==', ['geometry-type'], 'Point'], ['has', 'handle']], paint: { 'circle-radius': phone ? 7 : 5, 'circle-color': '#ffffff', 'circle-stroke-color': '#1c1917', 'circle-stroke-width': 1.5 } });
+        addTo('atlas-sketch-sel-bezline', SELS, { type: 'line', filter: ['==', ['get', 'bezLine'], true], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1c1917', 'line-width': 1, 'line-dasharray': [2, 2] } });
+        addTo('atlas-sketch-sel-bezanchor', SELS, { type: 'circle', filter: ['==', ['get', 'bezAnchor'], true], paint: { 'circle-radius': phone ? 6 : 4.5, 'circle-color': '#ffffff', 'circle-stroke-color': '#1c1917', 'circle-stroke-width': 1.6 } });
+        addTo('atlas-sketch-sel-bezhandle', SELS, { type: 'circle', filter: ['==', ['get', 'bezHandle'], true], paint: { 'circle-radius': phone ? 6 : 4.5, 'circle-color': '#1c1917' } });
         raise();
       }
       function paint() {
@@ -1482,7 +1562,10 @@
         syncSymbolImages();
         syncPatternImages();
         if (map.getSource(SRC)) map.getSource(SRC).setData(fc());
-        if (selId != null) paintSelection();
+        if (bez) paintBezierSel();
+        else if (selId != null) paintSelection();
+        else if (map.getSource(SELS)) map.getSource(SELS).setData(SEL_EMPTY);
+        updateBezierDone();
       }
       function onArrowRepaint() {
         if (!features.some(f => f.properties.kind === 'arrow')) return;
@@ -1567,6 +1650,30 @@
           p = out;
         }
         return p;
+      }
+      function bezSegPts(a, c0, c1, b, n) {
+        const out = [];
+        for (let i = 0; i <= n; i++) {
+          const t = i / n, u = 1 - t;
+          const w0 = u * u * u, w1 = 3 * u * u * t, w2 = 3 * u * t * t, w3 = t * t * t;
+          out.push({ x: w0 * a.x + w1 * c0.x + w2 * c1.x + w3 * b.x, y: w0 * a.y + w1 * c0.y + w2 * c1.y + w3 * b.y });
+        }
+        return out;
+      }
+      function bezSamplePx(anchors, ctrl, closed) {
+        const n = anchors.length;
+        const segCount = closed ? n : n - 1;
+        const pts = [];
+        for (let i = 0; i < segCount; i++) {
+          const a = anchors[i];
+          const b = anchors[(i + 1) % n];
+          const c0 = (ctrl[i] && ctrl[i].out) || a;
+          const c1 = (ctrl[(i + 1) % n] && ctrl[(i + 1) % n].in) || b;
+          const seg = bezSegPts(a, c0, c1, b, 24);
+          if (pts.length) seg.shift();
+          for (const q of seg) pts.push(q);
+        }
+        return pts;
       }
       function startPencil(p) { livePts = [p.pt]; paint(); }
       function addPencil(p) {
@@ -1682,6 +1789,76 @@
         }
         polyVerts.push(p.ll);
         polyHover = p.pt;
+        paint();
+      }
+      function bezSelFeatures(anchors, ctrl) {
+        const out = [];
+        for (let i = 0; i < anchors.length; i++) {
+          const c = ctrl[i];
+          if (c && c.in) out.push({ type: 'Feature', properties: { bezLine: true }, geometry: { type: 'LineString', coordinates: toGeo([anchors[i], c.in]) } });
+          if (c && c.out) out.push({ type: 'Feature', properties: { bezLine: true }, geometry: { type: 'LineString', coordinates: toGeo([anchors[i], c.out]) } });
+        }
+        for (let i = 0; i < anchors.length; i++) {
+          const c = ctrl[i];
+          if (c && c.in) out.push({ type: 'Feature', properties: { bezHandle: true }, geometry: { type: 'Point', coordinates: toGeo([c.in])[0] } });
+          if (c && c.out) out.push({ type: 'Feature', properties: { bezHandle: true }, geometry: { type: 'Point', coordinates: toGeo([c.out])[0] } });
+          out.push({ type: 'Feature', properties: { bezAnchor: true, first: i === 0 }, geometry: { type: 'Point', coordinates: toGeo([anchors[i]])[0] } });
+        }
+        return out;
+      }
+      function bezierLiveFeature() {
+        if (!bez || !bez.anchors.length) return null;
+        const anchors = bez.anchors.slice();
+        const ctrl = bez.ctrl.slice();
+        if (bezHover) {
+          anchors.push({ x: bezHover.x, y: bezHover.y });
+          ctrl.push({ in: null, out: null });
+        }
+        const pts = bezSamplePx(anchors, ctrl, false);
+        if (pts.length < 2) return null;
+        return { type: 'Feature', properties: { id: -1, kind: 'bezier', colour, width, dash, fill: null, geo, flip: geoFlip }, geometry: { type: 'LineString', coordinates: toGeo(pts) } };
+      }
+      function commitBezFromScr(f, scr) {
+        const pts = bezSamplePx(scr.anchors, scr.ctrl, scr.closed);
+        if (pts.length < 2) return;
+        const geoPts = toGeo(pts);
+        f.properties.bez = {
+          anchors: scr.anchors.map(a => toGeo([a])[0]),
+          ctrl: scr.ctrl.map(c => ({ in: c.in ? toGeo([c.in])[0] : null, out: c.out ? toGeo([c.out])[0] : null }))
+        };
+        if (scr.closed) {
+          const ring = geoPts.slice();
+          if (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1]) ring.push(ring[0]);
+          f.geometry = { type: 'Polygon', coordinates: [ring] };
+        } else {
+          f.geometry = { type: 'LineString', coordinates: geoPts };
+        }
+      }
+      function finishBezier(closed) {
+        if (!bez) return;
+        const b = bez;
+        bez = null; bezDrag = null; bezHover = null;
+        const n = b.anchors.length;
+        if ((closed && n < 3) || (!closed && n < 2)) { paint(); return; }
+        const pts = bezSamplePx(b.anchors, b.ctrl, closed);
+        if (pts.length < 2) { paint(); return; }
+        const prev = snap();
+        const bz = {
+          anchors: b.anchors.map(a => toGeo([a])[0]),
+          ctrl: b.ctrl.map(c => ({ in: c.in ? toGeo([c.in])[0] : null, out: c.out ? toGeo([c.out])[0] : null }))
+        };
+        if (closed) {
+          const ring = toGeo(pts).slice();
+          if (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1]) ring.push(ring[0]);
+          features.push(makeFeature({ type: 'Polygon', coordinates: [ring] }, { kind: 'bezier', fill: null, bez: bz }));
+        } else {
+          features.push(makeFeature({ type: 'LineString', coordinates: toGeo(pts) }, { kind: 'bezier', fill: null, bez: bz }));
+        }
+        commit(prev);
+        paint();
+      }
+      function cancelBezier() {
+        bez = null; bezDrag = null; bezHover = null;
         paint();
       }
       function doFill(p) {
@@ -1818,7 +1995,7 @@
             for (const line of pieces) {
               const coords = toGeo(line);
               if (coords.length < 2) continue;
-              const kind = (f.properties.kind === 'line' || f.properties.kind === 'arrow') ? 'free' : f.properties.kind;
+              const kind = (f.properties.kind === 'line' || f.properties.kind === 'arrow' || f.properties.kind === 'bezier') ? 'free' : f.properties.kind;
               newFeats.push(makeFeature({ type: 'LineString', coordinates: coords }, { kind: kind, fill: null, colour: f.properties.colour, width: f.properties.width, dash: f.properties.dash, geo: f.properties.geo || 'none', flip: !!f.properties.flip, layer: f.properties.layer }));
             }
             changed = true;
@@ -1838,6 +2015,7 @@
       function isPoly() { return tool === 'shape' && shape === 'polygon'; }
       function setTool(t) {
         if (isPoly()) finishPolygon(true);
+        if (tool === 'bezier' && t !== 'bezier') cancelBezier();
         if (tool === 'erase' && t !== 'erase') { finishErase(); showRing(false); }
         if (tool === 'text' && t !== 'text') commitTextEditor();
         cancelSelectDrag();
@@ -1864,6 +2042,7 @@
           if (window.atlasCompare && window.atlasCompare.active && window.atlasCompare.active()) window.atlasCompare.setOn(false);
         } else {
           finishPolygon(true);
+          cancelBezier();
           finishErase();
           commitTextEditor();
           cancelSelectDrag();
@@ -1982,10 +2161,17 @@
             e.preventDefault();
             return;
           }
+          const bezH = bezHandleAt(p);
+          if (bezH) {
+            drag = { mode: 'bez', bezWhich: bezH.which, bezIdx: bezH.idx, pointerId: e.pointerId, startPt: p.pt, prevJSON: snap(), orig: JSON.parse(JSON.stringify(selected())), bezScr: bezScrFromFeature(selected()), moved: false };
+            try { map.dragPan.disable(); } catch (err) {}
+            e.preventDefault();
+            return;
+          }
           const id = hitTest(p);
           if (id != null) {
             if (id !== selId) selectFeature(id);
-            drag = { mode: 'move', pointerId: e.pointerId, startPt: p.pt, prevJSON: snap(), orig: JSON.parse(JSON.stringify(selected())), screenGeom: geomToScreen(selected().geometry), scrPts: selected().properties.pts ? toScreen(selected().properties.pts) : null, scrCtrl: selected().properties.ctrl ? toScreen([selected().properties.ctrl])[0] : null, moved: false };
+            drag = { mode: 'move', pointerId: e.pointerId, startPt: p.pt, prevJSON: snap(), orig: JSON.parse(JSON.stringify(selected())), screenGeom: geomToScreen(selected().geometry), scrPts: selected().properties.pts ? toScreen(selected().properties.pts) : null, scrCtrl: selected().properties.ctrl ? toScreen([selected().properties.ctrl])[0] : null, bezScr: selected().properties.kind === 'bezier' ? bezScrFromFeature(selected()) : null, moved: false };
             try { map.dragPan.disable(); } catch (err) {}
             e.preventDefault();
             return;
@@ -1995,7 +2181,7 @@
             const bb = featureBBoxPx(sf);
             const pad = 6;
             if (p.pt.x >= bb.minX - pad && p.pt.x <= bb.maxX + pad && p.pt.y >= bb.minY - pad && p.pt.y <= bb.maxY + pad) {
-              drag = { mode: 'move', pointerId: e.pointerId, startPt: p.pt, prevJSON: snap(), orig: JSON.parse(JSON.stringify(sf)), screenGeom: geomToScreen(sf.geometry), scrPts: sf.properties.pts ? toScreen(sf.properties.pts) : null, scrCtrl: sf.properties.ctrl ? toScreen([sf.properties.ctrl])[0] : null, moved: false };
+              drag = { mode: 'move', pointerId: e.pointerId, startPt: p.pt, prevJSON: snap(), orig: JSON.parse(JSON.stringify(sf)), screenGeom: geomToScreen(sf.geometry), scrPts: sf.properties.pts ? toScreen(sf.properties.pts) : null, scrCtrl: sf.properties.ctrl ? toScreen([sf.properties.ctrl])[0] : null, bezScr: sf.properties.kind === 'bezier' ? bezScrFromFeature(sf) : null, moved: false };
               try { map.dragPan.disable(); } catch (err) {}
               e.preventDefault();
               return;
@@ -2015,6 +2201,23 @@
           showRing(true);
           return;
         }
+        if (tool === 'bezier') {
+          try { map.dragPan.disable(); } catch (err) {}
+          e.preventDefault();
+          if (!bez) bez = { anchors: [], ctrl: [], closed: false };
+          if (bez.anchors.length >= 3) {
+            const first = bez.anchors[0];
+            const cp = phone ? 22 : 14;
+            if (Math.hypot(p.pt.x - first.x, p.pt.y - first.y) <= cp) { finishBezier(true); return; }
+          }
+          const idx = bez.anchors.length;
+          bez.anchors.push({ x: p.pt.x, y: p.pt.y });
+          bez.ctrl.push({ in: null, out: null });
+          bezDrag = { pointerId: e.pointerId, idx, startPt: p.pt, moved: false };
+          bezHover = null;
+          paint();
+          return;
+        }
         if ((tool === 'shape' && shape !== 'polygon')) { shapeStart = p.pt; }
       }
       function onMove(e) {
@@ -2022,6 +2225,7 @@
         if (tool === 'erase' && e.pointerType === 'mouse') { const hp = eventPoint(e); moveRing(hp.pt); }
         if (!pointers.has(e.pointerId)) {
           if (isPoly() && polyVerts && polyVerts.length) { const hp = eventPoint(e); polyHover = hp.pt; paint(); }
+          if (tool === 'bezier' && bez && bez.anchors.length) { const hp = eventPoint(e); bezHover = hp.pt; paint(); }
           return;
         }
         if (e.pointerType === 'touch' && pointers.size >= 2) {
@@ -2042,6 +2246,19 @@
           moveRing(p.pt);
           return;
         }
+        if (tool === 'bezier' && bezDrag && bezDrag.pointerId === e.pointerId) {
+          e.preventDefault();
+          const dx = p.pt.x - bezDrag.startPt.x, dy = p.pt.y - bezDrag.startPt.y;
+          if (!bezDrag.moved && Math.hypot(dx, dy) >= 3) bezDrag.moved = true;
+          if (bezDrag.moved) {
+            const a = bez.anchors[bezDrag.idx];
+            bez.ctrl[bezDrag.idx].out = { x: a.x + dx, y: a.y + dy };
+            bez.ctrl[bezDrag.idx].in = { x: a.x - dx, y: a.y - dy };
+            paint();
+          }
+          return;
+        }
+        if (tool === 'bezier' && bez && bez.anchors.length) { bezHover = p.pt; paint(); return; }
         if (tool === 'select') {
           if (drag && drag.pointerId === e.pointerId) {
             e.preventDefault();
@@ -2090,6 +2307,7 @@
           finishErase();
           if (e.pointerType === 'touch') showRing(false);
         }
+        if (tool === 'bezier' && bezDrag && bezDrag.pointerId === e.pointerId) bezDrag = null;
         if (tool === 'select' && drag && drag.pointerId === e.pointerId) {
           if (drag.moved) commit(drag.prevJSON);
           else if (drag.mode === 'bend') {
@@ -2142,9 +2360,16 @@
           const p = eventPoint(ev);
           if (handleAt(p) === 'bend') { ev.preventDefault(); straightenSelected(); return; }
         }
+        if (tool === 'bezier' && bez) {
+          ev.preventDefault();
+          if (bez.anchors.length >= 3) { bez.anchors.pop(); bez.ctrl.pop(); }
+          finishBezier(false);
+          return;
+        }
         if (isPoly() && polyVerts) { ev.preventDefault(); if (polyVerts.length >= 4) polyVerts.pop(); finishPolygon(true); }
       });
       canvas.addEventListener('mouseleave', () => { if (tool === 'erase') showRing(false); });
+      bezDoneBtn.addEventListener('click', ev => { ev.stopPropagation(); if (tool === 'bezier' && bez) finishBezier(false); });
 
       btn.addEventListener('click', ev => { ev.stopPropagation(); setOn(!on); });
       function applyTabTool() {
@@ -2376,8 +2601,19 @@
         if (mod && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); undo(); return; }
         if (mod && e.shiftKey && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); redo(); return; }
         if (mod && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); redo(); return; }
+        if (e.key === 'Backspace' && tool === 'bezier' && bez && bez.anchors.length) {
+          e.preventDefault();
+          bez.anchors.pop();
+          bez.ctrl.pop();
+          paint();
+          return;
+        }
         if (e.key === 'Delete' || e.key === 'Backspace') { if (selId != null) { e.preventDefault(); deleteSelected(); return; } }
-        if (e.key === 'Escape') { if (selId != null) { e.preventDefault(); cancelSelectDrag(); deselect(); return; } }
+        if (e.key === 'Escape') {
+          if (tool === 'bezier' && bez) { e.preventDefault(); cancelBezier(); return; }
+          if (selId != null) { e.preventDefault(); cancelSelectDrag(); deselect(); return; }
+        }
+        if (e.key === 'Enter' && tool === 'bezier' && bez) { e.preventDefault(); finishBezier(false); return; }
         if (isPoly()) {
           if (e.key === 'Enter') { e.preventDefault(); finishPolygon(true); }
           else if (e.key === 'Escape') { e.preventDefault(); finishPolygon(false); }
@@ -2400,6 +2636,7 @@
             if (point.x >= bb.minX - pad && point.x <= bb.maxX + pad && point.y >= bb.minY - pad && point.y <= bb.maxY + pad) return 'move';
           }
           if (handleAt({ pt: point }) != null) return 'pointer';
+          if (bezHandleAt({ pt: point }) != null) return 'pointer';
         }
         if (hitTest({ pt: point }) != null) return 'pointer';
         return '';
