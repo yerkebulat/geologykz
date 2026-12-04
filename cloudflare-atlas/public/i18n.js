@@ -478,7 +478,15 @@
     "sketch.patDots": { en: "Dots", kk: "Нүктелер", ru: "Точки" },
     "sketch.patHatch": { en: "Hatch", kk: "Штрих", ru: "Штриховка" },
     "sketch.patCrosshatch": { en: "Crosshatch", kk: "Тор штрих", ru: "Перекрёстная штриховка" },
-    "sketch.patBrick": { en: "Brick", kk: "Кірпіш", ru: "Кирпич" }
+    "sketch.patBrick": { en: "Brick", kk: "Кірпіш", ru: "Кирпич" },
+    "sketch.tab.export": { en: "Export", kk: "Экспорт", ru: "Экспорт" },
+    "sketch.export.geojson": { en: "Export GeoJSON", kk: "GeoJSON экспорттау", ru: "Экспорт GeoJSON" },
+    "sketch.export.kml": { en: "Export KML", kk: "KML экспорттау", ru: "Экспорт KML" },
+    "sketch.import": { en: "Import", kk: "Импорт", ru: "Импорт" },
+    "sketch.onlyVisible": { en: "Only visible layers", kk: "Тек көрінетін қабаттар", ru: "Только видимые слои" },
+    "sketch.importCount": { en: "Imported {n} features", kk: "{n} нысан импортталды", ru: "Импортировано объектов: {n}" },
+    "sketch.importError": { en: "Could not import file", kk: "Файлды импорттау мүмкін болмады", ru: "Не удалось импортировать файл" },
+    "sketch.exportEmpty": { en: "Nothing to export", kk: "Экспорттауға ештеңе жоқ", ru: "Нечего экспортировать" }
   };
 
   var current = 'en';
