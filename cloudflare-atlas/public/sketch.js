@@ -2991,6 +2991,11 @@
           if (selIds.length) { e.preventDefault(); cancelSelectDrag(); deselect(); return; }
         }
         if (e.key === 'Enter' && tool === 'bezier' && bez) { e.preventDefault(); finishBezier(false); return; }
+        if (!mod && !e.altKey && !phone && !isPoly() && !(tool === 'bezier' && bez)) {
+          const k = (e.key || '').toLowerCase();
+          const map1 = { b: 'pencil', e: 'erase', p: 'bezier', v: 'select', t: 'text' };
+          if (map1[k]) { e.preventDefault(); setTool(map1[k]); return; }
+        }
         if (isPoly()) {
           if (e.key === 'Enter') { e.preventDefault(); finishPolygon(true); }
           else if (e.key === 'Escape') { e.preventDefault(); finishPolygon(false); }
@@ -3302,6 +3307,6 @@
         });
       }
       renderBar();
-      window.atlasSketch = { setOn, active: () => on, redraw: paint, tool: () => tool, cursorAt };
+      window.atlasSketch = { setOn, active: () => on, redraw: paint, tool: () => tool, cursorAt, hideUi: () => { try { cancelSelectDrag(); deselect(); paint(); } catch (e) {} } };
   };
 })();
