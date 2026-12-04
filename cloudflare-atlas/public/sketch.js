@@ -1074,6 +1074,22 @@
         }
         return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
       }
+      function drawHandleSquare() {
+        const dpr = Math.max(2, window.devicePixelRatio || 1);
+        const S = 14, b = 2;
+        const canvas = document.createElement('canvas');
+        canvas.width = S * dpr;
+        canvas.height = S * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#1c1917';
+        ctx.lineWidth = b;
+        const pad = b / 2;
+        ctx.fillRect(pad, pad, S - b, S - b);
+        ctx.strokeRect(pad, pad, S - b, S - b);
+        return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+      }
       function syncPatternImages() {
         if (!map.getStyle() || !map.getStyle().layers) return;
         const used = new Set();
@@ -1255,22 +1271,82 @@
         }
         return { a, b, bend };
       }
+      function selCorners(f) {
+        const bb = featureBBoxPx(f);
+        const pad = 6;
+        const c = [
+          { x: bb.minX - pad, y: bb.minY - pad },
+          { x: bb.maxX + pad, y: bb.minY - pad },
+          { x: bb.maxX + pad, y: bb.maxY + pad },
+          { x: bb.minX - pad, y: bb.maxY + pad }
+        ];
+        const cx = (bb.minX + bb.maxX) / 2, cy = (bb.minY + bb.maxY) / 2;
+        const rot = { x: cx, y: bb.minY - pad - (phone ? 28 : 22) };
+        return { c, cx, cy, rot };
+      }
+      function canRotate(f) {
+        return f.properties.kind !== 'symbol';
+      }
+      function mapScreenGeom(sg, fn) {
+        if (sg.type === 'Point') return { type: 'Point', coordinates: fn(sg.coordinates) };
+        if (sg.type === 'Polygon') return { type: 'Polygon', coordinates: sg.coordinates.map(ring => ring.map(fn)) };
+        return { type: 'LineString', coordinates: sg.coordinates.map(fn) };
+      }
+      function scaleFn(fixed, sx, sy) {
+        return pt => ({ x: fixed.x + (pt.x - fixed.x) * sx, y: fixed.y + (pt.y - fixed.y) * sy });
+      }
+      function rotFn(center, rad) {
+        const cos = Math.cos(rad), sin = Math.sin(rad);
+        return pt => ({ x: center.x + (pt.x - center.x) * cos - (pt.y - center.y) * sin, y: center.y + (pt.x - center.x) * sin + (pt.y - center.y) * cos });
+      }
+      function transformFeature(f, fn) {
+        const kind = f.properties.kind;
+        if (kind === 'line' || kind === 'arrow') {
+          if (f.properties.pts && f.properties.pts.length >= 2) {
+            f.properties.pts = toGeo(toScreen(f.properties.pts).map(fn));
+            if (f.properties.ctrl) f.properties.ctrl = toGeo([fn(toScreen([f.properties.ctrl])[0])])[0];
+            f.geometry = lineGeom(f);
+          }
+          return;
+        }
+        if (kind === 'bezier') {
+          const scr = bezScrFromFeature(f);
+          if (scr) {
+            commitBezFromScr(f, {
+              anchors: scr.anchors.map(fn),
+              ctrl: scr.ctrl.map(c => ({ in: c.in ? fn(c.in) : null, out: c.out ? fn(c.out) : null })),
+              closed: scr.closed
+            });
+          }
+          return;
+        }
+        f.geometry = screenGeomToGeo(mapScreenGeom(geomToScreen(f.geometry), fn));
+      }
+      function clampSize(kind, v) {
+        if (kind === 'text') return Math.max(8, Math.min(160, Math.round(v)));
+        return Math.max(0.4, Math.min(6, Math.round(v * 10) / 10));
+      }
       function handleAt(p) {
         const f = selected();
         if (!f) return null;
+        const sc = selCorners(f);
+        const rr = phone ? 14 : 10;
+        for (let i = 0; i < 4; i++) {
+          if (Math.hypot(p.pt.x - sc.c[i].x, p.pt.y - sc.c[i].y) <= rr) return { kind: 'resize', corner: i };
+        }
+        if (canRotate(f) && Math.hypot(p.pt.x - sc.rot.x, p.pt.y - sc.rot.y) <= rr) return { kind: 'rotate' };
         if (f.properties.kind === 'symbol' && f.properties.sym === 'strike') {
           const hp = symbolRotHandlePx(f);
-          const r = phone ? 12 : 9;
-          if (Math.hypot(p.pt.x - hp.x, p.pt.y - hp.y) <= r) return 'rot';
+          if (Math.hypot(p.pt.x - hp.x, p.pt.y - hp.y) <= (phone ? 12 : 9)) return { kind: 'rot' };
           return null;
         }
         if (f.properties.kind !== 'line' && f.properties.kind !== 'arrow') return null;
         if (!f.properties.pts) return null;
         const h = handlePositions(f);
         const r = phone ? 12 : 9;
-        if (Math.hypot(p.pt.x - h.bend.x, p.pt.y - h.bend.y) <= r) return 'bend';
-        if (Math.hypot(p.pt.x - h.a.x, p.pt.y - h.a.y) <= r) return 'a';
-        if (Math.hypot(p.pt.x - h.b.x, p.pt.y - h.b.y) <= r) return 'b';
+        if (Math.hypot(p.pt.x - h.bend.x, p.pt.y - h.bend.y) <= r) return { kind: 'bend' };
+        if (Math.hypot(p.pt.x - h.a.x, p.pt.y - h.a.y) <= r) return { kind: 'a' };
+        if (Math.hypot(p.pt.x - h.b.x, p.pt.y - h.b.y) <= r) return { kind: 'b' };
         return null;
       }
       function bezScrFromFeature(f) {
@@ -1303,16 +1379,17 @@
       function selData() {
         const f = selected();
         if (!f) return SEL_EMPTY;
-        const bb = featureBBoxPx(f);
-        const pad = 6;
-        const corners = [
-          { x: bb.minX - pad, y: bb.minY - pad },
-          { x: bb.maxX + pad, y: bb.minY - pad },
-          { x: bb.maxX + pad, y: bb.maxY + pad },
-          { x: bb.minX - pad, y: bb.maxY + pad },
-          { x: bb.minX - pad, y: bb.minY - pad }
-        ];
+        const sc = selCorners(f);
+        const corners = sc.c.slice();
+        corners.push({ x: sc.c[0].x, y: sc.c[0].y });
         const feats = [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [toGeo(corners)] } }];
+        sc.c.forEach((p, i) => {
+          feats.push({ type: 'Feature', properties: { resize: true, corner: i }, geometry: { type: 'Point', coordinates: toGeo([p])[0] } });
+        });
+        if (canRotate(f)) {
+          feats.push({ type: 'Feature', properties: { rotStem: true }, geometry: { type: 'LineString', coordinates: [toGeo([{ x: sc.cx, y: sc.c[0].y }])[0], toGeo([sc.rot])[0]] } });
+          feats.push({ type: 'Feature', properties: { rotateHandle: true }, geometry: { type: 'Point', coordinates: toGeo([sc.rot])[0] } });
+        }
         if (f.properties.kind === 'symbol' && f.properties.sym === 'strike') {
           feats.push({ type: 'Feature', properties: { handle: 'rot' }, geometry: { type: 'Point', coordinates: toGeo([symbolRotHandlePx(f)])[0] } });
         }
@@ -1360,7 +1437,7 @@
       function cancelSelectDrag() {
         if (drag) { restoreOrig(drag); drag = null; paint(); }
       }
-      function applySelectDrag(pt) {
+      function applySelectDrag(pt, shift) {
         const f = selected();
         if (!f || !drag) return;
         if (drag.mode === 'endpoint' || drag.mode === 'bend' || drag.mode === 'bez') {
@@ -1413,6 +1490,38 @@
           let ang = Math.atan2(pt.x - c.x, -(pt.y - c.y)) * 180 / Math.PI;
           ang = ((Math.round(ang) % 360) + 360) % 360;
           f.properties.strike = ang;
+        } else if (drag.mode === 'resize') {
+          const idx = features.indexOf(f);
+          if (idx < 0) return;
+          const fixed = drag.fixed, oc = drag.origCorner;
+          let sx = 1, sy = 1;
+          if (Math.abs(oc.x - fixed.x) > 1e-3) sx = (pt.x - fixed.x) / (oc.x - fixed.x);
+          if (Math.abs(oc.y - fixed.y) > 1e-3) sy = (pt.y - fixed.y) / (oc.y - fixed.y);
+          if (shift) { const s = Math.max(sx, sy); sx = s; sy = s; }
+          sx = Math.max(0.02, sx); sy = Math.max(0.02, sy);
+          const orig = JSON.parse(JSON.stringify(drag.orig));
+          if (orig.properties.kind === 'text' || orig.properties.kind === 'symbol') {
+            orig.properties.size = clampSize(orig.properties.kind, (drag.origSize || 1) * Math.max(sx, sy));
+          } else {
+            transformFeature(orig, scaleFn(fixed, sx, sy));
+          }
+          features[idx] = orig;
+          paint();
+          return;
+        } else if (drag.mode === 'rotate') {
+          const idx = features.indexOf(f);
+          if (idx < 0) return;
+          const center = drag.center;
+          const ang = Math.atan2(pt.x - center.x, -(pt.y - center.y));
+          const orig = JSON.parse(JSON.stringify(drag.orig));
+          if (orig.properties.kind === 'text') {
+            orig.properties.rot = ((Math.round((drag.origRot || 0) + ang * 180 / Math.PI) % 360) + 360) % 360;
+          } else {
+            transformFeature(orig, rotFn(center, ang));
+          }
+          features[idx] = orig;
+          paint();
+          return;
         }
         paint();
       }
@@ -1562,6 +1671,10 @@
         addTo('atlas-sketch-sel-bezline', SELS, { type: 'line', filter: ['==', ['get', 'bezLine'], true], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1c1917', 'line-width': 1, 'line-dasharray': [2, 2] } });
         addTo('atlas-sketch-sel-bezanchor', SELS, { type: 'circle', filter: ['==', ['get', 'bezAnchor'], true], paint: { 'circle-radius': phone ? 6 : 4.5, 'circle-color': '#ffffff', 'circle-stroke-color': '#1c1917', 'circle-stroke-width': 1.6 } });
         addTo('atlas-sketch-sel-bezhandle', SELS, { type: 'circle', filter: ['==', ['get', 'bezHandle'], true], paint: { 'circle-radius': phone ? 6 : 4.5, 'circle-color': '#1c1917' } });
+        if (!map.hasImage('sk-handle-resize')) map.addImage('sk-handle-resize', drawHandleSquare(), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) });
+        addTo('atlas-sketch-sel-resize', SELS, { type: 'symbol', filter: ['==', ['get', 'resize'], true], layout: { 'icon-image': 'sk-handle-resize', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-anchor': 'center' } });
+        addTo('atlas-sketch-sel-rotate', SELS, { type: 'circle', filter: ['==', ['get', 'rotateHandle'], true], paint: { 'circle-radius': phone ? 7 : 5, 'circle-color': '#ffffff', 'circle-stroke-color': '#1c1917', 'circle-stroke-width': 1.5 } });
+        addTo('atlas-sketch-sel-rotstem', SELS, { type: 'line', filter: ['==', ['get', 'rotStem'], true], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1c1917', 'line-width': 1.5 } });
         raise();
       }
       function paint() {
@@ -1585,6 +1698,10 @@
       map.on('rotate', onArrowRepaint);
       map.on('styleimagemissing', e => {
         if (!e || !e.id) return;
+        if (e.id === 'sk-handle-resize') {
+          try { map.addImage(e.id, drawHandleSquare(), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (err) {}
+          return;
+        }
         const tprops = textImgProps.get(e.id);
         if (tprops) {
           try { map.addImage(e.id, drawTextImage(tprops), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (err) {}
@@ -2206,7 +2323,16 @@
         if (tool === 'select') {
           const handle = handleAt(p);
           if (handle) {
-            drag = { mode: handle === 'rot' ? 'rot' : (handle === 'bend' ? 'bend' : 'endpoint'), which: handle, pointerId: e.pointerId, startPt: p.pt, prevJSON: snap(), orig: JSON.parse(JSON.stringify(selected())), moved: false };
+            const sf = selected();
+            if (handle.kind === 'resize') {
+              const sc = selCorners(sf);
+              drag = { mode: 'resize', corner: handle.corner, pointerId: e.pointerId, startPt: p.pt, prevJSON: snap(), orig: JSON.parse(JSON.stringify(sf)), fixed: sc.c[(handle.corner + 2) % 4], origCorner: sc.c[handle.corner], origSize: sf.properties.size, moved: false };
+            } else if (handle.kind === 'rotate') {
+              const sc = selCorners(sf);
+              drag = { mode: 'rotate', pointerId: e.pointerId, startPt: p.pt, prevJSON: snap(), orig: JSON.parse(JSON.stringify(sf)), center: { x: sc.cx, y: sc.cy }, origRot: sf.properties.rot || 0, moved: false };
+            } else {
+              drag = { mode: handle.kind === 'rot' ? 'rot' : (handle.kind === 'bend' ? 'bend' : 'endpoint'), which: handle.kind, pointerId: e.pointerId, startPt: p.pt, prevJSON: snap(), orig: JSON.parse(JSON.stringify(sf)), moved: false };
+            }
             try { map.dragPan.disable(); } catch (err) {}
             e.preventDefault();
             return;
@@ -2316,7 +2442,7 @@
             const dx = p.pt.x - drag.startPt.x, dy = p.pt.y - drag.startPt.y;
             const dist = Math.hypot(dx, dy);
             if (!drag.moved && dist >= 2) drag.moved = true;
-            if (drag.moved) applySelectDrag(p.pt);
+            if (drag.moved) applySelectDrag(p.pt, e.shiftKey);
           } else if (pending && pending.id === e.pointerId && pending.selectEmpty) {
             const d = Math.hypot(p.pt.x - pending.start.pt.x, p.pt.y - pending.start.pt.y);
             if (d >= 4) pending.moved = true;
@@ -2410,7 +2536,8 @@
         if (!on) return;
         if (tool === 'select') {
           const p = eventPoint(ev);
-          if (handleAt(p) === 'bend') { ev.preventDefault(); straightenSelected(); return; }
+          const hh = handleAt(p);
+          if (hh && hh.kind === 'bend') { ev.preventDefault(); straightenSelected(); return; }
         }
         if (tool === 'bezier' && bez) {
           ev.preventDefault();
