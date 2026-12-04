@@ -97,6 +97,7 @@
       let textEditor = null, textImgProps = new Map(), geoImgProps = new Map(), symImgProps = new Map(), patImgProps = new Map(), textSizePrevJSON = null;
       let symSizePrevJSON = null, symStrikePrevJSON = null, symDipPrevJSON = null;
       let lastTextTap = 0, lastTextTapId = null;
+      let altHeld = false;
       let layers = defaultLayers();
       let activeLayer = layers[0].id;
       let layerSeq = 2;
@@ -468,6 +469,11 @@
       eraserRing.className = 'sketch-eraser-ring';
       eraserRing.hidden = true;
       map.getContainer().appendChild(eraserRing);
+
+      const snapRing = document.createElement('div');
+      snapRing.className = 'sketch-snap-ring';
+      snapRing.hidden = true;
+      map.getContainer().appendChild(snapRing);
 
       const bezDoneBtn = document.createElement('button');
       bezDoneBtn.type = 'button';
@@ -1357,6 +1363,9 @@
       function applySelectDrag(pt) {
         const f = selected();
         if (!f || !drag) return;
+        if (drag.mode === 'endpoint' || drag.mode === 'bend' || drag.mode === 'bez') {
+          pt = snapPoint(pt, String(f.properties.id));
+        }
         const dx = pt.x - drag.startPt.x, dy = pt.y - drag.startPt.y;
         if (drag.mode === 'move') {
           if (f.properties.kind === 'bezier' && drag.bezScr) {
@@ -1675,9 +1684,10 @@
         }
         return pts;
       }
-      function startPencil(p) { livePts = [p.pt]; paint(); }
+      function startPencil(p) { livePts = [snapPoint(p.pt, null)]; paint(); }
       function addPencil(p) {
         if (!livePts) return;
+        hideSnap();
         const last = livePts[livePts.length - 1];
         if (Math.hypot(p.pt.x - last.x, p.pt.y - last.y) < 2) return;
         livePts.push(p.pt);
@@ -1685,6 +1695,7 @@
       }
       function endPencil() {
         if (!livePts || !livePts.length) return;
+        livePts[livePts.length - 1] = snapPoint(livePts[livePts.length - 1], null);
         let pts = simplifyRDP(livePts, 1.1);
         pts = chaikin(pts, 2);
         let pathLen = 0;
@@ -1736,7 +1747,7 @@
         return pts;
       }
       function shapeLiveFeature(p, shift) {
-        const a = shapeStart, b = constrain(a, p.pt, shift);
+        const a = shapeStart, b = constrain(a, snapPoint(p.pt, null), shift);
         if (shape === 'line' || shape === 'arrow') {
           return { type: 'Feature', properties: { id: -1, kind: shape, colour, width, dash, fill: null }, geometry: { type: 'LineString', coordinates: [toGeo([a])[0], toGeo([b])[0]] } };
         }
@@ -1748,7 +1759,7 @@
         return { type: 'Feature', properties: { id: -1, kind: 'ellipse', colour, width, dash, fill: null }, geometry: { type: 'Polygon', coordinates: [toGeo(pts)] } };
       }
       function commitShape(endPt, shift) {
-        const a = shapeStart, b = constrain(a, endPt, shift);
+        const a = shapeStart, b = constrain(a, snapPoint(endPt, null), shift);
         const prev = snap();
         if (shape === 'line' || shape === 'arrow') {
           const ga = toGeo([a])[0], gb = toGeo([b])[0];
@@ -1780,15 +1791,16 @@
         paint();
       }
       function polygonTap(p) {
-        if (!polyVerts) { polyVerts = [p.ll]; polyHover = p.pt; paint(); return; }
+        const sp = snapPoint(p.pt, null);
+        if (!polyVerts) { polyVerts = [toGeo([sp])[0]]; polyHover = sp; paint(); return; }
         const firstPx = toScreen([polyVerts[0]])[0];
         const closePx = phone ? 22 : 14;
-        if (polyVerts.length >= 3 && Math.hypot(p.pt.x - firstPx.x, p.pt.y - firstPx.y) <= closePx) {
+        if (polyVerts.length >= 3 && Math.hypot(sp.x - firstPx.x, sp.y - firstPx.y) <= closePx) {
           finishPolygon(true);
           return;
         }
-        polyVerts.push(p.ll);
-        polyHover = p.pt;
+        polyVerts.push(toGeo([sp])[0]);
+        polyHover = sp;
         paint();
       }
       function bezSelFeatures(anchors, ctrl) {
@@ -2019,6 +2031,7 @@
         if (tool === 'erase' && t !== 'erase') { finishErase(); showRing(false); }
         if (tool === 'text' && t !== 'text') commitTextEditor();
         cancelSelectDrag();
+        hideSnap();
         if (t !== 'select') deselect();
         tool = t;
         renderBar();
@@ -2051,6 +2064,7 @@
           pending = null;
           pointers.clear();
           showRing(false);
+          hideSnap();
           try { map.dragPan.enable(); } catch (e) {}
           if (!(window.atlasMeasure && window.atlasMeasure.active && window.atlasMeasure.active())) {
             try { map.doubleClickZoom.enable(); } catch (e) {}
@@ -2065,6 +2079,42 @@
         const x = e.clientX - r.left, y = e.clientY - r.top;
         const ll = map.unproject([x, y]);
         return { pt: { x, y }, ll: [ll.lng, ll.lat] };
+      }
+      function showSnap(pt) {
+        snapRing.hidden = false;
+        snapRing.style.transform = 'translate(' + (pt.x - 8) + 'px,' + (pt.y - 8) + 'px)';
+      }
+      function hideSnap() { snapRing.hidden = true; }
+      function snapTargets(excludeId) {
+        const pts = [];
+        for (const f of features) {
+          if (!layerVisible(f)) continue;
+          if (excludeId != null && String(f.properties.id) === excludeId) continue;
+          const g = f.geometry;
+          if (!g) continue;
+          if (g.type === 'Point') {
+            pts.push(map.project(g.coordinates));
+          } else if (g.type === 'LineString') {
+            const c = g.coordinates;
+            if (c.length) { pts.push(map.project(c[0])); if (c.length > 1) pts.push(map.project(c[c.length - 1])); }
+          } else if (g.type === 'Polygon') {
+            const ring = g.coordinates[0];
+            if (Array.isArray(ring)) for (const c of ring) pts.push(map.project(c));
+          }
+        }
+        return pts;
+      }
+      function snapPoint(pt, excludeId) {
+        hideSnap();
+        if (altHeld) return pt;
+        const r = phone ? 14 : 10;
+        let best = null, bestD = r;
+        for (const c of snapTargets(excludeId)) {
+          const d = Math.hypot(pt.x - c.x, pt.y - c.y);
+          if (d <= bestD) { bestD = d; best = c; }
+        }
+        if (best) { showSnap(best); return { x: best.x, y: best.y }; }
+        return pt;
       }
       function styleTextEditor(el, p) {
         const family = p.font === 'sans' ? 'Inter, system-ui, sans-serif' : '"EB Garamond", serif';
@@ -2210,22 +2260,23 @@
             const cp = phone ? 22 : 14;
             if (Math.hypot(p.pt.x - first.x, p.pt.y - first.y) <= cp) { finishBezier(true); return; }
           }
+          const sp = snapPoint(p.pt, null);
           const idx = bez.anchors.length;
-          bez.anchors.push({ x: p.pt.x, y: p.pt.y });
+          bez.anchors.push({ x: sp.x, y: sp.y });
           bez.ctrl.push({ in: null, out: null });
-          bezDrag = { pointerId: e.pointerId, idx, startPt: p.pt, moved: false };
+          bezDrag = { pointerId: e.pointerId, idx, startPt: sp, moved: false };
           bezHover = null;
           paint();
           return;
         }
-        if ((tool === 'shape' && shape !== 'polygon')) { shapeStart = p.pt; }
+        if ((tool === 'shape' && shape !== 'polygon')) { shapeStart = snapPoint(p.pt, null); }
       }
       function onMove(e) {
         if (!on) return;
         if (tool === 'erase' && e.pointerType === 'mouse') { const hp = eventPoint(e); moveRing(hp.pt); }
         if (!pointers.has(e.pointerId)) {
-          if (isPoly() && polyVerts && polyVerts.length) { const hp = eventPoint(e); polyHover = hp.pt; paint(); }
-          if (tool === 'bezier' && bez && bez.anchors.length) { const hp = eventPoint(e); bezHover = hp.pt; paint(); }
+          if (isPoly() && polyVerts && polyVerts.length) { const hp = eventPoint(e); polyHover = snapPoint(hp.pt, null); paint(); }
+          if (tool === 'bezier' && bez && bez.anchors.length) { const hp = eventPoint(e); bezHover = snapPoint(hp.pt, null); paint(); }
           return;
         }
         if (e.pointerType === 'touch' && pointers.size >= 2) {
@@ -2258,7 +2309,7 @@
           }
           return;
         }
-        if (tool === 'bezier' && bez && bez.anchors.length) { bezHover = p.pt; paint(); return; }
+        if (tool === 'bezier' && bez && bez.anchors.length) { bezHover = snapPoint(p.pt, null); paint(); return; }
         if (tool === 'select') {
           if (drag && drag.pointerId === e.pointerId) {
             e.preventDefault();
@@ -2299,10 +2350,11 @@
           if (d >= 6) pending.moved = true;
           return;
         }
-        if (isPoly() && polyVerts && polyVerts.length) { polyHover = p.pt; paint(); }
+        if (isPoly() && polyVerts && polyVerts.length) { polyHover = snapPoint(p.pt, null); paint(); }
       }
       function onUp(e) {
         pointers.delete(e.pointerId);
+        hideSnap();
         if (tool === 'erase' && erasePrevJSON != null) {
           finishErase();
           if (e.pointerType === 'touch') showRing(false);
@@ -2593,6 +2645,13 @@
       }
       dipInput.addEventListener('input', () => applySymDip(parseInt(dipInput.value, 10)));
       dipInput.addEventListener('change', endSymDip);
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Alt') { altHeld = true; hideSnap(); }
+      });
+      document.addEventListener('keyup', e => {
+        if (e.key === 'Alt') altHeld = false;
+      });
+      window.addEventListener('blur', () => { altHeld = false; });
       document.addEventListener('keydown', e => {
         if (!on) return;
         const tgt = e.target;
