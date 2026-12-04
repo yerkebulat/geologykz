@@ -73,6 +73,7 @@
         { id: 'concealed', icon: ico.geoConcealed, labelKey: 'sketch.geoConcealed' }
       ];
       const GEO_SPACING = { fault: 28, thrust: 30, anticline: 140, syncline: 140 };
+      const GEO_PR = 6; // geology tick images are drawn large and scaled down, so thick lines stay crisp and the atlas does not bleed
       const SYMS = ['strike', 'sample', 'outcrop', 'well'];
       const SYM_RADIUS = { strike: 24, sample: 14, outcrop: 13, well: 13 };
       const TABS = [
@@ -177,7 +178,14 @@
       bar.hidden = true;
       function makeRow() { const r = document.createElement('div'); r.className = 'sketch-row'; return r; }
       function mkBtn(attrs, html) { const b = document.createElement('button'); b.type = 'button'; for (const k in attrs) b.setAttribute(k, attrs[k]); b.innerHTML = html; return b; }
-      function labelEl(el, key) { el.setAttribute('data-tkey', key); el.title = t(key); el.setAttribute('aria-label', t(key)); }
+      // Desktop shortcut letters shown in tooltips.
+      const KBD = phone ? {} : { 'tool.pencil': 'B', 'tool.eraser': 'E', 'tool.bezier': 'P', 'tool.select': 'V', 'tool.text': 'T', 'tool.undo': 'Ctrl+Z', 'tool.redo': 'Ctrl+Shift+Z', 'tool.width': '[ ]' };
+      function labelEl(el, key) {
+        el.setAttribute('data-tkey', key);
+        if (KBD[key]) el.setAttribute('data-kbd', KBD[key]);
+        el.title = t(key) + (KBD[key] ? ' (' + KBD[key] + ')' : '');
+        el.setAttribute('aria-label', t(key));
+      }
       const colourInputs = [], recentWraps = [], customLabels = [];
       function bindColourInput(input) {
         input.addEventListener('input', () => { colour = input.value; renderBar(); paint(); });
@@ -788,7 +796,7 @@
         widthSlider.value = String(eraseMode ? eraser : width);
         const wKey = eraseMode ? 'tool.eraserSize' : 'tool.width';
         widthSlider.setAttribute('data-tkey', wKey);
-        widthSlider.title = t(wKey);
+        widthSlider.title = t(wKey) + (phone ? '' : ' ([ ])'); if (!phone) widthSlider.setAttribute('data-kbd', '[ ]');
         widthSlider.setAttribute('aria-label', t(wKey));
         panel.querySelectorAll('[data-dash]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-dash') === dash ? 'true' : 'false'));
         const pstf = selected();
@@ -871,12 +879,25 @@
         for (const p of pts) { if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x; if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y; }
         return { minX, minY, maxX, maxY };
       }
+      // Text and symbols grow and shrink with the map from the zoom they were placed at, within readable limits.
+      const ZS_MIN = 0.5, ZS_MAX = 2.5;
+      const ZPR = Math.min(6, Math.max(2, window.devicePixelRatio || 1) * 2); // extra resolution so zoomed-in labels stay sharp
+      function zs(f) {
+        const z0 = f && f.properties && f.properties.z0;
+        if (typeof z0 !== 'number') return 1;
+        return Math.max(ZS_MIN, Math.min(ZS_MAX, Math.pow(2, map.getZoom() - z0)));
+      }
+      function zoomSizeExpr(base) {
+        const e = ['interpolate', ['linear'], ['zoom']];
+        for (let z = 0; z <= 22; z++) e.push(z, ['*', base, ['case', ['has', 'z0'], ['max', ZS_MIN, ['min', ZS_MAX, ['^', 2, ['-', z, ['get', 'z0']]]]], 1]]);
+        return e;
+      }
       function featureBBoxPx(f) {
         const g = f.geometry;
         if (f.properties && f.properties.kind === 'text') return textBoxPx(f);
         if (f.properties && f.properties.kind === 'symbol') {
           const c = map.project(g.coordinates);
-          const r = (SYM_RADIUS[f.properties.sym] || 14) * (f.properties.size || 1);
+          const r = (SYM_RADIUS[f.properties.sym] || 14) * (f.properties.size || 1) * zs(f);
           return { minX: c.x - r, minY: c.y - r, maxX: c.x + r, maxY: c.y + r };
         }
         const coords = g.type === 'Polygon' ? g.coordinates[0] : g.coordinates;
@@ -902,8 +923,9 @@
       }
       function textBoxPx(f) {
         const dims = textMetrics(f.properties);
+        const k = zs(f), w = dims.width * k / 2, h = dims.height * k / 2;
         const c = map.project({ lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] });
-        return { minX: c.x - dims.width / 2, minY: c.y - dims.height / 2, maxX: c.x + dims.width / 2, maxY: c.y + dims.height / 2 };
+        return { minX: c.x - w, minY: c.y - h, maxX: c.x + w, maxY: c.y + h };
       }
       function hashStr(s) {
         let h = 0;
@@ -935,7 +957,7 @@
       }
       function drawTextImage(p) {
         const m = textMetrics(p);
-        const dpr = Math.max(2, window.devicePixelRatio || 1);
+        const dpr = ZPR;
         const canvas = document.createElement('canvas');
         canvas.width = Math.max(1, Math.ceil(m.width * dpr));
         canvas.height = Math.max(1, Math.ceil(m.height * dpr));
@@ -984,7 +1006,7 @@
         return 'sk-geo-' + kind + '-' + String(colour || '').replace('#', '') + (flip ? '-f' : '');
       }
       function drawGeoImage(kind, colour, flip) {
-        const dpr = Math.max(2, window.devicePixelRatio || 1);
+        const dpr = GEO_PR;
         const S = 32, cx = S / 2, cy = S / 2;
         const canvas = document.createElement('canvas');
         canvas.width = S * dpr;
@@ -1020,7 +1042,7 @@
         return 'sk-sym-' + p.sym + '-' + hex;
       }
       function drawSymbolImage(p) {
-        const dpr = Math.max(2, window.devicePixelRatio || 1);
+        const dpr = ZPR;
         const S = 64, c = S / 2;
         const canvas = document.createElement('canvas');
         canvas.width = S * dpr;
@@ -1172,7 +1194,7 @@
           used.add(id);
           if (!map.hasImage(id)) {
             symImgProps.set(id, JSON.parse(JSON.stringify(f.properties)));
-            try { map.addImage(id, drawSymbolImage(f.properties), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (e) {}
+            try { map.addImage(id, drawSymbolImage(f.properties), { pixelRatio: ZPR }); } catch (e) {}
           }
         });
         symImgProps.forEach((props, id) => {
@@ -1194,7 +1216,7 @@
           used.add(id);
           if (!map.hasImage(id)) {
             geoImgProps.set(id, { kind: g, colour: f.properties.colour, flip: !!f.properties.flip });
-            try { map.addImage(id, drawGeoImage(g, f.properties.colour, !!f.properties.flip), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (e) {}
+            try { map.addImage(id, drawGeoImage(g, f.properties.colour, !!f.properties.flip), { pixelRatio: GEO_PR }); } catch (e) {}
           }
         });
         geoImgProps.forEach((props, id) => {
@@ -1214,7 +1236,7 @@
           used.add(id);
           if (!map.hasImage(id)) {
             textImgProps.set(id, JSON.parse(JSON.stringify(f.properties)));
-            try { map.addImage(id, drawTextImage(f.properties), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (e) {}
+            try { map.addImage(id, drawTextImage(f.properties), { pixelRatio: ZPR }); } catch (e) {}
           }
         });
         textImgProps.forEach((props, id) => {
@@ -1268,7 +1290,7 @@
           }
           if (f.properties.kind === 'symbol') {
             const c = map.project(f.geometry.coordinates);
-            const r = (SYM_RADIUS[f.properties.sym] || 14) * (f.properties.size || 1) + (phone ? 12 : 8);
+            const r = (SYM_RADIUS[f.properties.sym] || 14) * (f.properties.size || 1) * zs(f) + (phone ? 12 : 8);
             if (Math.hypot(p.pt.x - c.x, p.pt.y - c.y) <= r) return String(f.properties.id);
           }
         }
@@ -1756,8 +1778,8 @@
         add('atlas-sketch-line-dash', { type: 'line', filter: ['all', np, ['==', ['get', '_dash'], 'dash']], layout: { 'line-join': 'round', 'line-cap': 'butt', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-dasharray': [2.5, 1.8], 'line-opacity': ['get', 'lo'] } });
         add('atlas-sketch-line-dot', { type: 'line', filter: ['all', np, ['==', ['get', '_dash'], 'dot']], layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'li'] }, paint: { 'line-color': ['get', 'colour'], 'line-width': ['to-number', ['get', 'width']], 'line-dasharray': [0, 1.9], 'line-opacity': ['get', 'lo'] } });
         add('atlas-sketch-vtx', { type: 'circle', filter: ['==', ['get', 'vtx'], true], paint: { 'circle-radius': ['case', ['get', 'first'], 6, 4], 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'colour'], 'circle-stroke-width': 1.6 } });
-        add('atlas-sketch-text', { type: 'symbol', filter: ['==', ['get', 'kind'], 'text'], layout: { 'icon-image': ['get', '_img'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-anchor': 'center', 'icon-rotate': ['get', 'rot'], 'symbol-sort-key': ['get', 'li'] }, paint: { 'icon-opacity': ['get', 'lo'] } });
-        add('atlas-sketch-symbol', { type: 'symbol', filter: ['==', ['get', 'kind'], 'symbol'], layout: { 'icon-image': ['get', '_sym'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-anchor': 'center', 'icon-rotation-alignment': 'map', 'icon-keep-upright': false, 'icon-size': ['get', 'size'], 'symbol-sort-key': ['get', 'li'] }, paint: { 'icon-opacity': ['get', 'lo'] } });
+        add('atlas-sketch-text', { type: 'symbol', filter: ['==', ['get', 'kind'], 'text'], layout: { 'icon-image': ['get', '_img'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-anchor': 'center', 'icon-rotate': ['get', 'rot'], 'icon-size': zoomSizeExpr(1), 'symbol-sort-key': ['get', 'li'] }, paint: { 'icon-opacity': ['get', 'lo'] } });
+        add('atlas-sketch-symbol', { type: 'symbol', filter: ['==', ['get', 'kind'], 'symbol'], layout: { 'icon-image': ['get', '_sym'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-anchor': 'center', 'icon-rotation-alignment': 'map', 'icon-keep-upright': false, 'icon-size': zoomSizeExpr(['to-number', ['get', 'size'], 1]), 'symbol-sort-key': ['get', 'li'] }, paint: { 'icon-opacity': ['get', 'lo'] } });
         ['fault', 'thrust', 'anticline', 'syncline'].forEach(kind => {
           add('atlas-sketch-geo-' + kind, { type: 'symbol', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'geo'], kind]], layout: { 'symbol-placement': 'line', 'symbol-spacing': GEO_SPACING[kind], 'icon-image': ['get', '_geo'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-rotation-alignment': 'map', 'icon-keep-upright': false, 'icon-anchor': 'center', 'icon-size': ['*', ['to-number', ['get', 'width']], 0.4], 'symbol-sort-key': ['get', 'li'] }, paint: { 'icon-opacity': ['get', 'lo'] } });
         });
@@ -1800,12 +1822,12 @@
         }
         const tprops = textImgProps.get(e.id);
         if (tprops) {
-          try { map.addImage(e.id, drawTextImage(tprops), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (err) {}
+          try { map.addImage(e.id, drawTextImage(tprops), { pixelRatio: ZPR }); } catch (err) {}
           return;
         }
         const gprops = geoImgProps.get(e.id);
         if (gprops) {
-          try { map.addImage(e.id, drawGeoImage(gprops.kind, gprops.colour, gprops.flip), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (err) {}
+          try { map.addImage(e.id, drawGeoImage(gprops.kind, gprops.colour, gprops.flip), { pixelRatio: GEO_PR }); } catch (err) {}
           return;
         }
         const pprops = patImgProps.get(e.id);
@@ -1815,7 +1837,7 @@
         }
         const sprops = symImgProps.get(e.id);
         if (sprops) {
-          try { map.addImage(e.id, drawSymbolImage(sprops), { pixelRatio: Math.max(2, window.devicePixelRatio || 1) }); } catch (err) {}
+          try { map.addImage(e.id, drawSymbolImage(sprops), { pixelRatio: ZPR }); } catch (err) {}
         }
       });
       map.on('movestart', () => { if (textEditor) commitTextEditor(); });
@@ -2110,7 +2132,7 @@
       }
       function placeSymbol(p) {
         const prev = snap();
-        features.push(makeFeature({ type: 'Point', coordinates: p.ll }, { kind: 'symbol', sym: symKind, size: symSize, strike: symStrike, dip: symDip, fill: null }));
+        features.push(makeFeature({ type: 'Point', coordinates: p.ll }, { kind: 'symbol', sym: symKind, size: symSize, strike: symStrike, dip: symDip, fill: null, z0: Math.round(map.getZoom() * 100) / 100 }));
         commit(prev);
         paint();
       }
@@ -2186,7 +2208,7 @@
           }
           if (f.properties && f.properties.kind === 'symbol') {
             const cp = map.project(f.geometry.coordinates);
-            const rr = (SYM_RADIUS[f.properties.sym] || 14) * (f.properties.size || 1);
+            const rr = (SYM_RADIUS[f.properties.sym] || 14) * (f.properties.size || 1) * zs(f);
             if (Math.hypot(cp.x - c.x, cp.y - c.y) <= rr + r) changed = true;
             else newFeats.push(f);
             continue;
@@ -2390,7 +2412,7 @@
           }
         } else {
           const prev = snap();
-          features.push(makeFeature({ type: 'Point', coordinates: ed.ll }, { kind: 'text', text, size: textSize, bold: textBold, font: fontSel, bg: textBg, rot: 0, fill: null }));
+          features.push(makeFeature({ type: 'Point', coordinates: ed.ll }, { kind: 'text', text, size: textSize, bold: textBold, font: fontSel, bg: textBg, rot: 0, fill: null, z0: Math.round(map.getZoom() * 100) / 100 }));
           commit(prev);
           paint();
         }
@@ -2991,10 +3013,22 @@
           if (selIds.length) { e.preventDefault(); cancelSelectDrag(); deselect(); return; }
         }
         if (e.key === 'Enter' && tool === 'bezier' && bez) { e.preventDefault(); finishBezier(false); return; }
-        if (!mod && !e.altKey && !phone && !isPoly() && !(tool === 'bezier' && bez)) {
+        if (!mod && !e.altKey && !phone && !textEditor && !isPoly() && !(tool === 'bezier' && bez)) {
           const k = (e.key || '').toLowerCase();
           const map1 = { b: 'pencil', e: 'erase', p: 'bezier', v: 'select', t: 'text' };
           if (map1[k]) { e.preventDefault(); setTool(map1[k]); return; }
+          if (e.key === '[' || e.key === ']') {
+            const sl = document.getElementById('sketch-width');
+            if (sl) {
+              e.preventDefault();
+              const st = parseFloat(sl.step) || 1;
+              const v = Math.max(parseFloat(sl.min), Math.min(parseFloat(sl.max), parseFloat(sl.value) + (e.key === ']' ? st * 2 : -st * 2)));
+              sl.value = String(v);
+              sl.dispatchEvent(new Event('input', { bubbles: true }));
+              sl.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            return;
+          }
         }
         if (isPoly()) {
           if (e.key === 'Enter') { e.preventDefault(); finishPolygon(true); }

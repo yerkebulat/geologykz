@@ -4410,7 +4410,8 @@
       if (!root) return;
       root.querySelectorAll('[data-tkey]').forEach(el => {
         const k = el.getAttribute('data-tkey');
-        el.title = t(k);
+        const kb = el.getAttribute('data-kbd');
+        el.title = t(k) + (kb ? ' (' + kb + ')' : '');
         el.setAttribute('aria-label', t(k));
         if (el.hasAttribute('data-tkey-text')) el.textContent = t(k);
       });

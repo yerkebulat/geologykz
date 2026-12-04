@@ -406,10 +406,10 @@ body.sketch-on #mapview .maplibregl-canvas{touch-action:manipulation}
 .sketch-popover .sketch-colours{align-items:flex-end}
 .sketch-panel{position:absolute;top:12px;left:12px;bottom:12px;width:300px;z-index:5;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;touch-action:manipulation;transition:transform .18s ease}
 .sketch-panel[hidden]{display:none}
-.sketch-panel-head{display:flex;align-items:center;gap:4px;padding:8px 6px;border-bottom:1px solid var(--line);flex:none}
-.sketch-tools{display:flex;gap:2px;flex:1;min-width:0}
+.sketch-panel-head{display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:6px;column-gap:4px;padding:8px;border-bottom:1px solid var(--line);flex:none}
+.sketch-tools{grid-column:1/-1;display:flex;justify-content:space-between;gap:2px;min-width:0}
 .sketch-tools-actions{display:flex;gap:2px}
-@media (min-width:701px){.sketch-panel-head .sketch-tools button,.sketch-panel-head .sketch-tools-actions button{width:26px;flex:none}}
+.sketch-panel-head .sketch-tools button,.sketch-panel-head .sketch-tools-actions button{flex:none}
 .sketch-panel button{pointer-events:auto;width:36px;height:36px;padding:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:none;color:var(--text);font:inherit;cursor:pointer;transition:background-color .18s ease,color .18s ease}
 .sketch-panel button:hover{background:var(--soft)}
 .sketch-panel button:focus-visible{outline:2px solid var(--text);outline-offset:-2px}
