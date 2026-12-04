@@ -472,6 +472,7 @@
     "sketch.layerHide": { en: "Hide layer", kk: "Қабатты жасыру", ru: "Скрыть слой" },
     "sketch.layerRename": { en: "Rename layer", kk: "Қабатты қайта атау", ru: "Переименовать слой" },
     "sketch.layerDelete": { en: "Delete layer", kk: "Қабатты жою", ru: "Удалить слой" },
+    "sketch.layerDeleteLast": { en: "Keep at least one layer", kk: "Кемінде бір қабат қалсын", ru: "Нужен хотя бы один слой" },
     "sketch.layerDeleteConfirm": { en: "Delete?", kk: "Жою керек пе?", ru: "Удалить?" },
     "sketch.layerAdd": { en: "New layer", kk: "Жаңа қабат", ru: "Новый слой" },
     "sketch.layerMoveUp": { en: "Move up", kk: "Жоғары жылжыту", ru: "Переместить вверх" },

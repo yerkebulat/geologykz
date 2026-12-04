@@ -665,7 +665,7 @@
         const prev = snap();
         const idx = layers.findIndex(x => String(x.id) === String(id));
         layers.splice(idx, 1);
-        if (String(activeLayer) === String(id)) activeLayer = layers[0].id;
+        if (String(activeLayer) === String(id)) activeLayer = layers[Math.min(idx, layers.length - 1)].id;
         features = features.filter(f => String(f.properties.layer) !== String(id));
         commit(prev);
         deselect();
@@ -728,8 +728,16 @@
           down.disabled = layers.indexOf(l) === layers.length - 1;
           labelEl(down, 'sketch.layerMoveDown');
           const del = mkBtn({ 'data-layer-del': String(l.id) }, ico.delete);
-          if (String(layerDeleteConfirm) === String(l.id)) { del.textContent = t('sketch.layerDeleteConfirm'); del.className += ' sketch-layer-del-confirm'; }
-          labelEl(del, 'sketch.layerDelete');
+          if (layers.length <= 1) {
+            del.disabled = true;
+            labelEl(del, 'sketch.layerDeleteLast');
+          } else if (String(layerDeleteConfirm) === String(l.id)) {
+            del.textContent = t('sketch.layerDeleteConfirm');
+            del.className += ' sketch-layer-del-confirm';
+            labelEl(del, 'sketch.layerDeleteConfirm');
+          } else {
+            labelEl(del, 'sketch.layerDelete');
+          }
           row.appendChild(up);
           row.appendChild(down);
           row.appendChild(del);
@@ -3049,7 +3057,10 @@
           paint();
           return;
         }
-        if (e.key === 'Delete' || e.key === 'Backspace') { if (selIds.length) { e.preventDefault(); deleteSelected(); return; } }
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          if (selIds.length) { e.preventDefault(); deleteSelected(); return; }
+          if (tab === 'layers' && layers.length > 1 && !textEditor) { e.preventDefault(); deleteLayer(activeLayer); return; }
+        }
         if (e.key === 'Escape') {
           if (tool === 'bezier' && bez) { e.preventDefault(); cancelBezier(); return; }
           if (selIds.length) { e.preventDefault(); cancelSelectDrag(); deselect(); return; }
