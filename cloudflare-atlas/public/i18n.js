@@ -217,6 +217,7 @@
     "sketch.dip": { en: "Dip", kk: "Құлау", ru: "Падение" },
     "tool.delete": { en: "Delete", kk: "Жою", ru: "Удалить" },
     "tool.pencil": { en: "Pencil", kk: "Қарындаш", ru: "Карандаш" },
+    "tool.bezier": { en: "Pen", kk: "Қалам", ru: "Перо" },
     "tool.eraser": { en: "Eraser", kk: "Өшіргіш", ru: "Ластик" },
     "tool.thin": { en: "Thin", kk: "Жіңішке", ru: "Тонкая" },
     "tool.thick": { en: "Thick", kk: "Жуан", ru: "Толстая" },
@@ -470,7 +471,14 @@
     "sketch.layerAdd": { en: "New layer", kk: "Жаңа қабат", ru: "Новый слой" },
     "sketch.layerMoveUp": { en: "Move up", kk: "Жоғары жылжыту", ru: "Переместить вверх" },
     "sketch.layerMoveDown": { en: "Move down", kk: "Төмен жылжыту", ru: "Переместить вниз" },
-    "sketch.layerOpacity": { en: "Opacity", kk: "Мөлдірлік", ru: "Непрозрачность" }
+    "sketch.layerOpacity": { en: "Opacity", kk: "Мөлдірлік", ru: "Непрозрачность" },
+    "sketch.fill": { en: "Fill", kk: "Бояу", ru: "Заливка" },
+    "sketch.fillNone": { en: "No fill", kk: "Бояусыз", ru: "Без заливки" },
+    "sketch.patSolid": { en: "Solid", kk: "Тұтас", ru: "Сплошная" },
+    "sketch.patDots": { en: "Dots", kk: "Нүктелер", ru: "Точки" },
+    "sketch.patHatch": { en: "Hatch", kk: "Штрих", ru: "Штриховка" },
+    "sketch.patCrosshatch": { en: "Crosshatch", kk: "Тор штрих", ru: "Перекрёстная штриховка" },
+    "sketch.patBrick": { en: "Brick", kk: "Кірпіш", ru: "Кирпич" }
   };
 
   var current = 'en';
