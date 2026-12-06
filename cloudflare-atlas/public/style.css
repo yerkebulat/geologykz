@@ -741,6 +741,10 @@ a.about-cta-primary{color:var(--paper)}
 .obs-name{margin:0 0 2px;font-size:15px;line-height:1.3;padding-right:26px}
 .obs-by{margin:0 0 10px;color:var(--muted);font-size:12px}
 .obs-dotsep{margin:0 6px}
+.obs-trbox{margin-left:6px}
+.obs-tr-note{opacity:.8}
+.obs-tr-btn{margin-left:6px;padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
+.obs-tr-line{margin-top:4px;font-size:11px;opacity:.75}
 .obs-sec{margin:10px 0 0}
 .obs-sec h3{margin:0 0 2px;font-size:11px;font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500}
 .obs-sec p{margin:0;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}

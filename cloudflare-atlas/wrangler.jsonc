@@ -55,6 +55,7 @@
       "/authors"
     ]
   },
+  "ai": { "binding": "AI" },
   "r2_buckets": [
     { "binding": "TILES", "bucket_name": "kzgeology-atlas-tiles" }
   ],
@@ -115,6 +116,7 @@
           "/authors"
         ]
       },
+      "ai": { "binding": "AI" },
       "r2_buckets": [
         { "binding": "TILES", "bucket_name": "kzgeology-atlas-tiles" }
       ],

@@ -4,6 +4,7 @@
    public/data/observations/. */
 
 import { sendNotifyEmail } from "./email.js";
+import { translateObservation, LANGS } from "./translate.js";
 
 const OBS_TYPES = new Set(["outcrop", "pit", "ore", "waste", "fault", "contact", "fold", "core", "other"]);
 const OBS_COLORS = {
@@ -67,6 +68,41 @@ export function parsePhotoCaptions(form, n) {
     out.push(sanitizeCaption(raw));
   }
   return out;
+}
+
+export function cleanI18n(o, max) {
+  if (!o || typeof o !== "object") return null;
+  const out = {};
+  for (const l of LANGS) {
+    const v = String(o[l] == null ? "" : o[l])
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+      .trim()
+      .slice(0, max);
+    if (!v) return null;
+    out[l] = v;
+  }
+  return out;
+}
+
+/* Translation payload for a pending place: { src, name_i18n, obs_i18n, interp_i18n, cap_i18n[] }. */
+export async function translatePlace(env, place) {
+  return translateObservation(env, {
+    name: place.name,
+    obs: place.observations,
+    interp: place.interpretation || "",
+    caps: (place.photos || []).filter((p) => p && p.name).map((p) => sanitizeCaption(p.cap)),
+  });
+}
+
+export function cleanTranslation(tr) {
+  if (!tr || typeof tr !== "object") return null;
+  return {
+    src: tr.src && typeof tr.src === "object" ? tr.src : null,
+    name_i18n: cleanI18n(tr.name_i18n, 200),
+    obs_i18n: cleanI18n(tr.obs_i18n, 6000),
+    interp_i18n: cleanI18n(tr.interp_i18n, 6000),
+    cap_i18n: Array.isArray(tr.cap_i18n) ? tr.cap_i18n.map((c) => cleanI18n(c, 200)) : [],
+  };
 }
 
 async function listPrefix(env, prefix) {
@@ -285,33 +321,58 @@ async function pendingPhoto(request, env, opts) {
   });
 }
 
-async function readId(request) {
+async function readBody(request) {
   const ct = request.headers.get("content-type") || "";
   if (ct.includes("application/json")) {
     try {
-      return String((await request.json()).id || "");
+      const j = await request.json();
+      return j && typeof j === "object" ? j : {};
     } catch (e) {
-      return "";
+      return {};
     }
   }
   try {
     const f = await request.formData();
-    return String(f.get("id") || "");
+    return { id: String(f.get("id") || "") };
   } catch (e) {
-    return "";
+    return {};
   }
 }
 
-async function approve(request, env, opts) {
+async function readId(request) {
+  return String((await readBody(request)).id || "");
+}
+
+async function translateEndpoint(request, env, opts) {
   const { jsonRes, headersOut } = opts;
   const id = (await readId(request)).trim();
   if (!/^[A-Za-z0-9_-]{6,40}$/.test(id)) return jsonRes(400, { ok: false, error: "Bad id" }, headersOut);
   const place = await readPlace(env, id);
   if (!place) return jsonRes(404, { ok: false, error: "Not found" }, headersOut);
+  const tr = await translatePlace(env, place);
+  if (!tr) return jsonRes(502, { ok: false, error: "Translation failed" }, headersOut);
+  return jsonRes(200, { ok: true, tr }, headersOut);
+}
+
+async function approve(request, env, opts) {
+  const { jsonRes, headersOut } = opts;
+  const body = await readBody(request);
+  const id = String(body.id || "").trim();
+  if (!/^[A-Za-z0-9_-]{6,40}$/.test(id)) return jsonRes(400, { ok: false, error: "Bad id" }, headersOut);
+  const place = await readPlace(env, id);
+  if (!place) return jsonRes(404, { ok: false, error: "Not found" }, headersOut);
+
+  // Edited translations from the review page win; otherwise try the model. Approval never fails on this.
+  let tr = cleanTranslation(body.tr);
+  if (!tr) {
+    try { tr = cleanTranslation(await translatePlace(env, place)); } catch (e) { tr = null; }
+  }
 
   const publicPhotos = [];
+  let capIdx = 0;
   for (const p of place.photos || []) {
     if (!p || !p.name) continue;
+    const myCap = capIdx++;
     const obj = await env.TILES.get(PENDING_PREFIX + id + "/" + p.name);
     if (!obj) continue;
     const pubKey = PUBLIC_PHOTO_PREFIX + id + "/" + p.name;
@@ -323,6 +384,8 @@ async function approve(request, env, opts) {
     };
     const cap = sanitizeCaption(p.cap);
     if (cap) pub.cap = cap;
+    const capTr = tr && tr.cap_i18n && tr.cap_i18n[myCap];
+    if (cap && capTr) pub.cap_i18n = capTr;
     publicPhotos.push(pub);
   }
 
@@ -341,6 +404,13 @@ async function approve(request, env, opts) {
       c: OBS_COLORS[place.typ] || "#1A1A1A",
     },
   };
+  if (tr) {
+    const pr = feature.properties;
+    if (tr.name_i18n) pr.n_i18n = tr.name_i18n;
+    if (tr.obs_i18n) pr.obs_i18n = tr.obs_i18n;
+    if (tr.interp_i18n && pr.interp) pr.interp_i18n = tr.interp_i18n;
+    if (tr.src) pr.src = tr.src;
+  }
 
   let catalog = { type: "FeatureCollection", features: [] };
   try {
@@ -392,6 +462,10 @@ button{font:inherit;font-size:13px;padding:7px 14px;border-radius:9px;border:1px
 .approve{border-color:#1c1917;background:#1c1917;color:#fff}
 .reject{border-color:#b91c1c;color:#b91c1c}
 button:disabled{opacity:.5;cursor:default}
+.tr{margin:12px 0 0;border-top:1px solid #e7e5e4;padding-top:10px}
+.tr .tl{display:flex;gap:6px;align-items:flex-start;margin:3px 0}
+.tr .lg{width:22px;flex:none;font-size:11px;color:#78716c;text-transform:uppercase;padding-top:7px}
+.tr textarea{flex:1;font:inherit;font-size:13px;padding:6px 8px;border:1px solid #e7e5e4;border-radius:8px;resize:vertical;min-height:34px}
 .err{color:#b91c1c;font-size:13px;margin:8px 0 0}
 .empty{color:#78716c}
 .lb{position:fixed;inset:0;background:rgba(20,18,16,.82);z-index:50}
@@ -430,25 +504,65 @@ button:disabled{opacity:.5;cursor:default}
           (p.interpretation?'<div class="field"><div class="label">Interpretation</div><div class="body interp">'+esc(p.interpretation)+'</div></div>':'')+
           (p.contact?'<div class="field"><div class="label">Contact</div><div class="body">'+esc(p.contact)+'</div></div>':'')+
           (photos?'<div class="photos">'+photos+'</div>':'')+
-          '<div class="actions"><button class="approve" data-act="approve">Approve</button><button class="reject" data-act="reject">Reject</button></div>'+
+          '<div class="tr" hidden></div>'+
+          '<div class="actions"><button data-act="translate">Translate</button><button class="approve" data-act="approve">Approve</button><button class="reject" data-act="reject">Reject</button></div>'+
           '<p class="err" hidden></p>'+
         '</div>';
       }).join('');
     }).catch(function(){list.innerHTML='<p class="err">Could not load pending places.</p>';});
   }
-  function act(id,action,btn,errEl){
+  function act(id,action,btn,errEl,extra){
     btn.disabled=true;
-    fetch('/__obs/'+action,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id})})
+    var payload={id:id};if(extra)payload.tr=extra;
+    fetch('/__obs/'+action,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
       .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j};});})
       .then(function(res){
         if(res.ok&&res.j&&res.j.ok){load();return;}
         errEl.hidden=false;errEl.textContent=(res.j&&res.j.error)||'Failed.';btn.disabled=false;
       }).catch(function(){errEl.hidden=false;errEl.textContent='Failed.';btn.disabled=false;});
   }
+  var LG=['en','ru','kk'];
+  function trField(label,f,idx,obj){
+    var h='<div class="field"><div class="label">'+esc(label)+'</div>';
+    LG.forEach(function(l){
+      h+='<div class="tl"><span class="lg">'+l+'</span><textarea rows="'+(String((obj&&obj[l])||'').length>140?5:1)+'" data-f="'+f+'"'+(idx==null?'':' data-i="'+idx+'"')+' data-l="'+l+'">'+esc(obj&&obj[l])+'</textarea></div>';
+    });
+    return h+'</div>';
+  }
+  function showTr(place,tr){
+    var box=place.querySelector('.tr');
+    box.dataset.src=JSON.stringify(tr.src||{});
+    var h=trField('Name','name_i18n',null,tr.name_i18n)+trField('Observations','obs_i18n',null,tr.obs_i18n);
+    if(tr.interp_i18n)h+=trField('Interpretation','interp_i18n',null,tr.interp_i18n);
+    (tr.cap_i18n||[]).forEach(function(c,i){if(c)h+=trField('Caption '+(i+1),'cap_i18n',i,c);});
+    box.innerHTML=h;box.hidden=false;
+  }
+  function readTr(place){
+    var box=place.querySelector('.tr');if(!box||box.hidden)return null;
+    var tr={src:{},name_i18n:{},obs_i18n:{},interp_i18n:{},cap_i18n:[]};
+    try{tr.src=JSON.parse(box.dataset.src||'{}');}catch(e){}
+    box.querySelectorAll('textarea').forEach(function(t){
+      var f=t.getAttribute('data-f'),l=t.getAttribute('data-l'),i=t.getAttribute('data-i');
+      if(i!=null){i=Number(i);tr.cap_i18n[i]=tr.cap_i18n[i]||{};tr.cap_i18n[i][l]=t.value;}else{tr[f][l]=t.value;}
+    });
+    return tr;
+  }
+  function doTranslate(id,btn,errEl,place){
+    btn.disabled=true;btn.textContent='Translating...';errEl.hidden=true;
+    fetch('/__obs/translate',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id})})
+      .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j};});})
+      .then(function(res){
+        btn.disabled=false;btn.textContent='Translate';
+        if(res.ok&&res.j&&res.j.tr){showTr(place,res.j.tr);return;}
+        errEl.hidden=false;errEl.textContent=(res.j&&res.j.error)||'Failed.';
+      }).catch(function(){btn.disabled=false;btn.textContent='Translate';errEl.hidden=false;errEl.textContent='Failed.';});
+  }
   list.addEventListener('click',function(e){
     var b=e.target.closest('button[data-act]');if(!b)return;
     var place=b.closest('.place');var errEl=place.querySelector('.err');
-    act(place.getAttribute('data-id'),b.getAttribute('data-act'),b,errEl);
+    var a=b.getAttribute('data-act'),id=place.getAttribute('data-id');
+    if(a==='translate'){doTranslate(id,b,errEl,place);return;}
+    act(id,a,b,errEl,a==='approve'?readTr(place):null);
   });
   list.addEventListener('click',function(e){
     var img=e.target.closest('img[data-photo]');if(!img)return;
@@ -556,6 +670,13 @@ export async function handleObs(request, env, ctx, opts) {
     if (!session) return opts.deny(401, "Unauthorized");
     if (method !== "POST") return opts.deny(405, "Method not allowed");
     return approve(request, env, opts);
+  }
+
+  if (path === "/__obs/translate") {
+    if (!isAtlas) return opts.deny(404, "Not found");
+    if (!session) return opts.deny(401, "Unauthorized");
+    if (method !== "POST") return opts.deny(405, "Method not allowed");
+    return translateEndpoint(request, env, opts);
   }
 
   if (path === "/__obs/reject") {

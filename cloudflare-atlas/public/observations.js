@@ -63,6 +63,29 @@
     function hasAnyCap(photos) {
       return (photos || []).some(function (ph) { return capOf(ph).trim(); });
     }
+    // Auto-translated text: show it in the site language, keep the original one tap away.
+    var showOrig = {};
+    function curLang() {
+      return global.atlasI18n && global.atlasI18n.lang ? global.atlasI18n.lang() : "en";
+    }
+    function trText(orig, tr, id) {
+      orig = orig == null ? "" : String(orig);
+      var l = curLang();
+      var v = !showOrig[id] && tr && typeof tr[l] === "string" && tr[l].trim() ? tr[l] : orig;
+      return { text: v, changed: !showOrig[id] && v !== orig, translatable: !!(tr && typeof tr[l] === "string" && tr[l].trim() && tr[l] !== orig) };
+    }
+    function featTexts(p) {
+      var id = p.id;
+      var n = trText(p.n, p.n_i18n, id), o = trText(p.obs, p.obs_i18n, id), i = trText(p.interp, p.interp_i18n, id);
+      var hasTr = n.translatable || o.translatable || i.translatable;
+      (p.photos || []).forEach(function (ph) { if (trText(ph.cap, ph.cap_i18n, id).translatable) hasTr = true; });
+      return { n: n.text, obs: o.text, interp: i.text, hasTr: hasTr };
+    }
+    function trNoteHtml(id, hasTr) {
+      if (!hasTr) return "";
+      return '<span class="obs-tr-note">' + esc(t("obs.autoTranslated")) + '</span>' +
+        '<button type="button" class="obs-tr-btn" data-obs-orig="' + esc(id) + '">' + esc(showOrig[id] ? t("obs.showTranslation") : t("obs.showOriginal")) + "</button>";
+    }
 
     var on = false;
     var built = false;
@@ -81,6 +104,7 @@
     var pickingHint = null;
     var lightbox = null;
     var lbPhotos = [];
+    var lbId = "";
     var lbIdx = 0;
     var lbScale = 1, lbTx = 0, lbTy = 0;
     var lbPointers = {}, lbPinch = null, lbLastTap = 0;
@@ -381,6 +405,7 @@
       var photos = Array.isArray(p.photos) ? p.photos : [];
       var date = "";
       try { date = new Date(p.at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }); } catch (e) { date = String(p.at || ""); }
+      var tx = featTexts(p);
       var first = photos.length ? photos[0].src : "";
       var dots = photos.length > 1 ? photos.map(function (ph, i) {
         return '<span class="obs-dot' + (i === 0 ? " on" : "") + '" data-dot="' + i + '"></span>';
@@ -395,10 +420,10 @@
         (hasAnyCap(photos) ? '<button type="button" class="obs-cap-hint" data-i18n-title="obs.captionsHint" data-i18n-aria="obs.captionsHint" title="Captions in full screen" aria-label="Captions in full screen">' +
           '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M5 6.5h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-6.2L8 20.5v-3H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z"/></svg></button>' : "") +
         "</div>" +
-        '<h2 class="obs-name">' + esc(p.n || "") + "</h2>" +
-        '<p class="obs-by"><span data-i18n="obs.addedBy"></span> ' + esc(p.by || "") + '<span class="obs-dotsep">&middot;</span>' + esc(date) + "</p>" +
-        '<div class="obs-sec"><h3 data-i18n="obs.step3"></h3><p class="obs-obs">' + esc(p.obs || "") + "</p></div>" +
-        (p.interp ? '<div class="obs-sec obs-interp"><h3 data-i18n="obs.step4"></h3><p class="obs-interp-text">' + esc(p.interp) + "</p></div>" : "") +
+        '<h2 class="obs-name">' + esc(tx.n) + "</h2>" +
+        '<p class="obs-by"><span data-i18n="obs.addedBy"></span> ' + esc(p.by || "") + '<span class="obs-dotsep">&middot;</span>' + esc(date) + '<span class="obs-trbox">' + trNoteHtml(p.id, tx.hasTr) + "</span></p>" +
+        '<div class="obs-sec"><h3 data-i18n="obs.step3"></h3><p class="obs-obs">' + esc(tx.obs) + "</p></div>" +
+        (p.interp ? '<div class="obs-sec obs-interp"><h3 data-i18n="obs.step4"></h3><p class="obs-interp-text">' + esc(tx.interp) + "</p></div>" : "") +
         "</div>";
     }
     function renderViewer() {
@@ -412,6 +437,28 @@
       el.hidden = false;
       if (global.atlasI18n && global.atlasI18n.apply) global.atlasI18n.apply(el);
       el.querySelectorAll(".obs-card").forEach(bindPhotoSwipe);
+    }
+    function toggleOrig(id) {
+      showOrig[id] = !showOrig[id];
+      var f = featureById(id);
+      if (!f) return;
+      var tx = featTexts(f.properties || {});
+      if (viewer) {
+        var card = viewer.querySelector('.obs-card[data-id="' + id + '"]');
+        if (card) {
+          var setT = function (sel, v) { var el = card.querySelector(sel); if (el) el.textContent = v; };
+          setT(".obs-name", tx.n); setT(".obs-obs", tx.obs); setT(".obs-interp-text", tx.interp);
+          var box = card.querySelector(".obs-trbox");
+          if (box) box.innerHTML = trNoteHtml(id, tx.hasTr);
+        }
+      }
+      if (lightbox && !lightbox.hidden && lbId === id) lbRender();
+    }
+    if (global.atlasI18n && global.atlasI18n.onChange) {
+      global.atlasI18n.onChange(function () {
+        if (openIds.length) renderViewer();
+        if (lightbox && !lightbox.hidden) lbRender();
+      });
     }
     function bindPhotoSwipe(card) {
       var img = card.querySelector(".obs-img");
@@ -521,9 +568,18 @@
       dotsEl.innerHTML = lbPhotos.length > 1 ? lbPhotos.map(function (ph, i) {
         return '<span class="obs-lightbox-dot' + (i === lbIdx ? " on" : "") + '" data-lb-dot="' + i + '"></span>';
       }).join("") : "";
-      var cap = capOf(photo).trim();
+      var capT = trText(capOf(photo), photo.cap_i18n, lbId);
+      var cap = capT.text.trim();
       if (capEl) {
-        if (cap) { capEl.hidden = false; capEl.textContent = cap; }
+        if (cap) {
+          capEl.hidden = false; capEl.textContent = cap;
+          if (capT.translatable || showOrig[lbId]) {
+            var nb = document.createElement("div");
+            nb.className = "obs-tr-line";
+            nb.innerHTML = trNoteHtml(lbId, true);
+            capEl.appendChild(nb);
+          }
+        }
         else { capEl.hidden = true; capEl.textContent = ""; }
       }
       if (countEl) countEl.textContent = (lbIdx + 1) + " / " + lbPhotos.length;
@@ -541,6 +597,7 @@
       var photos = (f && f.properties && f.properties.photos) || [];
       if (!photos.length) return;
       lbPhotos = photos;
+      lbId = f.properties.id;
       lbIdx = Math.max(0, Math.min(photos.length - 1, idx || 0));
       ensureLightbox();
       lbRender();
@@ -1018,6 +1075,8 @@
           openAdd();
           return;
         }
+        var og = e.target.closest("[data-obs-orig]");
+        if (og) { toggleOrig(og.getAttribute("data-obs-orig")); return; }
         var x = e.target.closest("[data-obs-close]");
         if (x) {
           var card = x.closest(".obs-card");
