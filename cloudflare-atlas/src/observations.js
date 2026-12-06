@@ -365,7 +365,12 @@ async function approve(request, env, opts) {
   // Edited translations from the review page win; otherwise try the model. Approval never fails on this.
   let tr = cleanTranslation(body.tr);
   if (!tr) {
-    try { tr = cleanTranslation(await translatePlace(env, place)); } catch (e) { tr = null; }
+    try {
+      tr = cleanTranslation(await Promise.race([
+        translatePlace(env, place),
+        new Promise((r) => setTimeout(() => r(null), 50000)),
+      ]));
+    } catch (e) { tr = null; }
   }
 
   const publicPhotos = [];
@@ -512,14 +517,14 @@ button:disabled{opacity:.5;cursor:default}
     }).catch(function(){list.innerHTML='<p class="err">Could not load pending places.</p>';});
   }
   function act(id,action,btn,errEl,extra){
-    btn.disabled=true;
+    btn.disabled=true;errEl.hidden=true;if(action==='approve'){btn.textContent=extra?'Publishing...':'Translating and publishing, up to a minute...';}
     var payload={id:id};if(extra)payload.tr=extra;
     fetch('/__obs/'+action,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
-      .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j};});})
+      .then(function(r){return r.json().catch(function(){return {error:'Server error'};}).then(function(j){return {ok:r.ok,status:r.status,j:j};});})
       .then(function(res){
         if(res.ok&&res.j&&res.j.ok){load();return;}
-        errEl.hidden=false;errEl.textContent=(res.j&&res.j.error)||'Failed.';btn.disabled=false;
-      }).catch(function(){errEl.hidden=false;errEl.textContent='Failed.';btn.disabled=false;});
+        errEl.hidden=false;errEl.textContent=((res.j&&res.j.error)||'Failed.')+' ('+res.status+')';btn.disabled=false;if(action==='approve')btn.textContent='Approve';
+      }).catch(function(e){errEl.hidden=false;errEl.textContent='Failed: '+(e&&e.message||'network');btn.disabled=false;if(action==='approve')btn.textContent='Approve';});
   }
   var LG=['en','ru','kk'];
   function trField(label,f,idx,obj){
@@ -548,14 +553,14 @@ button:disabled{opacity:.5;cursor:default}
     return tr;
   }
   function doTranslate(id,btn,errEl,place){
-    btn.disabled=true;btn.textContent='Translating...';errEl.hidden=true;
+    btn.disabled=true;errEl.hidden=true;var t0=Date.now();btn.textContent='Translating... 0s';var tk=setInterval(function(){btn.textContent='Translating... '+Math.round((Date.now()-t0)/1000)+'s';},1000);
     fetch('/__obs/translate',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id})})
-      .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j};});})
+      .then(function(r){return r.json().catch(function(){return {error:'Server error'};}).then(function(j){return {ok:r.ok,status:r.status,j:j};});})
       .then(function(res){
-        btn.disabled=false;btn.textContent='Translate';
+        clearInterval(tk);btn.disabled=false;btn.textContent='Translate';
         if(res.ok&&res.j&&res.j.tr){showTr(place,res.j.tr);return;}
-        errEl.hidden=false;errEl.textContent=(res.j&&res.j.error)||'Failed.';
-      }).catch(function(){btn.disabled=false;btn.textContent='Translate';errEl.hidden=false;errEl.textContent='Failed.';});
+        errEl.hidden=false;errEl.textContent=((res.j&&res.j.error)||'Failed.')+' ('+res.status+')';
+      }).catch(function(e){clearInterval(tk);btn.disabled=false;btn.textContent='Translate';errEl.hidden=false;errEl.textContent='Failed: '+(e&&e.message||'network');});
   }
   list.addEventListener('click',function(e){
     var b=e.target.closest('button[data-act]');if(!b)return;

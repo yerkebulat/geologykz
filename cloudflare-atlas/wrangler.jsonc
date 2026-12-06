@@ -8,7 +8,7 @@
   "preview_urls": false,
   "observability": {
     "enabled": true,
-    "logs": { "enabled": true, "invocation_logs": true, "head_sampling_rate": 0.1 }
+    "logs": { "enabled": true, "invocation_logs": true, "head_sampling_rate": 1 }
   },
   "vars": {
     "SITE_MODE": "public",
@@ -69,7 +69,7 @@
       "preview_urls": false,
       "observability": {
         "enabled": true,
-        "logs": { "enabled": true, "invocation_logs": true, "head_sampling_rate": 0.1 }
+        "logs": { "enabled": true, "invocation_logs": true, "head_sampling_rate": 1 }
       },
       "vars": {
         "SITE_MODE": "atlas",
