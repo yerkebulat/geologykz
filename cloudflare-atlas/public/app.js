@@ -415,13 +415,26 @@
     const ls = map.getStyle().layers || [];
     const l = ls.find(x => x.type === 'symbol'); return l && l.id;
   }
+  function ovLabelField() {
+    const lang = I18N.lang ? I18N.lang() : 'en';
+    if (lang === 'ru') return ['coalesce', ['get', 'n_ru'], ['get', 'n']];
+    if (lang === 'kk') return ['coalesce', ['get', 'n_kk'], ['get', 'n']];
+    return ['get', 'n'];
+  }
+  function setOverlayLabels() {
+    const field = ovLabelField();
+    styleLayers().forEach(l => {
+      if (!l.id || l.type !== 'symbol' || !/-lb$/.test(l.id)) return;
+      try { map.setLayoutProperty(l.id, 'text-field', field); } catch (e) {}
+    });
+  }
   function ovLayerIds() { return (map.getStyle().layers || []).map(l => l.id).filter(id => id.startsWith('atlas-ov-')); }
   function ovLayerId(m) { return 'atlas-ov-' + m.id; }
   function overlayFromLayerId(lid) {
     if (!lid || lid.indexOf('atlas-ov-') !== 0) return null;
     const rest = lid.slice(9);
     if (ovs[rest]) return ovs[rest];
-    return ovs[rest.replace(/-(ol|halo|dash|dot|cl|cn|ln|s-\d+)$/, '')] || null;
+    return ovs[rest.replace(/-(ol|halo|dash|dot|cl|cn|ln|lb|s-\d+)$/, '')] || null;
   }
   function ovLayers() { return Object.values(ovs).filter(m => ovOn.has(m.id) && map.getLayer(ovLayerId(m))).map(ovLayerId); }
   // Click selection highlight, drawn above licenses so the chosen feature stays obvious.
@@ -832,6 +845,7 @@
       keyLayers(k).forEach(lid => {
         const lyr = map.getLayer(lid);
         if (!lyr || !queryable[lyr.type]) return;
+        if (/-lb$/.test(lid)) return;
         layerKey.set(lid, k);
       });
     });
@@ -1098,6 +1112,26 @@
           'line-opacity': 0.9 } }, before);
       map.addLayer({ id: lid + '-ln', type: 'line', source: lid, filter: line,
         paint: { 'line-color': ['get', 'c'], 'line-width': lw } }, before);
+      if (m.labels) {
+        map.addLayer({
+          id: lid + '-lb', type: 'symbol', source: lid, minzoom: 4,
+          filter: poly,
+          layout: {
+            'text-field': ovLabelField(),
+            'text-font': ['Noto Sans Regular'],
+            'text-size': ['interpolate', ['linear'], ['zoom'], 4, 10, 7, 13],
+            'text-max-width': 8,
+            'text-padding': 3,
+            'text-optional': true
+          },
+          paint: {
+            'text-color': '#3d3226',
+            'text-halo-color': 'rgba(255,255,255,0.9)',
+            'text-halo-width': 1.4
+          },
+          metadata: { 'atlas:band': 'label' }
+        });
+      }
     }
     if (isBar) {
       const cap = { 'line-cap': 'round', 'line-join': 'round' };
@@ -1141,7 +1175,7 @@
     const m = ovs[id]; if (!m) return;
     const lid = ovLayerId(m);
     barSyncs.delete(id);
-    [lid + '-cn', lid + '-cl', lid + '-dash', lid + '-ol', lid + '-ln', lid + '-halo', lid + '-dot', lid].forEach(x => { if (map.getLayer(x)) map.removeLayer(x); });
+    [lid + '-cn', lid + '-cl', lid + '-dash', lid + '-ol', lid + '-ln', lid + '-lb', lid + '-halo', lid + '-dot', lid].forEach(x => { if (map.getLayer(x)) map.removeLayer(x); });
     if (map.getSource(lid + '-dot')) map.removeSource(lid + '-dot');
     if (map.getSource(lid)) map.removeSource(lid);
     (Array.isArray(m.files) ? m.files : []).forEach((p, i) => { const x = lid + '-s-' + i; if (map.getLayer(x)) map.removeLayer(x); if (map.getSource(x)) map.removeSource(x); });
@@ -4628,6 +4662,7 @@
     syncList();
     renderActive();
     renderLegend();
+    if (typeof setOverlayLabels === 'function') setOverlayLabels();
     if (typeof gridOn !== 'undefined' && gridOn) gridUpdate();
     if (window.atlasMeasure && window.atlasMeasure.redraw) window.atlasMeasure.redraw();
   }

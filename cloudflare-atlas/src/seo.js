@@ -8,7 +8,7 @@ import { GEOLOGY_PATH, geologyBody, geologyCopy } from "./geology.js";
 export const SITE = "https://kzgeology.com";
 const LANGS = ["en", "ru", "kk"];
 const OG_IMAGE = SITE + "/og.png";
-const SEO_V = "23"; // bump to drop cached pages after a template change
+const SEO_V = "24"; // bump to drop cached pages after a template change
 const SPA_PATHS = ["/", "/about", "/about/made", "/about/geology", "/about/maps", "/sources", "/contribute", "/open-source", "/authors"];
 const SITEMAP_SPA_PATHS = SPA_PATHS.filter((p) => p !== "/about/geology" && p !== "/about/maps");
 const LOCALE = { en: "en_US", ru: "ru_RU", kk: "kk_KZ" };
@@ -68,6 +68,11 @@ const T = {
     en: "{title}: a layer in the {group} group on the kzgeology map. Source: {cite}.",
     ru: "{title}: слой группы «{group}» на карте kzgeology. Источник: {cite}.",
     kk: "{title}: kzgeology картасындағы «{group}» тобының қабаты. Дереккөз: {cite}.",
+  },
+  layerDescNoCite: {
+    en: "{title}: a layer in the {group} group on the kzgeology map.",
+    ru: "{title}: слой группы «{group}» на карте kzgeology.",
+    kk: "{title}: kzgeology картасындағы «{group}» тобының қабаты.",
   },
   sheetTitle: { en: "Geological sheet {id}, 1:200,000", ru: "Геологический лист {id}, 1:200 000", kk: "{id} геологиялық карта парағы, 1:200 000" },
   yearPart: { en: ", {y}", ru: ", {y} год", kk: ", {y} жыл" },
@@ -540,7 +545,7 @@ function layerPage(m, lang, S) {
     : m.cite || "";
   const citeShort = bespalov ? tr("bespalovShort", lang) : String(m.cite || "").replace(/[ .]+$/, "");
   const ext = extentText(m.bbox, lang);
-  const desc = trim(tr("layerDesc", lang, { title, group: gname, cite: citeShort }) + (ext ? tr("extentPart", lang, { ext: ext.replace(/\.$/, "") }) : ""), 260);
+  const desc = trim((citeShort ? tr("layerDesc", lang, { title, group: gname, cite: citeShort }) : tr("layerDescNoCite", lang, { title, group: gname })) + (ext ? tr("extentPart", lang, { ext: ext.replace(/\.$/, "") }) : ""), 260);
   const hash = viewHash(m.bbox) + (m.overlay ? "&ov=" + encodeURIComponent(m.id) : "&m=" + encodeURIComponent(m.id) + "&ov=");
   const deep = `${prefix(lang)}/#${hash}`;
   const legend = (m.legend || []).filter((x) => x && (x.l || x.l_ru || x.l_kk));
