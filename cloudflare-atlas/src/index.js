@@ -308,8 +308,20 @@ function basemapPathAllowed(rel) {
   return /^(styles\/|planet(?:\/|$)|fonts\/|sprites\/|natural_earth\/)/.test(p);
 }
 
+function encodePathSegments(rel) {
+  return String(rel || "")
+    .split("/")
+    .map((seg) => {
+      try { seg = decodeURIComponent(seg); } catch (e) {}
+      return encodeURIComponent(seg);
+    })
+    .join("/");
+}
+
 function rewriteOfmUrls(text, origin) {
-  return String(text).replace(/https:\/\/tiles\.openfreemap\.org/g, origin + "/basemap");
+  let out = String(text).replace(/https:\/\/tiles\.openfreemap\.org/g, origin + "/basemap");
+  // Query busts font 404s that the first proxy deploy may have cached.
+  return out.replace(/(\/basemap\/fonts\/\{fontstack\}\/\{range\}\.pbf)/g, "$1?v=2");
 }
 
 async function handleBasemap(request, env, headersOut) {
@@ -319,7 +331,8 @@ async function handleBasemap(request, env, headersOut) {
   const url = new URL(request.url);
   const relPath = url.pathname.slice("/basemap/".length);
   if (!basemapPathAllowed(relPath)) return deny(404, "Not found");
-  const upstream = OFM_ORIGIN + "/" + relPath.split("/").map(encodeURIComponent).join("/") + url.search;
+  const upstream = OFM_ORIGIN + "/" + encodePathSegments(relPath) + url.search;
+  const ttl = relPath === "planet" || relPath.startsWith("styles/") ? 3600 : 604800;
   let res;
   try {
     res = await fetch(upstream, {
@@ -330,7 +343,7 @@ async function handleBasemap(request, env, headersOut) {
       },
       cf: {
         cacheEverything: true,
-        cacheTtl: relPath === "planet" || relPath.startsWith("styles/") ? 3600 : 604800,
+        cacheTtlByStatus: { "200-299": ttl, "300-399": 0, "400-599": 0 },
       },
     });
   } catch (e) {
@@ -339,7 +352,7 @@ async function handleBasemap(request, env, headersOut) {
   const ct = res.headers.get("content-type") || "";
   const isJson = ct.includes("json") || relPath === "planet" || relPath.startsWith("styles/");
   const h = new Headers(headersOut);
-  h.set("Cache-Control", isJson ? "public, max-age=3600" : "public, max-age=604800");
+  h.set("Cache-Control", res.ok ? (isJson ? "public, max-age=3600" : "public, max-age=604800") : "no-store");
   if (ct) h.set("Content-Type", ct);
   const copy = ["etag", "last-modified"];
   for (const k of copy) {

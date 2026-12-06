@@ -126,7 +126,7 @@
   }
 
   const OFM_HOST = 'https://tiles.openfreemap.org';
-  const BASEMAP_STYLE = '/basemap/styles/positron';
+  const BASEMAP_STYLE = '/basemap/styles/positron?v=2';
   function basemapRequest(url) {
     if (url && url.indexOf(OFM_HOST) === 0) return { url: '/basemap' + url.slice(OFM_HOST.length) };
     return { url };
