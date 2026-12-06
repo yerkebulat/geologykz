@@ -51,7 +51,7 @@
   var ALL_LAYERS = [CL_COUNT, CL, SYM, BADGE, THUMB];
 
   var MAX_PHOTOS = 20;
-  var MAX_PHOTO_BYTES = 25 * 1024 * 1024;
+  var MAX_PHOTO_BYTES = 60 * 1024 * 1024;
 
   function initAtlasObs(map, opts) {
     var t = opts.t || function (k) { return k; };
@@ -932,10 +932,21 @@
           ctx.drawImage(img, 0, 0, w, h);
           var mime = "image/jpeg";
           try { if (canvas.toDataURL("image/webp").indexOf("data:image/webp") === 0) mime = "image/webp"; } catch (e) {}
-          canvas.toBlob(function (blob) {
-            if (blob) resolve({ blob: blob, w: w, h: h, type: mime });
-            else reject(new Error("compress"));
-          }, mime, 0.82);
+          var LIMIT = 4.8 * 1024 * 1024;
+          var q = 0.82;
+          var tryEncode = function () {
+            canvas.toBlob(function (blob) {
+              if (!blob) { reject(new Error("compress")); return; }
+              if (blob.size <= LIMIT) { resolve({ blob: blob, w: canvas.width, h: canvas.height, type: mime }); return; }
+              if (q > 0.5) { q -= 0.1; tryEncode(); return; }
+              if (canvas.width < 600) { reject(new Error("compress")); return; }
+              var c2 = document.createElement("canvas");
+              c2.width = Math.round(canvas.width * 0.8); c2.height = Math.round(canvas.height * 0.8);
+              c2.getContext("2d").drawImage(canvas, 0, 0, c2.width, c2.height);
+              canvas = c2; q = 0.82; tryEncode();
+            }, mime, q);
+          };
+          tryEncode();
         };
         img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("bad image")); };
         img.src = url;
