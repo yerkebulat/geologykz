@@ -238,7 +238,7 @@ function contentType(key) {
   if (name.endsWith(".css")) return "text/css; charset=utf-8";
   if (name.endsWith(".js") || name.endsWith(".mjs")) return "text/javascript; charset=utf-8";
   if (name.endsWith(".json.gz")) return "application/json";
-  if (name.endsWith(".json")) return "application/json; charset=utf-8";
+  if (name.endsWith(".json") || name.endsWith(".geojson")) return "application/json; charset=utf-8";
   if (name.endsWith(".pmtiles")) return "application/vnd.pmtiles";
   if (name.endsWith(".webp")) return "image/webp";
   if (name.endsWith(".ico")) return "image/x-icon";
@@ -297,6 +297,65 @@ async function rateLimit(request, env, bucket, limit = 180, windowSec = 60) {
   return true;
 }
 
+
+
+const OFM_ORIGIN = "https://tiles.openfreemap.org";
+const BASEMAP_RATE_LIMIT = 2000;
+
+function basemapPathAllowed(rel) {
+  const p = String(rel || "").replace(/^\/+/, "");
+  if (!p || p.includes("..") || p.includes("\\") || p.includes("://")) return false;
+  return /^(styles\/|planet(?:\/|$)|fonts\/|sprites\/|natural_earth\/)/.test(p);
+}
+
+function rewriteOfmUrls(text, origin) {
+  return String(text).replace(/https:\/\/tiles\.openfreemap\.org/g, origin + "/basemap");
+}
+
+async function handleBasemap(request, env, headersOut) {
+  if (request.method !== "GET" && request.method !== "HEAD") return deny(405, "Method not allowed");
+  if (!refererAllowed(request, env)) return deny(403, "Forbidden");
+  if (!(await rateLimit(request, env, "basemap", BASEMAP_RATE_LIMIT))) return deny(429, "Too many requests");
+  const url = new URL(request.url);
+  const relPath = url.pathname.slice("/basemap/".length);
+  if (!basemapPathAllowed(relPath)) return deny(404, "Not found");
+  const upstream = OFM_ORIGIN + "/" + relPath.split("/").map(encodeURIComponent).join("/") + url.search;
+  let res;
+  try {
+    res = await fetch(upstream, {
+      method: "GET",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; kzgeology/1.0; +https://kzgeology.com)",
+        Accept: request.headers.get("Accept") || "*/*",
+      },
+      cf: {
+        cacheEverything: true,
+        cacheTtl: relPath === "planet" || relPath.startsWith("styles/") ? 3600 : 604800,
+      },
+    });
+  } catch (e) {
+    return deny(502, "Basemap upstream error");
+  }
+  const ct = res.headers.get("content-type") || "";
+  const isJson = ct.includes("json") || relPath === "planet" || relPath.startsWith("styles/");
+  const h = new Headers(headersOut);
+  h.set("Cache-Control", isJson ? "public, max-age=3600" : "public, max-age=604800");
+  if (ct) h.set("Content-Type", ct);
+  const copy = ["etag", "last-modified"];
+  for (const k of copy) {
+    const v = res.headers.get(k);
+    if (v) h.set(k, v);
+  }
+  if (isJson && res.ok) {
+    const body = rewriteOfmUrls(await res.text(), url.origin);
+    h.delete("Content-Length");
+    return new Response(request.method === "HEAD" ? null : body, { status: res.status, headers: h });
+  }
+  if (request.method === "HEAD") {
+    return new Response(null, { status: res.status, headers: h });
+  }
+  return new Response(res.body, { status: res.status, headers: h });
+}
 
 async function serveR2(env, key, request, indexable, typeKey = key) {
   const k = String(key || "").replace(/^\/+/, "");
@@ -642,6 +701,10 @@ export default {
 
     if (RAW_RE.test(path) || path.startsWith("/docs/")) {
       return deny(404, "Not found");
+    }
+
+    if (path === "/basemap" || path.startsWith("/basemap/")) {
+      return handleBasemap(request, env, headersOut);
     }
 
     const wantsData =

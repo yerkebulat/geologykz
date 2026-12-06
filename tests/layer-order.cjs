@@ -108,4 +108,13 @@ above(m2, "atlas-ov-new-text", "atlas-ov-new-points"); // our own symbol layers 
 above(m2, "label_city", "atlas-ov-new-text"); // base place labels stay above ours
 assert.strictEqual(LO.apply(m2, c2), 0);
 
+// Kazakhstan outline sits on the imagery, above sat, below geology rasters and hillshade.
+const mBorder = fakeMap(basemap.concat([
+  L("atlas-ov-glim", "fill"), L("atlas-hillshade", "hillshade"), L("sat", "raster"), L("kz-border", "line")
+]));
+LO.apply(mBorder, c);
+above(mBorder, "kz-border", "sat");
+above(mBorder, "atlas-hillshade", "kz-border");
+above(mBorder, "atlas-ov-glim", "kz-border");
+
 console.log("PASS layer order bands");

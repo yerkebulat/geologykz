@@ -125,9 +125,17 @@
     SAVED_VIEW.ov.forEach(id => { if (ovs[id]) ovOn.add(id); });
   }
 
+  const OFM_HOST = 'https://tiles.openfreemap.org';
+  const BASEMAP_STYLE = '/basemap/styles/positron';
+  function basemapRequest(url) {
+    if (url && url.indexOf(OFM_HOST) === 0) return { url: '/basemap' + url.slice(OFM_HOST.length) };
+    return { url };
+  }
+
   const map = window.atlasMap = new maplibregl.Map({
     container: 'mapview',
-    style: 'https://tiles.openfreemap.org/styles/positron',
+    style: BASEMAP_STYLE,
+    transformRequest: basemapRequest,
     center: START ? [START.lng, START.lat] : [66, 45],
     zoom: START ? START.zoom : (phone ? 2.6 : 3.6),
     bearing: START ? (START.bearing || 0) : 0,
@@ -187,7 +195,25 @@
   if (HASH && HASH.sat && SAT[HASH.sat]) satKind = HASH.sat;
   else if (SAVED_VIEW && SAVED_VIEW.sat && SAT[SAVED_VIEW.sat]) satKind = SAVED_VIEW.sat;
   function isBasemapLayer(id) {
-    return id && id !== 'sat' && !/^(atlas-|eqazyna-|process-|geo\d+-)/.test(id);
+    return id && id !== 'sat' && id !== 'kz-border' && !/^(atlas-|eqazyna-|process-|geo\d+-)/.test(id);
+  }
+  function ensureKzBorder(target) {
+    const m = target || map;
+    const vis = basemap === 'sat' ? 'visible' : 'none';
+    if (!m.getSource('kz-border')) {
+      m.addSource('kz-border', { type: 'geojson', data: '/kz-border.geojson' });
+    }
+    if (!m.getLayer('kz-border')) {
+      m.addLayer({
+        id: 'kz-border',
+        type: 'line',
+        source: 'kz-border',
+        layout: { visibility: vis },
+        paint: { 'line-color': '#ffffff', 'line-width': 1, 'line-opacity': 0.5 }
+      });
+    } else {
+      m.setLayoutProperty('kz-border', 'visibility', vis);
+    }
   }
   function toQuadKey(z, x, y) {
     let q = '';
@@ -238,6 +264,7 @@
         else map.setLayoutProperty(l.id, 'visibility', sat ? 'none' : 'visible');
       }
     });
+    try { ensureKzBorder(map); } catch (e) {}
     document.querySelectorAll('.bm-btn').forEach(b => b.classList.toggle('on', b.dataset.bm === basemap));
     const wrap = $('bm-sat');
     if (wrap) wrap.classList.toggle('on', sat);
@@ -3654,8 +3681,10 @@
           try { map2.addLayer(cloneLayer(satLayer, 'visible'), before && before.id); copiedLayers.push('sat'); } catch (e) {}
         }
         try { if (map2.getLayer('sat')) map2.setLayoutProperty('sat', 'visibility', 'visible'); } catch (e) {}
+        try { ensureKzBorder(map2); } catch (e) {}
       }
       syncMap2Basemap();
+      try { if (map2.getLayer('kz-border')) map2.setLayoutProperty('kz-border', 'visibility', basemap === 'sat' ? 'visible' : 'none'); } catch (e) {}
       if (rightKey !== 'bm') {
         const ids = compareLayerIds(rightKey);
         const layers = (st.layers || []).filter(l => ids.includes(l.id));
@@ -3709,7 +3738,8 @@
       wrapEl.appendChild(layerEl);
       map2 = new maplibregl.Map({
         container: layerEl,
-        style: 'https://tiles.openfreemap.org/styles/positron',
+        style: BASEMAP_STYLE,
+        transformRequest: basemapRequest,
         center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(),
         interactive: false, attributionControl: false, maxZoom: 19, maxPitch: 0
       });

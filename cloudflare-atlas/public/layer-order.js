@@ -30,6 +30,7 @@
     { re: /^atlas-(measure|sketch|profile|gps|sel)(-|$)/, band: "tool" },
     { re: /^atlas-hillshade$/, band: "hillshade" },
     { re: /^sat$/, band: "basemap" },
+    { re: /^kz-border$/, band: "basemap", tier: 1 },          // national outline over satellite imagery
     { re: /^eqazyna-/, band: "outline", tier: 4 },                             // licenses
     { re: /^process-/, type: "circle", band: "point", tier: 0.5 },             // process cluster dots
     { re: /^process-/, band: "outline", tier: 3 },                             // open to apply, at auction, PUGFN
