@@ -19,8 +19,8 @@ const OBS_COLORS = {
   other: "#1A1A1A",
 };
 
-const OBS_MAX_BYTES = 52 * 1024 * 1024; // whole request cap
-const OBS_PHOTO_MAX = 2.5 * 1024 * 1024; // per photo
+const OBS_MAX_BYTES = 99 * 1024 * 1024; // whole request cap
+const OBS_PHOTO_MAX = 5 * 1024 * 1024; // per photo
 const PUBLIC_CATALOG = "public/data/observations.json";
 const PENDING_PREFIX = "observations/pending/";
 const PUBLIC_PHOTO_PREFIX = "public/data/observations/";
@@ -194,7 +194,7 @@ async function upload(request, env, opts) {
   for (let i = 0; i < photos.length; i++) {
     const f = photos[i];
     if (f.size > OBS_PHOTO_MAX) {
-      return jsonRes(413, { ok: false, error: "Each photo must be 2.5 MB or smaller." }, headersOut);
+      return jsonRes(413, { ok: false, error: "Each photo must be 5 MB or smaller." }, headersOut);
     }
     let bytes;
     try {
