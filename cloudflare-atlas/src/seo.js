@@ -8,7 +8,7 @@ import { GEOLOGY_PATH, geologyBody, geologyCopy } from "./geology.js";
 export const SITE = "https://kzgeology.com";
 const LANGS = ["en", "ru", "kk"];
 const OG_IMAGE = SITE + "/og.png";
-const SEO_V = "24"; // bump to drop cached pages after a template change
+const SEO_V = "25"; // bump to drop cached pages after a template change
 const SPA_PATHS = ["/", "/about", "/about/made", "/about/geology", "/about/maps", "/sources", "/contribute", "/open-source", "/authors"];
 const SITEMAP_SPA_PATHS = SPA_PATHS.filter((p) => p !== "/about/geology" && p !== "/about/maps");
 const LOCALE = { en: "en_US", ru: "ru_RU", kk: "kk_KZ" };
@@ -45,14 +45,14 @@ const T = {
   },
   authorsDesc: { en: "Authors and contributors of kzgeology.", ru: "Авторы и участники проекта kzgeology.", kk: "kzgeology жобасының авторлары мен қатысушылары." },
   homeTitle: {
-    en: "Kazakhstan geology map | kzgeology",
-    ru: "Геологическая карта Казахстана онлайн | kzgeology",
-    kk: "Қазақстанның геологиялық картасы онлайн | kzgeology",
+    en: "Kazakhstan geology map: geological map of Kazakhstan | kzgeology",
+    ru: "Геологическая карта Казахстана: карта геологии онлайн | kzgeology",
+    kk: "Қазақстан геология картасы: геологиялық карта онлайн | kzgeology",
   },
   homeDesc: {
-    en: "Geological maps of Kazakhstan on kzgeology: the 1:1.5M geological map, 1:200,000 sheets, faults, mineral deposits and seismicity. Free, no login.",
-    ru: "Геология Казахстана на карте: геологическая карта 1:1 500 000, листы 1:200 000, разломы, месторождения и сейсмичность. Бесплатно, без входа.",
-    kk: "Қазақстан геологиясы картада: 1:1 500 000 геологиялық карта, 1:200 000 парақтар, жарылымдар, кен орындары және сейсмикалық белсенділік. Тегін, кірусіз.",
+    en: "Kazakhstan geology on kzgeology: the 1:1.5M geological map of Kazakhstan, 1:200,000 sheets, faults, mineral deposits and seismicity. Free, no login.",
+    ru: "Геология Казахстана на карте: геологическая карта 1:1 500 000, листы 1:200 000, разломы, месторождения и сейсмичность. Бесплатная карта геологии, без входа.",
+    kk: "Қазақстан геология картасы және Қазақстанның геологиялық картасы онлайн: 1:1 500 000 геологиялық карта, 1:200 000 парақтар, жарылымдар, кен орындары және сейсмикалық белсенділік. Тегін, кірусіз.",
   },
   mapsDesc: {
     en: "All {l} map layers and {n} geological sheets at 1:200,000 on kzgeology, with sources and map extents.",
@@ -285,7 +285,20 @@ function spaMeta(rest, lang, S, sheetCount) {
       title,
       desc,
       type: "website",
-      ld: [{ "@context": "https://schema.org", "@type": "WebSite", name: "kzgeology", url: SITE + "/", description: desc, inLanguage: LANGS, publisher: PUBLISHER }],
+      ld: [{
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        name: "kzgeology",
+        alternateName: {
+          en: ["Kazakhstan geology", "Kazakhstan geology map", "Geological map of Kazakhstan"],
+          ru: ["Геологическая карта Казахстана", "Геология Казахстана", "Карта геологии Казахстана"],
+          kk: ["Қазақстан геология картасы", "Қазақстанның геологиялық картасы"],
+        }[lang],
+        url: SITE + "/",
+        description: desc,
+        inLanguage: LANGS,
+        publisher: PUBLISHER,
+      }],
     };
   }
   if (rest === "/about/geology") {
