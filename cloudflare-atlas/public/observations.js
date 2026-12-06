@@ -323,7 +323,7 @@
       }
       if (!on || !built) return false;
       var feats = map.queryRenderedFeatures(e.point, { layers: [SYM, THUMB, BADGE, CL, CL_COUNT] });
-      if (!feats.length) return false;
+      if (!feats.length) { closeAllCards(); return false; }
       var f = feats[0], p = f.properties || {};
       if (p.cluster) {
         var src = map.getSource(SRC);
@@ -380,15 +380,18 @@
       return (data.features || []).find(function (f) { return f.properties && String(f.properties.id) === String(id); });
     }
     function openCard(id) {
-      if (openIds.indexOf(id) >= 0) return;
-      var narrow = global.matchMedia && global.matchMedia("(max-width:700px)").matches;
-      if (narrow) openIds = [id];
-      else if (openIds.length >= 2) openIds = [openIds[openIds.length - 1], id];
-      else openIds.push(id);
+      if (openIds.length === 1 && openIds[0] === id && viewer && !viewer.hidden) return;
+      openIds = [id];
       renderViewer();
     }
     function closeCard(id) {
       openIds = openIds.filter(function (x) { return x !== id; });
+      closeLightbox();
+      renderViewer();
+    }
+    function closeAllCards() {
+      if (!openIds.length) return;
+      openIds = [];
       closeLightbox();
       renderViewer();
     }
@@ -411,8 +414,9 @@
         return '<span class="obs-dot' + (i === 0 ? " on" : "") + '" data-dot="' + i + '"></span>';
       }).join("") : "";
       return '<div class="obs-card" role="dialog" data-id="' + esc(p.id) + '">' +
-        '<button type="button" class="obs-x" data-obs-close aria-label="' + esc(t("obs.close")) + '">&times;</button>' +
-        '<div class="obs-photo' + (photos.length ? "" : " none") + '">' +
+        '<div class="obs-head"><h2 class="obs-name">' + esc(tx.n) + "</h2>" +
+        '<button type="button" class="obs-x" data-obs-close aria-label="' + esc(t("obs.close")) + '">&times;</button></div>' +
+        '<div class="obs-body"><div class="obs-photo' + (photos.length ? "" : " none") + '">' +
         (first ? '<img class="obs-img" src="' + esc(first) + '" alt="" draggable="false">' : '') +
         (photos.length > 1 ? '<button type="button" class="obs-prev" data-obs-prev aria-label="' + esc(t("obs.back")) + '">&lsaquo;</button>' +
           '<button type="button" class="obs-next" data-obs-next aria-label="' + esc(t("obs.next")) + '">&rsaquo;</button>' : '') +
@@ -420,11 +424,10 @@
         (hasAnyCap(photos) ? '<button type="button" class="obs-cap-hint" data-i18n-title="obs.captionsHint" data-i18n-aria="obs.captionsHint" title="Captions in full screen" aria-label="Captions in full screen">' +
           '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M5 6.5h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-6.2L8 20.5v-3H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z"/></svg></button>' : "") +
         "</div>" +
-        '<h2 class="obs-name">' + esc(tx.n) + "</h2>" +
         '<p class="obs-by"><span data-i18n="obs.addedBy"></span> ' + esc(p.by || "") + '<span class="obs-dotsep">&middot;</span>' + esc(date) + '<span class="obs-trbox">' + trNoteHtml(p.id, tx.hasTr) + "</span></p>" +
         '<div class="obs-sec"><h3 data-i18n="obs.step3"></h3><p class="obs-obs">' + esc(tx.obs) + "</p></div>" +
         (p.interp ? '<div class="obs-sec obs-interp"><h3 data-i18n="obs.step4"></h3><p class="obs-interp-text">' + esc(tx.interp) + "</p></div>" : "") +
-        "</div>";
+        "</div></div>";
     }
     function renderViewer() {
       var el = ensureViewer();
@@ -1132,7 +1135,7 @@
         if (e.key !== "Escape") return;
         if (sheet && !sheet.hidden) { closeSheet(); return; }
         if (lightbox && !lightbox.hidden) { closeLightbox(); return; }
-        if (openIds.length) { openIds = []; closeLightbox(); renderViewer(); }
+        closeAllCards();
       });
 
       map.on("zoom", applyZoom);
