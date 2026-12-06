@@ -50,7 +50,7 @@
   var THUMB = "atlas-ov-observations-thumb";
   var ALL_LAYERS = [CL_COUNT, CL, SYM, BADGE, THUMB];
 
-  var MAX_PHOTOS = 12;
+  var MAX_PHOTOS = 20;
   var MAX_PHOTO_BYTES = 25 * 1024 * 1024;
 
   function initAtlasObs(map, opts) {
