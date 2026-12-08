@@ -80,7 +80,7 @@ body.panel-closed .layers-btn{left:12px}
  .panel{top:auto;bottom:0;left:0;right:0;width:auto;max-height:46%;border-radius:var(--r) var(--r) 0 0}
  .layers-btn{top:10px;left:10px}
  .legend{top:10px;right:10px;left:auto;width:min(220px, calc(100vw - 132px));min-width:168px;max-width:calc(100vw - 20px);max-height:38%}
- .legend.min{top:10px;right:10px;width:auto}
+ .legend.min{top:10px;right:10px;width:auto;min-width:0}
 }
 .bm{display:flex;gap:4px;padding:3px;background:var(--soft);border-radius:10px;margin:4px 0 6px}
 .bm-btn{flex:1;padding:5px 8px;border:0;border-radius:8px;background:none;font:inherit;font-size:13px;color:var(--muted);cursor:pointer}
