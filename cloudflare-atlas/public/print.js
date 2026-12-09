@@ -15,7 +15,7 @@
   var $ = function (id) { return document.getElementById(id); };
   function t(key, vars) { return (window.atlasI18n && window.atlasI18n.t) ? window.atlasI18n.t(key, vars) : key; }
   function loc() { var l = (window.atlasI18n && window.atlasI18n.lang) ? window.atlasI18n.lang() : 'en'; return l === 'kk' ? 'kk-KZ' : l === 'ru' ? 'ru-RU' : 'en-GB'; }
-  var state = { page: 'a4', orient: 'landscape', title: '', north: true, grid: true, scale: true, date: true, attr: true };
+  var state = { page: 'a4', orient: 'landscape', title: '', north: true, grid: true, scale: true, date: true, attr: true, format: 'pdf' };
   var modal = null;
   var busy = false;
   var cap = null; // snapshot of the on-screen view: { img, cssW, cssH }
@@ -342,12 +342,12 @@
     });
   }
 
-  function filename() {
+  function filename(ext) {
     var t = (state.title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
     var d = new Date();
     var p = function (n) { return (n < 10 ? '0' : '') + n; };
     var base = t ? 'kzgeology-' + t : 'kzgeology-map-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate());
-    return base.slice(0, 60) + '.pdf';
+    return base.slice(0, 60) + '.' + ext;
   }
 
   function setStatus(text, err) {
@@ -356,6 +356,15 @@
     el.textContent = text || '';
     el.className = 'print-status' + (err ? ' err' : '');
     el.hidden = !text;
+  }
+
+  function updateFormatUi() {
+    var send = $('print-send');
+    if (!send) return;
+    var png = state.format === 'png';
+    var key = png ? 'print.downloadPng' : 'print.download';
+    send.textContent = t(key);
+    send.setAttribute('data-i18n', key);
   }
 
   function exportPdf() {
@@ -409,29 +418,59 @@
         m.jumpTo({ center: saved.center, zoom: m.getZoom() + Math.max(dzW, dzH) });
         await waitIdle(m, 15000);
         var shot = await snapshot();
-        setStatus(t('print.building'));
 
         var sheet = document.createElement('canvas');
         sheet.width = W;
         sheet.height = H;
         drawSheet(sheet.getContext('2d'), W, H, pageMm, m, shot, opts);
-        var dataUrl = sheet.toDataURL('image/jpeg', 0.92);
-        sheet.width = 0;
-        sheet.height = 0;
+        var isPng = state.format === 'png';
+        setStatus(t(isPng ? 'print.buildingPng' : 'print.building'));
 
-        await loadJsPdf();
-        var jsPDF = window.jspdf && window.jspdf.jsPDF;
-        if (!jsPDF) throw new Error('no jspdf');
-        var doc = new jsPDF({
-          orientation: pageMm[0] >= pageMm[1] ? 'landscape' : 'portrait',
-          unit: 'mm',
-          format: [pageMm[0], pageMm[1]]
-        });
-        doc.addImage(dataUrl, 'JPEG', 0, 0, pageMm[0], pageMm[1]);
-        doc.save(filename());
-        setStatus('');
+        if (isPng) {
+          var blob = await new Promise(function (resolve, reject) {
+            if (sheet.toBlob) {
+              sheet.toBlob(function (b) { b ? resolve(b) : reject(new Error('toBlob null')); }, 'image/png');
+            } else {
+              reject(new Error('no toBlob'));
+            }
+          }).catch(function () {
+            var dataUrl = sheet.toDataURL('image/png');
+            var parts = dataUrl.split(',');
+            var bin = atob(parts[1]);
+            var bytes = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            return new Blob([bytes], { type: 'image/png' });
+          });
+          sheet.width = 0;
+          sheet.height = 0;
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = filename('png');
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+          setStatus('');
+        } else {
+          var dataUrl = sheet.toDataURL('image/jpeg', 0.92);
+          sheet.width = 0;
+          sheet.height = 0;
+
+          await loadJsPdf();
+          var jsPDF = window.jspdf && window.jspdf.jsPDF;
+          if (!jsPDF) throw new Error('no jspdf');
+          var doc = new jsPDF({
+            orientation: pageMm[0] >= pageMm[1] ? 'landscape' : 'portrait',
+            unit: 'mm',
+            format: [pageMm[0], pageMm[1]]
+          });
+          doc.addImage(dataUrl, 'JPEG', 0, 0, pageMm[0], pageMm[1]);
+          doc.save(filename('pdf'));
+          setStatus('');
+        }
       } catch (e) {
-        setStatus(t('print.fail'), true);
+        setStatus(t(state.format === 'png' ? 'print.failPng' : 'print.fail'), true);
       } finally {
         restore();
         busy = false;
@@ -462,6 +501,9 @@
             '<label><span data-i18n="print.paper">Paper</span> <select id="print-page"><option value="a4">A4</option><option value="a3">A3</option><option value="letter">Letter</option></select></label>' +
             '<label><span data-i18n="print.orient">Orientation</span> <select id="print-orient"><option value="landscape" data-i18n="print.landscape">Landscape</option><option value="portrait" data-i18n="print.portrait">Portrait</option></select></label>' +
           '</div>' +
+          '<div class="print-row2">' +
+            '<label><span data-i18n="print.format">Format</span> <select id="print-format"><option value="pdf" selected>PDF</option><option value="png">PNG</option></select></label>' +
+          '</div>' +
           '<div class="print-checks">' +
             '<label class="pc"><input type="checkbox" id="print-north" checked> <span data-i18n="print.north">North arrow</span></label>' +
             '<label class="pc"><input type="checkbox" id="print-grid" checked> <span data-i18n="print.grid">Grid</span></label>' +
@@ -489,10 +531,12 @@
     $('print-name').addEventListener('input', function (e) { state.title = e.target.value; recompose(); });
     $('print-page').addEventListener('change', function (e) { state.page = e.target.value; recompose(); });
     $('print-orient').addEventListener('change', function (e) { state.orient = e.target.value; recompose(); });
+    $('print-format').addEventListener('change', function (e) { state.format = e.target.value; updateFormatUi(); });
     ['north', 'grid', 'scale', 'date', 'attr'].forEach(function (k) {
       var el = $('print-' + k);
       el.addEventListener('change', function () { state[k] = el.checked; recompose(); });
     });
+    updateFormatUi();
   }
 
   function openModal() {
@@ -539,6 +583,7 @@
       var b = $('print-btn');
       if (b) { b.title = t('tool.print'); b.setAttribute('aria-label', t('tool.print')); }
       if (modal && !modal.hidden && cap) recompose();
+      updateFormatUi();
     });
     if (window.atlasPlaceTool) window.atlasPlaceTool(btn);
     else {
