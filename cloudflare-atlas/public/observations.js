@@ -545,22 +545,13 @@
       var id = card ? card.getAttribute("data-id") : "";
       var f = id ? featureById(id) : null;
       if (!f) return;
-      var tx = featTexts(f.properties || {});
       var url = buildShareUrl(id);
       function done() {
         btn.innerHTML = CHECK_SVG;
         if (shareTimer) clearTimeout(shareTimer);
         shareTimer = setTimeout(function () { btn.innerHTML = SHARE_SVG; shareTimer = null; }, 1500);
       }
-      function copy() { copyText(url).then(done, function () {}); }
-      if (navigator.share) {
-        navigator.share({ title: tx.n, url: url }).then(function () {}, function (err) {
-          if (err && err.name === "AbortError") return;
-          copy();
-        });
-      } else {
-        copy();
-      }
+      copyText(url).then(done, function () {});
     }
     function toggleOrig(id) {
       showOrig[id] = !showOrig[id];
