@@ -8,7 +8,7 @@
     {
       key: "geo200",
       store: "atlas-geo200-pilot-v1",
-      data: "data/geo200-pilot/sheets.json?v=gk8",
+      data: "data/geo200-pilot/sheets.json?v=gk9",
       credit: "Gosgeolkarta 1:200,000 geological sheets. Scans from Mail.ru and geokniga.org.",
       titleKey: "layer.geo200",
       scanMinZoom: 5,
