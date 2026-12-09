@@ -138,6 +138,7 @@
     "obs.showOriginal": { en: "Show original", kk: "Түпнұсқаны көрсету", ru: "Показать оригинал" },
     "obs.showTranslation": { en: "Show translation", kk: "Аударманы көрсету", ru: "Показать перевод" },
     "obs.close": { en: "Close", kk: "Жабу", ru: "Закрыть" },
+    "obs.share": { en: "Share", kk: "Бөлісу", ru: "Поделиться" },
     "tool.gps": { en: "GPS", kk: "GPS", ru: "GPS" },
     "gps.note": { en: "Note", kk: "Ескертпе", ru: "Заметка" },
     "gps.log": { en: "Log point", kk: "Нүктені жазу", ru: "Сохранить точку" },

@@ -41,6 +41,8 @@
     return '<svg viewBox="0 0 24 24" aria-hidden="true">' + iconInner(typ) + "</svg>";
   }
   var CAMERA_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3.2l1.5-2.5h6.6l1.5 2.5H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>';
+  var SHARE_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="18" cy="5.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="6" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="18" cy="18.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8.2 10.6 15.6 6.8M8.2 13.4l7.4 3.8" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>';
+  var CHECK_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   var SRC = "atlas-ov-observations";
   var CL = "atlas-ov-observations-cl";
@@ -487,6 +489,7 @@
       }).join("") : "";
       return '<div class="obs-card" role="dialog" data-id="' + esc(p.id) + '">' +
         '<div class="obs-head"><h2 class="obs-name">' + esc(tx.n) + "</h2>" +
+        '<button type="button" class="obs-x obs-share" data-obs-share aria-label="' + esc(t("obs.share")) + '" title="' + esc(t("obs.share")) + '">' + SHARE_SVG + "</button>" +
         '<button type="button" class="obs-x" data-obs-close aria-label="' + esc(t("obs.close")) + '">&times;</button></div>' +
         '<div class="obs-body"><div class="obs-photo' + (photos.length ? "" : " none") + '">' +
         (first ? '<img class="obs-img" src="' + esc(first) + '" alt="" draggable="false">' : '') +
@@ -512,6 +515,52 @@
       el.hidden = false;
       if (global.atlasI18n && global.atlasI18n.apply) global.atlasI18n.apply(el);
       el.querySelectorAll(".obs-card").forEach(bindPhotoSwipe);
+    }
+    var shareTimer = null;
+    function buildShareUrl(id) {
+      var params = new URLSearchParams(location.hash.replace(/^#/, ""));
+      params.set("obs", id);
+      return location.origin + location.pathname + location.search + "#" + params.toString();
+    }
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+      return new Promise(function (resolve, reject) {
+        try {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.left = "-9999px";
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          var ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          if (ok) resolve(); else reject(new Error("copy failed"));
+        } catch (e) { reject(e); }
+      });
+    }
+    function shareObs(btn) {
+      var card = btn.closest(".obs-card");
+      var id = card ? card.getAttribute("data-id") : "";
+      var f = id ? featureById(id) : null;
+      if (!f) return;
+      var tx = featTexts(f.properties || {});
+      var url = buildShareUrl(id);
+      function done() {
+        btn.innerHTML = CHECK_SVG;
+        if (shareTimer) clearTimeout(shareTimer);
+        shareTimer = setTimeout(function () { btn.innerHTML = SHARE_SVG; shareTimer = null; }, 1500);
+      }
+      function copy() { copyText(url).then(done, function () {}); }
+      if (navigator.share) {
+        navigator.share({ title: tx.n, url: url }).then(function () {}, function (err) {
+          if (err && err.name === "AbortError") return;
+          copy();
+        });
+      } else {
+        copy();
+      }
     }
     function toggleOrig(id) {
       showOrig[id] = !showOrig[id];
@@ -1168,6 +1217,8 @@
         }
         var og = e.target.closest("[data-obs-orig]");
         if (og) { toggleOrig(og.getAttribute("data-obs-orig")); return; }
+        var sh = e.target.closest("[data-obs-share]");
+        if (sh) { shareObs(sh); return; }
         var x = e.target.closest("[data-obs-close]");
         if (x) {
           var card = x.closest(".obs-card");
