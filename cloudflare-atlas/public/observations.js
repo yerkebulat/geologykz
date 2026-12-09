@@ -74,6 +74,12 @@
       var v = !showOrig[id] && tr && typeof tr[l] === "string" && tr[l].trim() ? tr[l] : orig;
       return { text: v, changed: !showOrig[id] && v !== orig, translatable: !!(tr && typeof tr[l] === "string" && tr[l].trim() && tr[l] !== orig) };
     }
+    function setLabel(p) {
+      var l = curLang();
+      var n = (p.n_i18n && typeof p.n_i18n[l] === "string" && p.n_i18n[l].trim()) ? p.n_i18n[l] : (p.n == null ? "" : String(p.n));
+      if (n.length > 28) n = n.slice(0, 27) + "\u2026";
+      p.nm = n;
+    }
     function featTexts(p) {
       var id = p.id;
       var n = trText(p.n, p.n_i18n, id), o = trText(p.obs, p.obs_i18n, id), i = trText(p.interp, p.interp_i18n, id);
@@ -151,6 +157,7 @@
           (fc.features || []).forEach(function (f) {
             var p = (f.properties = f.properties || {});
             p.ph = Array.isArray(p.photos) ? p.photos.length : 0;
+            setLabel(p);
           });
           data = fc; dataLoaded = true; return data;
         })
@@ -250,11 +257,12 @@
           "fault", "obs-fault", "contact", "obs-contact", "fold", "obs-fold", "core", "obs-core",
           "obs-other"],
           "icon-size": 0.55, "icon-allow-overlap": true, "icon-ignore-placement": true } });
-      addLayer({ id: BADGE, type: "symbol", source: SRC,
-        filter: ["all", ["!", ["has", "point_count"]], [">", ["get", "ph"], 0], ["any", ["<", ["zoom"], 14], ["!", ["has", "thumb"]]]],
-        layout: { "text-field": ["to-string", ["get", "ph"]], "text-size": 9, "text-font": ["Noto Sans Bold"],
-          "text-offset": [0.9, -0.9], "text-allow-overlap": true, "text-ignore-placement": true },
-        paint: { "text-color": "#ffffff", "text-halo-color": "#1c1917", "text-halo-width": 1.2 } });
+      addLayer({ id: BADGE, type: "symbol", source: SRC, minzoom: 7,
+        filter: ["all", ["!", ["has", "point_count"]], ["any", ["<", ["zoom"], 14], ["!", ["has", "thumb"]]]],
+        layout: { "text-field": ["get", "nm"], "text-size": 11, "text-font": ["Noto Sans Bold"],
+          "text-anchor": "top", "text-offset": [0, 0.9], "text-max-width": 8, "text-optional": true,
+          "text-allow-overlap": false, "text-ignore-placement": false, "text-padding": 2 },
+        paint: { "text-color": "#1c1917", "text-halo-color": "#fafaf9", "text-halo-width": 1.5 } });
       addLayer({ id: THUMB, type: "symbol", source: SRC, minzoom: 14,
         filter: ["all", ["!", ["has", "point_count"]], ["has", "thumb"]],
         layout: { "icon-image": ["get", "thumb"], "icon-size": 0.46, "icon-allow-overlap": true, "icon-ignore-placement": true } });
@@ -459,6 +467,8 @@
     }
     if (global.atlasI18n && global.atlasI18n.onChange) {
       global.atlasI18n.onChange(function () {
+        (data.features || []).forEach(function (f) { setLabel(f.properties || {}); });
+        refreshSource();
         if (openIds.length) renderViewer();
         if (lightbox && !lightbox.hidden) lbRender();
       });
