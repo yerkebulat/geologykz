@@ -21,6 +21,8 @@ const OBS_COLORS = {
 
 const OBS_MAX_BYTES = 99 * 1024 * 1024; // whole request cap
 const OBS_PHOTO_MAX = 5 * 1024 * 1024; // per photo
+const OBS_MAX_VIDEOS = 2;
+const OBS_VIDEO_MAX = 80 * 1024 * 1024; // per video
 const PUBLIC_CATALOG = "public/data/observations.json";
 const PENDING_PREFIX = "observations/pending/";
 const PUBLIC_PHOTO_PREFIX = "public/data/observations/";
@@ -41,6 +43,68 @@ function detectImageExt(bytes) {
 
 function photoType(name) {
   return /\.webp$/i.test(name || "") ? "image/webp" : "image/jpeg";
+}
+
+function videoExt(name) {
+  const m = /\.([a-z0-9]+)$/i.exec(name || "");
+  return m ? m[1].toLowerCase() : "";
+}
+
+function videoContentType(ext) {
+  if (ext === "webm") return "video/webm";
+  // Serve QuickTime H.264 as video/mp4 so Chrome and Firefox play it.
+  return "video/mp4";
+}
+
+function safeCompare(a, b) {
+  a = String(a == null ? "" : a);
+  b = String(b == null ? "" : b);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    diff |= (a.charCodeAt(i % a.length) || 0) ^ (b.charCodeAt(i % b.length) || 0);
+  }
+  return diff === 0;
+}
+
+function parseRange(header, size) {
+  if (!header) return null;
+  const h = String(header).trim();
+  let m = /^bytes=(\d+)-(\d*)$/.exec(h);
+  if (m) {
+    const start = Number(m[1]);
+    if (!Number.isFinite(start) || start < 0 || start >= size) return null;
+    const end = m[2] !== "" ? Math.min(Number(m[2]), size - 1) : size - 1;
+    if (end < start) return null;
+    return { offset: start, length: end - start + 1, start, end };
+  }
+  m = /^bytes=-(\d+)$/.exec(h);
+  if (m) {
+    const suffix = Number(m[1]);
+    if (!Number.isFinite(suffix) || suffix <= 0) return null;
+    const length = Math.min(suffix, size);
+    const start = size - length;
+    return { offset: start, length, start, end: size - 1 };
+  }
+  return null;
+}
+
+function sniffVideo(bytes) {
+  if (!bytes || bytes.length < 12) return null;
+  const tag4 = (i) => String.fromCharCode(bytes[i]) + String.fromCharCode(bytes[i + 1]) + String.fromCharCode(bytes[i + 2]) + String.fromCharCode(bytes[i + 3]);
+  if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return "webm";
+  const b47 = tag4(4);
+  if (b47 === "ftyp") return tag4(8) === "qt  " ? "mov" : "mp4";
+  if (b47 === "moov" || b47 === "mdat" || b47 === "wide" || b47 === "free" || b47 === "skip") return "mov";
+  return null;
+}
+
+function concatChunks(chunks) {
+  let n = 0;
+  for (const c of chunks) n += c.byteLength;
+  const out = new Uint8Array(n);
+  let o = 0;
+  for (const c of chunks) { out.set(c, o); o += c.byteLength; }
+  return out;
 }
 
 export function sanitizeCaption(value) {
@@ -86,11 +150,12 @@ export function cleanI18n(o, max) {
 
 /* Translation payload for a pending place: { src, name_i18n, obs_i18n, interp_i18n, cap_i18n[] }. */
 export async function translatePlace(env, place) {
+  const videoCaps = (place.videos || []).slice().sort((a, b) => Number(a.n) - Number(b.n)).map((v) => sanitizeCaption(v.cap));
   return translateObservation(env, {
     name: place.name,
     obs: place.observations,
     interp: place.interpretation || "",
-    caps: (place.photos || []).filter((p) => p && p.name).map((p) => sanitizeCaption(p.cap)),
+    caps: (place.photos || []).filter((p) => p && p.name).map((p) => sanitizeCaption(p.cap)).concat(videoCaps),
   });
 }
 
@@ -184,6 +249,22 @@ async function upload(request, env, opts) {
   if (photos.length < 1) return jsonRes(400, { ok: false, error: "Please add at least one photo." }, headersOut);
   if (photos.length > 20) return jsonRes(400, { ok: false, error: "Please add no more than 20 photos." }, headersOut);
 
+  const videosRaw = String(form.get("videos") || "").trim();
+  let vexp = 0;
+  if (videosRaw) {
+    const vn = parseInt(videosRaw, 10);
+    if (!Number.isFinite(vn) || vn < 0) vexp = 0;
+    else if (vn > OBS_MAX_VIDEOS) return jsonRes(400, { ok: false, error: "Please add no more than 2 videos." }, headersOut);
+    else vexp = vn;
+  }
+  let vcaps = [];
+  try {
+    const parsed = JSON.parse(String(form.get("vcaps") || "") || "[]");
+    if (Array.isArray(parsed)) vcaps = parsed;
+  } catch (e) {}
+  vcaps = vcaps.map((c) => sanitizeCaption(c)).slice(0, vexp);
+  while (vcaps.length < vexp) vcaps.push("");
+
   let dims = [];
   try {
     const parsed = JSON.parse(String(form.get("dims") || "") || "[]");
@@ -214,6 +295,12 @@ async function upload(request, env, opts) {
   const at = new Date().toISOString();
   const captions = parsePhotoCaptions(form, stored.length);
   const photoMeta = [];
+  let vt = null;
+  if (vexp > 0) {
+    const buf = new Uint8Array(16);
+    crypto.getRandomValues(buf);
+    vt = Array.from(buf).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
   let place;
   try {
     for (let i = 0; i < stored.length; i++) {
@@ -226,7 +313,8 @@ async function upload(request, env, opts) {
       if (cap) meta.cap = cap;
       photoMeta.push(meta);
     }
-    place = { id, name, typ, lat, lon, observations, interpretation, person, contact, at, photos: photoMeta };
+    place = { id, name, typ, lat, lon, observations, interpretation, person, contact, at, photos: photoMeta, vexp, vcaps, videos: [] };
+    if (vt) place.vt = vt;
     await env.TILES.put(PENDING_PREFIX + id + "/place.json", JSON.stringify(place, null, 2), {
       httpMetadata: { contentType: "application/json" },
     });
@@ -244,9 +332,15 @@ async function upload(request, env, opts) {
     "Coordinates: " + place.lat + ", " + place.lon,
     "Photos: " + String(place.photos.length),
   ];
+  if (place.vexp > 0) body.push("Videos: " + String(place.vexp));
   place.photos.forEach((p, i) => {
     if (p && p.cap) body.push("  " + (i + 1) + ". " + p.cap);
   });
+  if (place.vexp > 0) {
+    (place.vcaps || []).forEach((c, i) => {
+      if (c) body.push("  Video " + (i + 1) + ". " + c);
+    });
+  }
   body.push(
     "",
     "Observations:",
@@ -275,7 +369,9 @@ async function upload(request, env, opts) {
     }
   } catch (e) {}
 
-  return jsonRes(200, { ok: true }, headersOut);
+  const resp = { ok: true, id };
+  if (vt) resp.vt = vt;
+  return jsonRes(200, resp, headersOut);
 }
 
 async function listPending(env) {
@@ -294,6 +390,15 @@ async function listPending(env) {
         if (p.cap) out.cap = p.cap;
         return out;
       });
+      j.videos = (j.videos || []).map((v) => {
+        const out = {
+          n: v.n,
+          url: "/__obs/pending-video?id=" + encodeURIComponent(j.id) + "&n=" + encodeURIComponent(String(v.n)),
+        };
+        if (v.cap) out.cap = v.cap;
+        return out;
+      });
+      delete j.vt;
       places.push(j);
     } catch (e) {}
   }
@@ -319,6 +424,151 @@ async function pendingPhoto(request, env, opts) {
       "Cache-Control": "private, no-store",
     },
   });
+}
+
+async function pendingVideo(request, env, opts) {
+  const { url, deny } = opts;
+  const id = url.searchParams.get("id") || "";
+  const n = url.searchParams.get("n") || "";
+  const place = await readPlace(env, id);
+  if (!place) return deny(404, "Not found");
+  const video = (place.videos || []).find((v) => String(v.n) === String(n));
+  if (!video || !video.name) return deny(404, "Not found");
+  const key = PENDING_PREFIX + id + "/" + video.name;
+  const ct = videoContentType(videoExt(video.name));
+  const head = await env.TILES.head(key);
+  if (!head) return deny(404, "Not found");
+  const size = head.size;
+  const range = parseRange(request.headers.get("Range"), size);
+  const headers = {
+    ...SECURITY,
+    ...NOINDEX,
+    "Content-Type": ct,
+    "Cache-Control": "private, no-store",
+    "Accept-Ranges": "bytes",
+  };
+  if (request.method === "HEAD" && !range) {
+    headers["Content-Length"] = String(size);
+    return new Response(null, { status: 200, headers });
+  }
+  const bodyObj = range
+    ? await env.TILES.get(key, { range: { offset: range.offset, length: range.length } })
+    : await env.TILES.get(key);
+  if (!bodyObj) return deny(404, "Not found");
+  if (range) {
+    headers["Content-Range"] = `bytes ${range.start}-${range.end}/${size}`;
+    headers["Content-Length"] = String(range.length);
+    return new Response(bodyObj.body, { status: 206, headers });
+  }
+  headers["Content-Length"] = String(size);
+  return new Response(bodyObj.body, { status: 200, headers });
+}
+
+async function uploadVideo(request, env, opts) {
+  const { isAtlas, session, headersOut, rateLimit, refererAllowed, jsonRes } = opts;
+  if (isAtlas && !session) return jsonRes(401, { ok: false, error: "Unauthorized" }, headersOut);
+  if (!refererAllowed(request, env)) return jsonRes(403, { ok: false, error: "Forbidden" }, headersOut);
+  if (!(await rateLimit(request, env, "obsv", 20, 3600))) {
+    return jsonRes(429, { ok: false, error: "Too many requests. Please try again later." }, headersOut);
+  }
+  const url = new URL(request.url);
+  const id = String(url.searchParams.get("id") || "").trim();
+  const n = String(url.searchParams.get("n") || "").trim();
+  if (!/^[A-Za-z0-9_-]{6,40}$/.test(id)) return jsonRes(400, { ok: false, error: "Bad id" }, headersOut);
+  if (n !== "0" && n !== "1") return jsonRes(400, { ok: false, error: "Bad n" }, headersOut);
+
+  const place = await readPlace(env, id);
+  if (!place) return jsonRes(404, { ok: false, error: "Not found" }, headersOut);
+  const token = String(request.headers.get("X-Obs-Token") || "");
+  if (!place.vt || !safeCompare(place.vt, token)) {
+    return jsonRes(403, { ok: false, error: "Forbidden" }, headersOut);
+  }
+  if (Number(n) >= Number(place.vexp || 0)) {
+    return jsonRes(400, { ok: false, error: "No such video slot." }, headersOut);
+  }
+  if ((place.videos || []).some((v) => String(v.n) === n)) {
+    return jsonRes(409, { ok: false, error: "Video already stored." }, headersOut);
+  }
+  const atMs = Date.parse(place.at || "");
+  if (!Number.isFinite(atMs) || Math.abs(Date.now() - atMs) > 6 * 3600 * 1000) {
+    return jsonRes(410, { ok: false, error: "The submission has expired." }, headersOut);
+  }
+
+  const clHeader = request.headers.get("content-length");
+  if (clHeader == null) return jsonRes(411, { ok: false, error: "Content-Length is required." }, headersOut);
+  const contentLength = Number(clHeader);
+  if (!Number.isFinite(contentLength) || contentLength <= 0) return jsonRes(411, { ok: false, error: "Content-Length is required." }, headersOut);
+  if (contentLength > OBS_VIDEO_MAX) {
+    return jsonRes(413, { ok: false, error: "Each video must be 80 MB or smaller." }, headersOut);
+  }
+
+  const reader = request.body.getReader();
+  const prefixChunks = [];
+  let ext = null;
+  try {
+    let collected = 0;
+    while (collected < 12) {
+      const r = await reader.read();
+      if (r.done) break;
+      prefixChunks.push(r.value);
+      collected += r.value.byteLength;
+    }
+    ext = sniffVideo(concatChunks(prefixChunks));
+    if (!ext) {
+      try { await reader.cancel(); } catch (e) {}
+      return jsonRes(415, { ok: false, error: "Videos must be MP4, MOV or WebM." }, headersOut);
+    }
+  } catch (e) {
+    return jsonRes(500, { ok: false, error: "Could not store the video. Please try again." }, headersOut);
+  }
+
+  const contentType = videoContentType(ext);
+  const key = PENDING_PREFIX + id + "/v" + n + "." + ext;
+  const { readable, writable } = new FixedLengthStream(contentLength);
+  const putP = env.TILES.put(key, readable, { httpMetadata: { contentType } });
+  putP.catch(() => {});
+  let writer = null;
+  try {
+    writer = writable.getWriter();
+    for (const chunk of prefixChunks) await writer.write(chunk);
+    while (true) {
+      const r = await reader.read();
+      if (r.done) break;
+      await writer.write(r.value);
+    }
+    await writer.close();
+    await putP;
+  } catch (e) {
+    if (writer) { try { await writer.abort(); } catch (e2) {} }
+    try { await env.TILES.delete(key); } catch (e2) {}
+    return jsonRes(500, { ok: false, error: "Could not store the video. Please try again." }, headersOut);
+  }
+
+  let updated = null;
+  try {
+    const obj = await env.TILES.get(PENDING_PREFIX + id + "/place.json");
+    if (obj) updated = JSON.parse(await obj.text());
+  } catch (e) {}
+  if (!updated) {
+    try { await env.TILES.delete(key); } catch (e) {}
+    return jsonRes(404, { ok: false, error: "Not found" }, headersOut);
+  }
+  const cap = sanitizeCaption((updated.vcaps && updated.vcaps[n]) || "");
+  const entry = { n: Number(n), name: "v" + n + "." + ext, size: contentLength };
+  if (cap) entry.cap = cap;
+  updated.videos = updated.videos || [];
+  updated.videos = updated.videos.filter((v) => String(v.n) !== n);
+  updated.videos.push(entry);
+  updated.videos.sort((a, b) => Number(a.n) - Number(b.n));
+  try {
+    await env.TILES.put(PENDING_PREFIX + id + "/place.json", JSON.stringify(updated, null, 2), {
+      httpMetadata: { contentType: "application/json" },
+    });
+  } catch (e) {
+    try { await env.TILES.delete(key); } catch (e2) {}
+    return jsonRes(500, { ok: false, error: "Could not store the video. Please try again." }, headersOut);
+  }
+  return jsonRes(200, { ok: true }, headersOut);
 }
 
 async function readBody(request) {
@@ -393,6 +643,24 @@ async function approve(request, env, opts) {
     if (cap && capTr) pub.cap_i18n = capTr;
     publicPhotos.push(pub);
   }
+  const photoCount = capIdx;
+
+  const publicVideos = [];
+  let vIdx = 0;
+  for (const v of (place.videos || []).slice().sort((a, b) => Number(a.n) - Number(b.n))) {
+    if (!v || !v.name) continue;
+    const myCap = photoCount + vIdx++;
+    const obj = await env.TILES.get(PENDING_PREFIX + id + "/" + v.name);
+    if (!obj) continue;
+    const pubKey = PUBLIC_PHOTO_PREFIX + id + "/" + v.name;
+    await env.TILES.put(pubKey, obj.body, { httpMetadata: { contentType: videoContentType(videoExt(v.name)) } });
+    const pub = { src: "/data/observations/" + id + "/" + v.name };
+    const cap = sanitizeCaption(v.cap);
+    if (cap) pub.cap = cap;
+    const capTr = tr && tr.cap_i18n && tr.cap_i18n[myCap];
+    if (cap && capTr) pub.cap_i18n = capTr;
+    publicVideos.push(pub);
+  }
 
   const feature = {
     type: "Feature",
@@ -409,6 +677,7 @@ async function approve(request, env, opts) {
       c: OBS_COLORS[place.typ] || "#1A1A1A",
     },
   };
+  if (publicVideos.length) feature.properties.videos = publicVideos;
   if (tr) {
     const pr = feature.properties;
     if (tr.name_i18n) pr.n_i18n = tr.name_i18n;
@@ -462,6 +731,10 @@ h1{font-size:20px;margin:0 0 4px}.sub{color:#78716c;font-size:13px;margin:0 0 20
 .photo{width:120px}
 .photos img{width:120px;height:90px;object-fit:cover;border-radius:8px;border:1px solid #e7e5e4;background:#f5f5f4;cursor:pointer;display:block}
 .photo .cap{font-size:11px;color:#78716c;margin:4px 0 0;line-height:1.35;overflow-wrap:anywhere}
+.videos{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.video{width:240px}
+.videos video{width:240px;border-radius:8px;border:1px solid #e7e5e4;background:#000;display:block}
+.video .cap{font-size:11px;color:#78716c;margin:4px 0 0;line-height:1.35;overflow-wrap:anywhere}
 .actions{display:flex;gap:8px;margin-top:12px}
 button{font:inherit;font-size:13px;padding:7px 14px;border-radius:9px;border:1px solid #e7e5e4;background:#fff;cursor:pointer}
 .approve{border-color:#1c1917;background:#1c1917;color:#fff}
@@ -502,13 +775,20 @@ button:disabled{opacity:.5;cursor:default}
         var photos=(p.photos||[]).map(function(ph,i){
           return '<div class="photo"><img src="'+esc(ph.url)+'" alt="" loading="lazy" data-photo="'+i+'">'+(ph.cap?'<div class="cap">'+esc(ph.cap)+'</div>':'')+'</div>';
         }).join('');
-        return '<div class="place" data-id="'+esc(p.id)+'">'+
+        var videos=(p.videos||[]).map(function(v){
+          return '<div class="video"><video controls preload="metadata" playsinline src="'+esc(v.url)+'"></video>'+(v.cap?'<div class="cap">'+esc(v.cap)+'</div>':'')+'</div>';
+        }).join('');
+        var vexp=Number(p.vexp)||0;
+        var missing=((p.videos||[]).length<vexp)?'<div class="err">Missing video</div>':'';
+        return '<div class="place" data-id="'+esc(p.id)+'" data-photos="'+esc(String((p.photos||[]).length))+'">'+
           '<h2><span class="sw" style="background:#6a6864"></span>'+esc(p.n)+'</h2>'+
           '<p class="meta">'+esc(p.typ)+' &middot; '+esc(p.person)+' &middot; '+esc(p.at)+' &middot; '+Number(p.lat).toFixed(5)+', '+Number(p.lon).toFixed(5)+'</p>'+
           '<div class="field"><div class="label">Observations</div><div class="body">'+esc(p.observations)+'</div></div>'+
           (p.interpretation?'<div class="field"><div class="label">Interpretation</div><div class="body interp">'+esc(p.interpretation)+'</div></div>':'')+
           (p.contact?'<div class="field"><div class="label">Contact</div><div class="body">'+esc(p.contact)+'</div></div>':'')+
           (photos?'<div class="photos">'+photos+'</div>':'')+
+          (videos?'<div class="videos">'+videos+'</div>':'')+
+          missing+
           '<div class="tr" hidden></div>'+
           '<div class="actions"><button data-act="translate">Translate</button><button class="approve" data-act="approve">Approve</button><button class="reject" data-act="reject">Reject</button></div>'+
           '<p class="err" hidden></p>'+
@@ -537,9 +817,14 @@ button:disabled{opacity:.5;cursor:default}
   function showTr(place,tr){
     var box=place.querySelector('.tr');
     box.dataset.src=JSON.stringify(tr.src||{});
+    var photoCount=Number(place.getAttribute('data-photos'))||0;
     var h=trField('Name','name_i18n',null,tr.name_i18n)+trField('Observations','obs_i18n',null,tr.obs_i18n);
     if(tr.interp_i18n)h+=trField('Interpretation','interp_i18n',null,tr.interp_i18n);
-    (tr.cap_i18n||[]).forEach(function(c,i){if(c)h+=trField('Caption '+(i+1),'cap_i18n',i,c);});
+    (tr.cap_i18n||[]).forEach(function(c,i){
+      if(!c)return;
+      var label=i<photoCount?'Caption '+(i+1):'Video caption '+(i-photoCount+1);
+      h+=trField(label,'cap_i18n',i,c);
+    });
     box.innerHTML=h;box.hidden=false;
   }
   function readTr(place){
@@ -668,6 +953,18 @@ export async function handleObs(request, env, ctx, opts) {
     if (!session) return opts.deny(401, "Unauthorized");
     if (method !== "GET") return opts.deny(405, "Method not allowed");
     return pendingPhoto(request, env, opts);
+  }
+
+  if (path === "/__obs/pending-video") {
+    if (!isAtlas) return opts.deny(404, "Not found");
+    if (!session) return opts.deny(401, "Unauthorized");
+    if (method !== "GET" && method !== "HEAD") return opts.deny(405, "Method not allowed");
+    return pendingVideo(request, env, opts);
+  }
+
+  if (path === "/__obs/upload-video") {
+    if (method !== "POST") return opts.deny(404, "Not found");
+    return uploadVideo(request, env, opts);
   }
 
   if (path === "/__obs/approve") {

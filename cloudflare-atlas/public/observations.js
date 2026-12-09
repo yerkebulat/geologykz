@@ -55,6 +55,8 @@
 
   var MAX_PHOTOS = 20;
   var MAX_PHOTO_BYTES = 60 * 1024 * 1024;
+  var MAX_VIDEOS = 2;
+  var MAX_VIDEO_BYTES = 80 * 1024 * 1024;
 
   function initAtlasObs(map, opts) {
     var t = opts.t || function (k) { return k; };
@@ -92,6 +94,7 @@
       var n = trText(p.n, p.n_i18n, id), o = trText(p.obs, p.obs_i18n, id), i = trText(p.interp, p.interp_i18n, id);
       var hasTr = n.translatable || o.translatable || i.translatable;
       (p.photos || []).forEach(function (ph) { if (trText(ph.cap, ph.cap_i18n, id).translatable) hasTr = true; });
+      (p.videos || []).forEach(function (v) { if (trText(v.cap, v.cap_i18n, id).translatable) hasTr = true; });
       return { n: n.text, obs: o.text, interp: i.text, hasTr: hasTr };
     }
     function trNoteHtml(id, hasTr) {
@@ -115,6 +118,7 @@
     var draft = null;
     var step = 0;
     var widgetId = null;
+    var videoJob = null;
     var pickingHint = null;
     var lightbox = null;
     var lbPhotos = [];
@@ -487,6 +491,15 @@
       var dots = photos.length > 1 ? photos.map(function (ph, i) {
         return '<span class="obs-dot' + (i === 0 ? " on" : "") + '" data-dot="' + i + '"></span>';
       }).join("") : "";
+      var videos = Array.isArray(p.videos) ? p.videos : [];
+      var videosHtml = "";
+      if (videos.length) {
+        videosHtml = '<div class="obs-videos">' + videos.map(function (v, i) {
+          var capT = trText(v.cap, v.cap_i18n, p.id);
+          return '<video class="obs-video" controls preload="metadata" playsinline src="' + esc(v.src) + '"></video>' +
+            (capT.text.trim() ? '<div class="obs-vcap" data-vcap="' + i + '">' + esc(capT.text) + "</div>" : "");
+        }).join("") + "</div>";
+      }
       return '<div class="obs-card" role="dialog" data-id="' + esc(p.id) + '">' +
         '<div class="obs-head"><h2 class="obs-name">' + esc(tx.n) + "</h2>" +
         '<button type="button" class="obs-x obs-share" data-obs-share aria-label="' + esc(t("obs.share")) + '" title="' + esc(t("obs.share")) + '">' + SHARE_SVG + "</button>" +
@@ -499,6 +512,7 @@
         (hasAnyCap(photos) ? '<button type="button" class="obs-cap-hint" data-i18n-title="obs.captionsHint" data-i18n-aria="obs.captionsHint" title="Captions in full screen" aria-label="Captions in full screen">' +
           '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M5 6.5h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-6.2L8 20.5v-3H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z"/></svg></button>' : "") +
         "</div>" +
+        videosHtml +
         '<p class="obs-by"><span data-i18n="obs.addedBy"></span> ' + esc(p.by || "") + '<span class="obs-dotsep">&middot;</span>' + esc(date) + '<span class="obs-trbox">' + trNoteHtml(p.id, tx.hasTr) + "</span></p>" +
         '<div class="obs-sec"><h3 data-i18n="obs.step3"></h3><p class="obs-obs">' + esc(tx.obs) + "</p></div>" +
         (p.interp ? '<div class="obs-sec obs-interp"><h3 data-i18n="obs.step4"></h3><p class="obs-interp-text">' + esc(tx.interp) + "</p></div>" : "") +
@@ -563,6 +577,11 @@
         if (card) {
           var setT = function (sel, v) { var el = card.querySelector(sel); if (el) el.textContent = v; };
           setT(".obs-name", tx.n); setT(".obs-obs", tx.obs); setT(".obs-interp-text", tx.interp);
+          card.querySelectorAll("[data-vcap]").forEach(function (el) {
+            var vi = Number(el.getAttribute("data-vcap"));
+            var v = (f.properties.videos || [])[vi];
+            if (v) el.textContent = trText(v.cap, v.cap_i18n, id).text;
+          });
           var box = card.querySelector(".obs-trbox");
           if (box) box.innerHTML = trNoteHtml(id, tx.hasTr);
         }
@@ -819,6 +838,11 @@
         if (e.target.closest("[data-obs-back]")) goStep(-1);
         if (e.target.closest("[data-obs-next]")) goStep(1);
         if (e.target.closest("[data-obs-submit]")) submit();
+        var retry = e.target.closest("[data-obs-retry]");
+        if (retry) {
+          if (videoJob) uploadVideos(videoJob.id, videoJob.vt, videoJob.videos, videoJob.idx || 0);
+          return;
+        }
         var tap = e.target.closest("[data-obs-tapmap]");
         if (tap) startPicking();
       });
@@ -909,6 +933,16 @@
             'placeholder="Caption, optional" data-i18n-placeholder="obs.caption"></div>';
         });
         out += "</div>";
+        out += '<label class="obs-file"><span data-i18n="obs.videos"></span>' +
+          '<input type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" multiple data-obs-videos></label>' +
+          '<div class="obs-photo-grid">';
+        draft.videos.forEach(function (v, i) {
+          out += '<div class="obs-thumb-wrap"><div class="obs-thumb"><video muted playsinline preload="metadata" src="' + esc(v.url) + '"></video>' +
+            '<button type="button" data-obs-vrm="' + i + '" aria-label="' + esc(t("obs.remove")) + '">&times;</button></div>' +
+            '<input type="text" class="obs-cap" data-obs-vcap="' + i + '" maxlength="200" value="' + esc(v.cap || "") + '" ' +
+            'placeholder="' + esc(t("obs.caption")) + '" data-i18n-placeholder="obs.caption"></div>';
+        });
+        out += "</div>";
       } else if (s === 2) {
         out += '<label class="obs-field"><span data-i18n="obs.obs"></span>' +
           '<textarea data-obs-obs rows="4" maxlength="4000">' + esc(draft.observations || "") + "</textarea></label>";
@@ -930,9 +964,10 @@
     function openAdd(lngLat) {
       draft = {
         name: "", typ: "outcrop", lat: lngLat ? lngLat.lat : null, lon: lngLat ? lngLat.lng : null,
-        locSource: lngLat ? "map" : "", photos: [], observations: "", interpretation: "",
+        locSource: lngLat ? "map" : "", photos: [], videos: [], observations: "", interpretation: "",
         person: "", contact: "", rights: false
       };
+      videoJob = null;
       step = 0;
       ensureSheet();
       showSheet();
@@ -1093,6 +1128,25 @@
       }
       nextFile();
     }
+    function addVideos(fileList) {
+      var files = Array.prototype.slice.call(fileList || []);
+      var i = 0;
+      function nextFile() {
+        if (i >= files.length) { renderStep(); return; }
+        var file = files[i++];
+        if (draft.videos.length >= MAX_VIDEOS) { setErr(t("obs.maxVideos")); renderStep(); return; }
+        if (file.size > MAX_VIDEO_BYTES) { setErr(t("obs.needVideoSize")); renderStep(); return; }
+        var type = String(file.type || "").toLowerCase();
+        var name = String(file.name || "").toLowerCase();
+        var okExt = /\.(mp4|mov|webm)$/.test(name);
+        var okType = type === "video/mp4" || type === "video/quicktime" || type === "video/webm";
+        if (!okExt && !okType) { setErr(t("obs.videoType")); renderStep(); return; }
+        var url = URL.createObjectURL(file);
+        draft.videos.push({ file: file, url: url, cap: "" });
+        nextFile();
+      }
+      nextFile();
+    }
 
     // ---- turnstile + submit ----------------------------------------------
     function renderWidget() {
@@ -1146,19 +1200,22 @@
       });
       fd.append("dims", JSON.stringify(dims));
       fd.append("captions", JSON.stringify(draft.photos.map(function (ph) { return capOf(ph); })));
+      fd.append("videos", String(draft.videos.length));
+      fd.append("vcaps", JSON.stringify(draft.videos.map(function (v) { return v.cap || ""; })));
       var submitBtn = sheet.querySelector("[data-obs-submit]");
       if (submitBtn) submitBtn.disabled = true;
       fetch("/__obs/upload", { method: "POST", body: fd, credentials: "same-origin" })
         .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }, function () { return { ok: r.ok, status: r.status, j: null }; }); })
         .then(function (res) {
           if (res.ok && res.j && res.j.ok) {
-            setErr(t("obs.thanks"));
-            var body = document.getElementById("obs-sheet-body");
-            if (body) body.innerHTML = '<p class="obs-thanks">' + esc(t("obs.thanks")) + "</p>";
-            sheet.querySelector("[data-obs-back]").hidden = true;
-            sheet.querySelector("[data-obs-next]").hidden = true;
-            sheet.querySelector("[data-obs-submit]").hidden = true;
-            setTimeout(closeSheet, 1800);
+            var vId = res.j && res.j.id;
+            var vTok = res.j && res.j.vt;
+            if (draft.videos.length && vId && vTok) {
+              videoJob = { id: vId, vt: vTok, videos: draft.videos };
+              uploadVideos(vId, vTok, draft.videos, 0);
+              return;
+            }
+            showThanks();
             return;
           }
           var err = (res.j && res.j.error) || "";
@@ -1173,6 +1230,56 @@
           renderWidget();
           if (submitBtn) submitBtn.disabled = false;
         });
+    }
+    function showThanks() {
+      setErr("");
+      var body = document.getElementById("obs-sheet-body");
+      if (body) body.innerHTML = '<p class="obs-thanks">' + esc(t("obs.thanks")) + "</p>";
+      sheet.querySelector("[data-obs-back]").hidden = true;
+      sheet.querySelector("[data-obs-next]").hidden = true;
+      sheet.querySelector("[data-obs-submit]").hidden = true;
+      setTimeout(closeSheet, 1800);
+    }
+    function uploadVideos(id, vt, videos, startIdx) {
+      var total = videos.length;
+      var i = startIdx;
+      function next() {
+        if (i >= total) { showThanks(); return; }
+        var body = document.getElementById("obs-sheet-body");
+        if (body) body.innerHTML = '<p class="obs-uploading">' + esc(t("obs.uploadingVideo", { n: i + 1, total: total })) + "</p>";
+        sheet.querySelector("[data-obs-back]").hidden = true;
+        sheet.querySelector("[data-obs-next]").hidden = true;
+        sheet.querySelector("[data-obs-submit]").hidden = true;
+        setErr("");
+        var v = videos[i];
+        fetch("/__obs/upload-video?id=" + encodeURIComponent(id) + "&n=" + encodeURIComponent(String(i)), {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "X-Obs-Token": vt },
+          body: v.file
+        }).then(function (r) {
+          return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }, function () { return { ok: r.ok, status: r.status, j: null }; });
+        }).then(function (res) {
+          // 409 means this video was already stored by an earlier try.
+          if ((res.ok && res.j && res.j.ok) || res.status === 409) { i++; next(); return; }
+          videoFailed(id, vt, videos, i);
+        }).catch(function () {
+          videoFailed(id, vt, videos, i);
+        });
+      }
+      next();
+    }
+    function videoFailed(id, vt, videos, idx) {
+      videoJob = { id: id, vt: vt, videos: videos, idx: idx };
+      var body = document.getElementById("obs-sheet-body");
+      if (body) {
+        body.innerHTML = '<p class="obs-thanks">' + esc(t("obs.errVideo")) + '</p>' +
+          '<button type="button" class="obs-btn-main" data-obs-retry>' + esc(t("obs.retry")) + "</button>";
+      }
+      sheet.querySelector("[data-obs-back]").hidden = true;
+      sheet.querySelector("[data-obs-next]").hidden = true;
+      sheet.querySelector("[data-obs-submit]").hidden = true;
+      setErr("");
     }
 
     // ---- legend -----------------------------------------------------------
@@ -1225,6 +1332,16 @@
           }
           return;
         }
+        var vrm = e.target.closest("[data-obs-vrm]");
+        if (vrm) {
+          var vi = Number(vrm.getAttribute("data-obs-vrm"));
+          if (draft && draft.videos[vi]) {
+            try { URL.revokeObjectURL(draft.videos[vi].url); } catch (err) {}
+            draft.videos.splice(vi, 1);
+            renderStep();
+          }
+          return;
+        }
       });
 
       document.addEventListener("input", function (e) {
@@ -1242,10 +1359,15 @@
           var ci = Number(el.getAttribute("data-obs-cap"));
           if (draft.photos[ci]) draft.photos[ci].cap = String(el.value || "").slice(0, 200);
         }
+        else if (el.matches("[data-obs-vcap]")) {
+          var vi = Number(el.getAttribute("data-obs-vcap"));
+          if (draft.videos[vi]) draft.videos[vi].cap = String(el.value || "").slice(0, 200);
+        }
       });
       document.addEventListener("change", function (e) {
         if (!draft) return;
         if (e.target.matches("[data-obs-files]")) { addFiles(e.target.files); return; }
+        if (e.target.matches("[data-obs-videos]")) { addVideos(e.target.files); return; }
         if (e.target.matches("[data-obs-rights]")) { draft.rights = e.target.checked; return; }
         if (e.target.matches("[data-obs-typ]")) draft.typ = e.target.value;
       });

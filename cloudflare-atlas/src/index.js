@@ -241,6 +241,9 @@ function contentType(key) {
   if (name.endsWith(".json") || name.endsWith(".geojson")) return "application/json; charset=utf-8";
   if (name.endsWith(".pmtiles")) return "application/vnd.pmtiles";
   if (name.endsWith(".webp")) return "image/webp";
+  if (name.endsWith(".mp4")) return "video/mp4";
+  if (name.endsWith(".webm")) return "video/webm";
+  if (name.endsWith(".mov")) return "video/mp4";
   if (name.endsWith(".ico")) return "image/x-icon";
   if (name.endsWith(".png")) return "image/png";
   if (name.endsWith(".jpg") || name.endsWith(".jpeg")) return "image/jpeg";
@@ -258,7 +261,7 @@ function resolvedType(key, fallback) {
 }
 
 function cacheFor(key) {
-  if (key.endsWith(".pmtiles") || /\/[^/]+\.(webp)$/.test(key)) {
+  if (key.endsWith(".pmtiles") || /\/[^/]+\.(webp)$/.test(key) || /^data\/observations\/[^/]+\/[^/]+\.(mp4|webm|mov)$/i.test(key)) {
     return "private, max-age=31536000, immutable";
   }
   if (key === "maps.json") return "private, max-age=300";
@@ -269,12 +272,24 @@ function cacheFor(key) {
 
 function parseRange(header, size) {
   if (!header) return null;
-  const m = /^bytes=(\d+)-(\d+)?$/.exec(header.trim());
-  if (!m) return null;
-  const start = Number(m[1]);
-  const end = m[2] != null ? Number(m[2]) : size - 1;
-  if (!Number.isFinite(start) || start < 0 || start >= size || end < start) return null;
-  return { offset: start, length: Math.min(end, size - 1) - start + 1, start, end: Math.min(end, size - 1) };
+  const h = header.trim();
+  let m = /^bytes=(\d+)-(\d*)$/.exec(h);
+  if (m) {
+    const start = Number(m[1]);
+    if (!Number.isFinite(start) || start < 0 || start >= size) return null;
+    const end = m[2] !== "" ? Math.min(Number(m[2]), size - 1) : size - 1;
+    if (end < start) return null;
+    return { offset: start, length: end - start + 1, start, end };
+  }
+  m = /^bytes=-(\d+)$/.exec(h);
+  if (m) {
+    const suffix = Number(m[1]);
+    if (!Number.isFinite(suffix) || suffix <= 0) return null;
+    const length = Math.min(suffix, size);
+    const start = size - length;
+    return { offset: start, length, start, end: size - 1 };
+  }
+  return null;
 }
 
 async function rateLimit(request, env, bucket, limit = 180, windowSec = 60) {
