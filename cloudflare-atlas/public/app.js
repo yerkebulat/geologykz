@@ -6,7 +6,8 @@
     const raw = (location.hash || '').replace(/^#/, '');
     if (!raw) return null;
     const s = new URLSearchParams(raw);
-    const out = { view: null, ov: null, mains: null, special: null, bm: null, sat: null, grid: s.get('g') === '1' };
+    const out = { view: null, ov: null, mains: null, special: null, bm: null, sat: null, grid: s.get('g') === '1', obs: null };
+    if (s.has('obs')) out.obs = s.get('obs') || '';
     const mv = s.get('map');
     if (mv) {
       const p = mv.split('/').map(Number);
@@ -123,6 +124,9 @@
   } else if (SAVED_VIEW && Array.isArray(SAVED_VIEW.ov)) {
     ovOn.clear();
     SAVED_VIEW.ov.forEach(id => { if (ovs[id]) ovOn.add(id); });
+  }
+  if (HASH && HASH.obs) {
+    if (ovs['observations']) ovOn.add('observations');
   }
 
   const OFM_HOST = 'https://tiles.openfreemap.org';
@@ -1499,7 +1503,9 @@
   function searchableMap(k) {
     if (!k || !k.startsWith('ov:')) return null;
     const m = ovs[k.slice(3)];
-    if (!m || !m.overlay || m.kind !== 'point') return null;
+    if (!m) return null;
+    if (k === 'ov:observations') return m;
+    if (!m.overlay || m.kind !== 'point') return null;
     if (SEARCH_IDS.includes(m.id) || SEARCH_TITLE.test(String(m.title || ''))) return m;
     return null;
   }
@@ -1515,24 +1521,32 @@
     const m = searchableMap(k);
     const out = [];
     if (m && q) {
-      const data = sourceData('atlas-ov-' + m.id);
-      const feats = (data && data.features) || [];
-      for (const f of feats) {
-        const p = f.properties || {};
-        const names = [p.n, p.name, p.ru, p.name_ru, p.name_kk, p.l].filter(Boolean).map(String);
-        if (!names.some(n => n.toLowerCase().includes(q))) continue;
-        out.push({ f, name: searchNameOf(p), commodity: String(p.maj || p.comm || depositFields(p).commodity || '') });
-        if (out.length >= 10) break;
+      if (k === 'ov:observations' && window.atlasObs && window.atlasObs.search) {
+        window.atlasObs.search(q).forEach(r => out.push({ obs: true, id: r.id, name: r.name, type: r.type }));
+      } else {
+        const data = sourceData('atlas-ov-' + m.id);
+        const feats = (data && data.features) || [];
+        for (const f of feats) {
+          const p = f.properties || {};
+          const names = [p.n, p.name, p.ru, p.name_ru, p.name_kk, p.l].filter(Boolean).map(String);
+          if (!names.some(n => n.toLowerCase().includes(q))) continue;
+          out.push({ f, name: searchNameOf(p), commodity: String(p.maj || p.comm || depositFields(p).commodity || '') });
+          if (out.length >= 10) break;
+        }
       }
     }
     searchResults.set(k, out);
     res.innerHTML = out.map((r, i) =>
       '<button type="button" class="act-res" data-i="' + i + '"><span class="act-res-n">' + esc(r.name) + '</span>' +
-      (r.commodity ? '<span class="act-res-c">' + esc(r.commodity) + '</span>' : '') + '</button>').join('');
+      ((r.commodity || r.type) ? '<span class="act-res-c">' + esc(r.commodity || r.type) + '</span>' : '') + '</button>').join('');
   }
   function pickSearchResult(k, i) {
     const r = (searchResults.get(k) || [])[i];
     if (!r) return;
+    if (r.obs) {
+      if (window.atlasObs && window.atlasObs.focus) window.atlasObs.focus(r.id);
+      return;
+    }
     const g = r.f.geometry;
     let coords = null;
     if (g && g.type === 'Point') coords = g.coordinates;
@@ -2650,6 +2664,8 @@
     if (!sp.length) p.delete('l'); else p.set('l', sp.join(','));
     if (gridOn) p.set('g', '1');
     if (basemap === 'sat') { p.set('bm', 'sat'); p.set('sat', satKind); }
+    const obsId = (window.atlasObs && window.atlasObs.currentId) ? window.atlasObs.currentId() : '';
+    if (obsId) p.set('obs', obsId);
     return p;
   }
   function writeHash() {
@@ -2684,6 +2700,7 @@
   // A share link pasted while the app is already open changes only the hash;
   // reload once so the view state is rebuilt from it.
   window.addEventListener('hashchange', () => { try { location.reload(); } catch (e) {} });
+  window.addEventListener('atlas-obs-change', () => writeHash());
 
   function initProfile() {
     const box = $('measure-box');
@@ -4565,7 +4582,7 @@
   map.on('load', () => {
     applyBasemap();
     if (typeof initAtlasEqazyna === 'function') initAtlasEqazyna(map, { onUpdate: () => { syncList(); renderLegend(); }, coordLine });
-    if (typeof initAtlasObs === 'function') initAtlasObs(map, { onUpdate: () => { syncList(); renderLegend(); queueHash(); }, t, esc, pickName });
+    if (typeof initAtlasObs === 'function') initAtlasObs(map, { onUpdate: () => { syncList(); renderLegend(); queueHash(); }, onFilter: () => { renderLegend(); }, t, esc, pickName });
     if (typeof initAtlasProcess === 'function') initAtlasProcess(map, { onUpdate: () => { syncList(); renderLegend(); } });
     if (typeof initAtlasGeo200 === 'function') initAtlasGeo200(map, { onUpdate: () => { syncList(); renderLegend(); if (window.atlasCompare && window.atlasCompare.sync) window.atlasCompare.sync(); }, isVisible: k => !layerHid.has(k) && (compareLeftKey() == null || compareLeftKey() === k), applyVis: k => applyKeyVis(k) });
     const SPEC = (HASH && HASH.special) ? HASH.special : (SAVED_VIEW && Array.isArray(SAVED_VIEW.special) ? SAVED_VIEW.special : null);
@@ -4581,6 +4598,7 @@
     try { if (localStorage.getItem(OV_STORE) === null) localStorage.setItem(OV_STORE, JSON.stringify([...ovOn])); } catch (e) {}
     mainsOn.forEach(id => addMain(id));
     ovOn.forEach(id => addOverlay(id));
+    if (HASH && HASH.obs && window.atlasObs && window.atlasObs.focus) window.atlasObs.focus(HASH.obs);
     if (fig1bOn) setFig1b(true);
     if (itmOn) setItm(true);
     syncButtons(); syncList(); renderLegend();

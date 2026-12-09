@@ -48,7 +48,8 @@
   var SYM = "atlas-ov-observations";
   var BADGE = "atlas-ov-observations-badge";
   var THUMB = "atlas-ov-observations-thumb";
-  var ALL_LAYERS = [CL_COUNT, CL, SYM, BADGE, THUMB];
+  var THUMB_LABEL = "atlas-ov-observations-thumb-label";
+  var ALL_LAYERS = [CL_COUNT, CL, SYM, BADGE, THUMB, THUMB_LABEL];
 
   var MAX_PHOTOS = 20;
   var MAX_PHOTO_BYTES = 60 * 1024 * 1024;
@@ -80,6 +81,10 @@
       if (n.length > 28) n = n.slice(0, 27) + "\u2026";
       p.nm = n;
     }
+    function fullName(p) {
+      var l = curLang();
+      return (p.n_i18n && typeof p.n_i18n[l] === "string" && p.n_i18n[l].trim()) ? p.n_i18n[l] : (p.n == null ? "" : String(p.n));
+    }
     function featTexts(p) {
       var id = p.id;
       var n = trText(p.n, p.n_i18n, id), o = trText(p.obs, p.obs_i18n, id), i = trText(p.interp, p.interp_i18n, id);
@@ -97,6 +102,7 @@
     var built = false;
     var data = { type: "FeatureCollection", features: [] };
     var dataLoaded = false;
+    var hiddenTypes = new Set();
     var dataLoading = null;
     var btn = null;
     var iconsReady = null;
@@ -227,9 +233,17 @@
         if (p.ph && !p.thumb && p.photos && p.photos[0] && p.photos[0].src) loadThumb(f, p.photos[0].src);
       });
     }
+    function filteredData() {
+      var feats = (data.features || []).filter(function (f) {
+        var p = f.properties || {};
+        var typ = p.typ && TYPES[p.typ] ? p.typ : "other";
+        return !hiddenTypes.has(typ);
+      });
+      return { type: "FeatureCollection", features: feats };
+    }
     function refreshSource() {
       var src = map.getSource(SRC);
-      if (src) src.setData(data);
+      if (src) src.setData(filteredData());
     }
 
     // ---- layers -----------------------------------------------------------
@@ -241,7 +255,7 @@
     function buildLayers() {
       if (!map.getSource(SRC)) {
         map.addSource(SRC, {
-          type: "geojson", data: data, cluster: true, clusterRadius: 50, clusterMinPoints: 2, clusterMaxZoom: 14
+          type: "geojson", data: filteredData(), cluster: true, clusterRadius: 50, clusterMinPoints: 2, clusterMaxZoom: 14
         });
       }
       addLayer({ id: CL, type: "circle", source: SRC, filter: ["has", "point_count"],
@@ -266,6 +280,12 @@
       addLayer({ id: THUMB, type: "symbol", source: SRC, minzoom: 14,
         filter: ["all", ["!", ["has", "point_count"]], ["has", "thumb"]],
         layout: { "icon-image": ["get", "thumb"], "icon-size": 0.46, "icon-allow-overlap": true, "icon-ignore-placement": true } });
+      addLayer({ id: THUMB_LABEL, type: "symbol", source: SRC, minzoom: 14,
+        filter: ["all", ["!", ["has", "point_count"]], ["has", "thumb"]],
+        layout: { "text-field": ["get", "nm"], "text-size": 11, "text-font": ["Noto Sans Bold"],
+          "text-anchor": "top", "text-offset": [0, 1.5], "text-max-width": 8, "text-optional": true,
+          "text-allow-overlap": false, "text-ignore-placement": false, "text-padding": 2 },
+        paint: { "text-color": "#1c1917", "text-halo-color": "#fafaf9", "text-halo-width": 1.5 } });
       applyZoom();
       built = true;
     }
@@ -296,6 +316,7 @@
         openIds = [];
         closeLightbox();
         renderViewer();
+        emitChange();
         onUpdate();
         return;
       }
@@ -387,21 +408,64 @@
     function featureById(id) {
       return (data.features || []).find(function (f) { return f.properties && String(f.properties.id) === String(id); });
     }
+    function emitChange() {
+      try { global.dispatchEvent(new CustomEvent("atlas-obs-change")); } catch (e) {}
+    }
     function openCard(id) {
       if (openIds.length === 1 && openIds[0] === id && viewer && !viewer.hidden) return;
       openIds = [id];
       renderViewer();
+      emitChange();
     }
     function closeCard(id) {
       openIds = openIds.filter(function (x) { return x !== id; });
       closeLightbox();
       renderViewer();
+      emitChange();
     }
     function closeAllCards() {
       if (!openIds.length) return;
       openIds = [];
       closeLightbox();
       renderViewer();
+      emitChange();
+    }
+    function currentId() {
+      return openIds.length === 1 ? openIds[0] : "";
+    }
+    function focus(id) {
+      id = String(id);
+      ensureData().then(function () {
+        var f = featureById(id);
+        if (!f || !f.geometry) return;
+        var g = f.geometry;
+        var coords = null;
+        if (g.type === "Point") coords = g.coordinates;
+        else if (g.type === "MultiPoint" && g.coordinates.length) coords = g.coordinates[0];
+        if (!coords) return;
+        map.flyTo({ center: coords, zoom: Math.max(map.getZoom() || 0, 12), duration: 1200 });
+        openCard(id);
+      });
+    }
+    function search(q) {
+      q = String(q || "").trim().toLowerCase();
+      if (!q) return [];
+      var out = [];
+      (data.features || []).forEach(function (f) {
+        var p = f.properties || {};
+        var names = [p.n];
+        var n18 = p.n_i18n || {};
+        ["en", "kk", "ru"].forEach(function (l) { if (typeof n18[l] === "string") names.push(n18[l]); });
+        var hit = names.some(function (s) { return s != null && String(s).toLowerCase().indexOf(q) >= 0; });
+        if (!hit) return;
+        out.push({ id: String(p.id), name: fullName(p), type: t("obs.type." + (p.typ && TYPES[p.typ] ? p.typ : "other")) });
+      });
+      return out.slice(0, 10);
+    }
+    function toggleType(typ) {
+      if (hiddenTypes.has(typ)) hiddenTypes.delete(typ); else hiddenTypes.add(typ);
+      refreshSource();
+      if (opts.onFilter) opts.onFilter();
     }
     function ensureViewer() {
       if (viewer) return viewer;
@@ -1075,7 +1139,8 @@
     function legendHtml() {
       var h = "";
       Object.keys(TYPES).forEach(function (typ) {
-        h += '<div class="lg-row"><span class="lg-sym">' + iconSvg(typ) + "</span><span>" + esc(t("obs.type." + typ)) + "</span></div>";
+        var hidden = hiddenTypes.has(typ);
+        h += '<button type="button" class="lg-row lg-obs-type" data-obs-type="' + typ + '" aria-pressed="' + (hidden ? "false" : "true") + '"><span class="lg-sym">' + iconSvg(typ) + "</span><span>" + esc(t("obs.type." + typ)) + "</span></button>";
       });
       return h;
     }
@@ -1090,6 +1155,8 @@
       });
 
       document.addEventListener("click", function (e) {
+        var tg = e.target.closest(".lg-obs-type");
+        if (tg) { toggleType(tg.getAttribute("data-obs-type")); return; }
         var addBtn = e.target.closest("[data-obs-add]");
         if (addBtn) {
           e.preventDefault(); e.stopPropagation();
@@ -1165,7 +1232,10 @@
       openAdd: openAdd,
       legendHtml: legendHtml,
       click: click,
-      openCard: openCard
+      openCard: openCard,
+      search: search,
+      focus: focus,
+      currentId: currentId
     };
   }
 
