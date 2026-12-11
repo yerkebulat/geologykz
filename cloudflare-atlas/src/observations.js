@@ -98,6 +98,15 @@ function sniffVideo(bytes) {
   return null;
 }
 
+function detectHevc(bytes) {
+  if (!bytes) return false;
+  for (let i = 0; i + 4 <= bytes.length; i++) {
+    if (bytes[i] === 0x68 && bytes[i + 1] === 0x76 && bytes[i + 2] === 0x63 && bytes[i + 3] === 0x31) return true;
+    if (bytes[i] === 0x68 && bytes[i + 1] === 0x65 && bytes[i + 2] === 0x76 && bytes[i + 3] === 0x31) return true;
+  }
+  return false;
+}
+
 function concatChunks(chunks) {
   let n = 0;
   for (const c of chunks) n += c.byteLength;
@@ -313,7 +322,22 @@ async function upload(request, env, opts) {
       if (cap) meta.cap = cap;
       photoMeta.push(meta);
     }
+    let hasThumb = false;
+    const thumbFile = form.get("thumb");
+    if (thumbFile && typeof thumbFile === "object" && thumbFile.size != null && thumbFile.size > 0 && thumbFile.size <= 100 * 1024) {
+      let tb = null;
+      try { tb = new Uint8Array(await thumbFile.slice(0, 4).arrayBuffer()); } catch (e) {}
+      if (tb && tb.length >= 3 && tb[0] === 0xff && tb[1] === 0xd8 && tb[2] === 0xff) {
+        try {
+          await env.TILES.put(PENDING_PREFIX + id + "/th.jpg", thumbFile.stream(), {
+            httpMetadata: { contentType: "image/jpeg" },
+          });
+          hasThumb = true;
+        } catch (e) {}
+      }
+    }
     place = { id, name, typ, lat, lon, observations, interpretation, person, contact, at, photos: photoMeta, vexp, vcaps, videos: [] };
+    if (hasThumb) place.th = true;
     if (vt) place.vt = vt;
     await env.TILES.put(PENDING_PREFIX + id + "/place.json", JSON.stringify(place, null, 2), {
       httpMetadata: { contentType: "application/json" },
@@ -396,6 +420,7 @@ async function listPending(env) {
           url: "/__obs/pending-video?id=" + encodeURIComponent(j.id) + "&n=" + encodeURIComponent(String(v.n)),
         };
         if (v.cap) out.cap = v.cap;
+        if (v.hevc) out.hevc = true;
         return out;
       });
       delete j.vt;
@@ -505,19 +530,22 @@ async function uploadVideo(request, env, opts) {
   const reader = request.body.getReader();
   const prefixChunks = [];
   let ext = null;
+  let hevc = false;
   try {
     let collected = 0;
-    while (collected < 12) {
+    while (collected < 65536) {
       const r = await reader.read();
       if (r.done) break;
       prefixChunks.push(r.value);
       collected += r.value.byteLength;
     }
-    ext = sniffVideo(concatChunks(prefixChunks));
+    const prefix = concatChunks(prefixChunks);
+    ext = sniffVideo(prefix);
     if (!ext) {
       try { await reader.cancel(); } catch (e) {}
       return jsonRes(415, { ok: false, error: "Videos must be MP4, MOV or WebM." }, headersOut);
     }
+    if (ext === "mp4" || ext === "mov") hevc = detectHevc(prefix);
   } catch (e) {
     return jsonRes(500, { ok: false, error: "Could not store the video. Please try again." }, headersOut);
   }
@@ -556,6 +584,7 @@ async function uploadVideo(request, env, opts) {
   const cap = sanitizeCaption((updated.vcaps && updated.vcaps[n]) || "");
   const entry = { n: Number(n), name: "v" + n + "." + ext, size: contentLength };
   if (cap) entry.cap = cap;
+  if (hevc) entry.hevc = true;
   updated.videos = updated.videos || [];
   updated.videos = updated.videos.filter((v) => String(v.n) !== n);
   updated.videos.push(entry);
@@ -662,6 +691,17 @@ async function approve(request, env, opts) {
     publicVideos.push(pub);
   }
 
+  let thPath = null;
+  if (place.th) {
+    try {
+      const tObj = await env.TILES.get(PENDING_PREFIX + id + "/th.jpg");
+      if (tObj) {
+        await env.TILES.put(PUBLIC_PHOTO_PREFIX + id + "/th.jpg", tObj.body, { httpMetadata: { contentType: "image/jpeg" } });
+        thPath = "/data/observations/" + id + "/th.jpg";
+      }
+    } catch (e) {}
+  }
+
   const feature = {
     type: "Feature",
     geometry: { type: "Point", coordinates: [Number(place.lon), Number(place.lat)] },
@@ -678,6 +718,7 @@ async function approve(request, env, opts) {
     },
   };
   if (publicVideos.length) feature.properties.videos = publicVideos;
+  if (thPath) feature.properties.th = thPath;
   if (tr) {
     const pr = feature.properties;
     if (tr.name_i18n) pr.n_i18n = tr.name_i18n;
@@ -711,12 +752,140 @@ async function reject(request, env, opts) {
   return jsonRes(200, { ok: true }, headersOut);
 }
 
+function pubMediaType(name) {
+  if (/\.webp$/i.test(name)) return "image/webp";
+  if (/\.(mp4|webm|mov)$/i.test(name)) return videoContentType(videoExt(name));
+  return "image/jpeg";
+}
+
+async function loadCatalog(env) {
+  let catalog = { type: "FeatureCollection", features: [] };
+  try {
+    const obj = await env.TILES.get(PUBLIC_CATALOG);
+    if (obj) catalog = JSON.parse(await obj.text());
+  } catch (e) {}
+  if (!catalog || !Array.isArray(catalog.features)) catalog = { type: "FeatureCollection", features: [] };
+  catalog.type = "FeatureCollection";
+  return catalog;
+}
+
+async function listPublished(env) {
+  const catalog = await loadCatalog(env);
+  const feats = (catalog.features || []).map((f) => {
+    const p = f && f.properties ? f.properties : {};
+    const photos = Array.isArray(p.photos) ? p.photos : [];
+    const videos = Array.isArray(p.videos) ? p.videos : [];
+    return {
+      id: p.id,
+      n: p.n,
+      typ: p.typ,
+      by: p.by,
+      at: p.at,
+      photos: photos.length,
+      videos: videos.length,
+      first: photos.length ? photos[0].src : "",
+    };
+  });
+  feats.sort((a, b) => String(a.at || "").localeCompare(String(b.at || "")));
+  return feats;
+}
+
+function buildPendingPlace(feature) {
+  const p = (feature && feature.properties) || {};
+  const g = (feature && feature.geometry && feature.geometry.coordinates) || [0, 0];
+  const photos = (Array.isArray(p.photos) ? p.photos : []).map((ph, i) => {
+    const name = String((ph && ph.src) || "").split("/").pop();
+    const out = { n: i, name, w: ph && ph.w != null ? ph.w : null, h: ph && ph.h != null ? ph.h : null };
+    if (ph && ph.cap) out.cap = ph.cap;
+    return out;
+  }).filter((x) => x.name);
+  const videos = (Array.isArray(p.videos) ? p.videos : []).map((v, i) => {
+    const name = String((v && v.src) || "").split("/").pop();
+    const out = { n: i, name };
+    if (v && v.cap) out.cap = v.cap;
+    return out;
+  }).filter((x) => x.name);
+  const place = {
+    id: p.id,
+    name: p.n || "",
+    typ: p.typ || "other",
+    lat: Number(g[1]),
+    lon: Number(g[0]),
+    observations: p.obs || "",
+    interpretation: p.interp || "",
+    person: p.by || "",
+    contact: "",
+    at: p.at || new Date().toISOString(),
+    photos,
+    vexp: videos.length,
+    vcaps: videos.map((v) => v.cap || ""),
+    videos,
+  };
+  if (p.th) place.th = true;
+  return place;
+}
+
+async function unpublish(request, env, opts) {
+  const { jsonRes, headersOut } = opts;
+  const id = (await readId(request)).trim();
+  if (!/^[A-Za-z0-9_-]{6,40}$/.test(id)) return jsonRes(400, { ok: false, error: "Bad id" }, headersOut);
+  const catalog = await loadCatalog(env);
+  const idx = catalog.features.findIndex((f) => f && f.properties && f.properties.id === id);
+  if (idx < 0) return jsonRes(404, { ok: false, error: "Not found" }, headersOut);
+  const feature = catalog.features[idx];
+  const place = buildPendingPlace(feature);
+  try {
+    const keys = await listPrefix(env, PUBLIC_PHOTO_PREFIX + id + "/");
+    for (const key of keys) {
+      const name = key.slice((PUBLIC_PHOTO_PREFIX + id + "/").length);
+      if (!name) continue;
+      const obj = await env.TILES.get(key);
+      if (!obj) continue;
+      await env.TILES.put(PENDING_PREFIX + id + "/" + name, obj.body, {
+        httpMetadata: { contentType: pubMediaType(name) },
+      });
+    }
+    await env.TILES.put(PENDING_PREFIX + id + "/place.json", JSON.stringify(place, null, 2), {
+      httpMetadata: { contentType: "application/json" },
+    });
+    catalog.features.splice(idx, 1);
+    await env.TILES.put(PUBLIC_CATALOG, JSON.stringify(catalog, null, 2), {
+      httpMetadata: { contentType: "application/json" },
+    });
+    await deletePrefix(env, PUBLIC_PHOTO_PREFIX + id + "/");
+  } catch (e) {
+    return jsonRes(500, { ok: false, error: "Could not unpublish. Please try again." }, headersOut);
+  }
+  return jsonRes(200, { ok: true }, headersOut);
+}
+
+async function deleteObs(request, env, opts) {
+  const { jsonRes, headersOut } = opts;
+  const id = (await readId(request)).trim();
+  if (!/^[A-Za-z0-9_-]{6,40}$/.test(id)) return jsonRes(400, { ok: false, error: "Bad id" }, headersOut);
+  const catalog = await loadCatalog(env);
+  const idx = catalog.features.findIndex((f) => f && f.properties && f.properties.id === id);
+  if (idx < 0) return jsonRes(404, { ok: false, error: "Not found" }, headersOut);
+  catalog.features.splice(idx, 1);
+  try {
+    await env.TILES.put(PUBLIC_CATALOG, JSON.stringify(catalog, null, 2), {
+      httpMetadata: { contentType: "application/json" },
+    });
+    await deletePrefix(env, PUBLIC_PHOTO_PREFIX + id + "/");
+  } catch (e) {
+    return jsonRes(500, { ok: false, error: "Could not delete. Please try again." }, headersOut);
+  }
+  return jsonRes(200, { ok: true }, headersOut);
+}
+
 const ADMIN_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<title>Pending observations</title>
+<title>Atlas admin</title>
 <link rel="icon" type="image/png" sizes="48x48" href="/icon-48.png">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
+<script src="/vendor/pmtiles.js?v=1"></script>
+<script src="/geotiff.js?v=1"></script>
 <style>
 body{margin:0;background:#fafaf9;color:#1c1917;font:14px/1.5 Inter,system-ui,sans-serif}
 .wrap{max-width:880px;margin:0 auto;padding:24px 16px 64px}
@@ -756,9 +925,51 @@ button:disabled{opacity:.5;cursor:default}
 .lb-p,.lb-n{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:40px;height:56px;padding:0;border:0;background:rgba(28,25,23,.45);color:#fff;font:inherit;font-size:26px;line-height:1;cursor:pointer}
 .lb-p{left:0;border-radius:0 10px 10px 0}.lb-n{right:0;border-radius:10px 0 0 10px}
 .lb-p:hover,.lb-n:hover{background:rgba(28,25,23,.7)}
+.hevc{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:12px;padding:4px 8px;border-radius:7px;margin:4px 0 0;line-height:1.35}
+.hd{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px}
+.hd h1{margin:0}.hd .back{font-size:13px;color:#1c1917;text-decoration:none;border:1px solid #e7e5e4;padding:6px 12px;border-radius:9px;background:#fff}
+.tabs{display:flex;gap:8px;margin:0 0 18px}
+.tab{font:inherit;font-size:13px;padding:7px 14px;border-radius:9px;border:1px solid #e7e5e4;background:#fff;cursor:pointer}
+.tab.on{border-color:#1c1917;background:#1c1917;color:#fff}
+.sec{font-size:14px;margin:22px 0 10px;color:#1c1917}
+.pub-row{background:#fff;border:1px solid #e7e5e4;border-radius:12px;padding:12px 14px;margin:0 0 10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pub-info{flex:1;min-width:180px}
+.pub-name{font-size:14px;font-weight:600}.pub-meta{color:#78716c;font-size:12px;margin:2px 0 0}
+.pub-thumb{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #e7e5e4;background:#f5f5f4}
+.dl-sec{margin:0 0 24px}
+.dl-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.dl-tools input[type=text]{flex:1;min-width:160px;padding:8px 10px;border:1px solid #e7e5e4;border-radius:9px;font:inherit}
+.dl-res{margin:0 0 16px;display:flex;align-items:center;gap:8px;font-size:13px}
+.dl-res select{padding:7px 10px;border:1px solid #e7e5e4;border-radius:9px;font:inherit;background:#fff}
+.sheet-row{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid #e7e5e4;border-radius:9px;margin:0 0 6px;background:#fff}
+.sheet-row input{accent-color:#1c1917}
+.sheet-code{font-family:JetBrains Mono,monospace;font-size:13px;flex:1}
+.sheet-btn{font:inherit;font-size:12px;padding:4px 10px;border-radius:7px;border:1px solid #e7e5e4;background:#fff;cursor:pointer}
+.primary{border-color:#1c1917;background:#1c1917;color:#fff}
+.layer-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #e7e5e4;border-radius:9px;margin:0 0 6px;background:#fff;flex-wrap:wrap}
+.layer-name{flex:1;min-width:180px;font-size:13px}
+.layer-btns{display:flex;gap:6px}
+.dl-progress{font-size:13px;margin:0 0 10px}
+.dl-bar{height:6px;background:#e7e5e4;border-radius:3px;overflow:hidden;margin:0 0 4px}
+.dl-bar-fill{height:100%;width:0;background:#1c1917;transition:width .2s}
 </style></head><body><div class="wrap">
-<h1>Pending observations</h1><p class="sub">Approve to publish on the public map, or reject to discard.</p>
+<header class="hd"><h1>Atlas admin</h1><a class="back" href="/">Back to map</a></header>
+<nav class="tabs"><button type="button" class="tab on" data-tab="obs">Observations</button><button type="button" class="tab" data-tab="dl">Downloads</button></nav>
+<div id="tab-obs">
 <div id="list"><p class="empty">Loading...</p></div>
+<h2 class="sec">Published</h2>
+<div id="pub"><p class="empty">Loading...</p></div>
+</div>
+<div id="tab-dl" hidden>
+<div class="dl-res"><label>Resolution <select id="dl-res"><option value="full">Full (max zoom)</option><option value="half">Half (max zoom - 1)</option></select></label></div>
+<section class="dl-sec"><h2 class="sec">1:200,000 sheets</h2>
+<div class="dl-tools"><input type="text" id="dl-filter" placeholder="Filter by sheet code" autocomplete="off" spellcheck="false"><button type="button" data-dl="selall">Select all</button><button type="button" data-dl="clear">Clear</button><button type="button" class="primary" data-dl="tif">Download selected as .tif</button></div>
+<div class="dl-progress" id="dl-progress" hidden><div class="dl-bar"><div class="dl-bar-fill" id="dl-bar-fill"></div></div><span id="dl-progress-text"></span></div>
+<div class="err" id="dl-msg" hidden></div>
+<div id="dl-sheets"><p class="empty">Loading...</p></div>
+</section>
+<section class="dl-sec"><h2 class="sec">Map layers</h2><div id="dl-layers"><p class="empty">Loading...</p></div></section>
+</div>
 </div>
 <div id="lb" class="lb" hidden><button class="lb-x" id="lb-x" aria-label="Close">&times;</button><button class="lb-p" id="lb-p" aria-label="Previous">&lsaquo;</button><button class="lb-n" id="lb-n" aria-label="Next">&rsaquo;</button><div class="lb-stage" id="lb-stage"><img class="lb-img" id="lb-img" alt="" draggable="false"></div></div>
 <script>
@@ -776,12 +987,12 @@ button:disabled{opacity:.5;cursor:default}
           return '<div class="photo"><img src="'+esc(ph.url)+'" alt="" loading="lazy" data-photo="'+i+'">'+(ph.cap?'<div class="cap">'+esc(ph.cap)+'</div>':'')+'</div>';
         }).join('');
         var videos=(p.videos||[]).map(function(v){
-          return '<div class="video"><video controls preload="metadata" playsinline src="'+esc(v.url)+'"></video>'+(v.cap?'<div class="cap">'+esc(v.cap)+'</div>':'')+'</div>';
+          return '<div class="video"><video controls preload="metadata" playsinline src="'+esc(v.url)+'"></video>'+(v.hevc?'<div class="hevc">HEVC: may not play in Chrome/Firefox, re-encode to H.264</div>':'')+(v.cap?'<div class="cap">'+esc(v.cap)+'</div>':'')+'</div>';
         }).join('');
         var vexp=Number(p.vexp)||0;
         var missing=((p.videos||[]).length<vexp)?'<div class="err">Missing video</div>':'';
         return '<div class="place" data-id="'+esc(p.id)+'" data-photos="'+esc(String((p.photos||[]).length))+'">'+
-          '<h2><span class="sw" style="background:#6a6864"></span>'+esc(p.n)+'</h2>'+
+          '<h2><span class="sw" style="background:#6a6864"></span>'+esc(p.name)+'</h2>'+
           '<p class="meta">'+esc(p.typ)+' &middot; '+esc(p.person)+' &middot; '+esc(p.at)+' &middot; '+Number(p.lat).toFixed(5)+', '+Number(p.lon).toFixed(5)+'</p>'+
           '<div class="field"><div class="label">Observations</div><div class="body">'+esc(p.observations)+'</div></div>'+
           (p.interpretation?'<div class="field"><div class="label">Interpretation</div><div class="body interp">'+esc(p.interpretation)+'</div></div>':'')+
@@ -802,7 +1013,7 @@ button:disabled{opacity:.5;cursor:default}
     fetch('/__obs/'+action,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
       .then(function(r){return r.json().catch(function(){return {error:'Server error'};}).then(function(j){return {ok:r.ok,status:r.status,j:j};});})
       .then(function(res){
-        if(res.ok&&res.j&&res.j.ok){load();return;}
+        if(res.ok&&res.j&&res.j.ok){load();loadPub();return;}
         errEl.hidden=false;errEl.textContent=((res.j&&res.j.error)||'Failed.')+' ('+res.status+')';btn.disabled=false;if(action==='approve')btn.textContent='Approve';
       }).catch(function(e){errEl.hidden=false;errEl.textContent='Failed: '+(e&&e.message||'network');btn.disabled=false;if(action==='approve')btn.textContent='Approve';});
   }
@@ -914,7 +1125,173 @@ button:disabled{opacity:.5;cursor:default}
   lbStage.addEventListener('pointercancel',lbUp);
   lbStage.addEventListener('wheel',function(e){e.preventDefault();var f=e.deltaY<0?1.1:1/1.1;var ns=Math.min(6,Math.max(1,lbScale*f));if(ns!==lbScale){lbScale=ns;lbApply();}},{passive:false});
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!lb.hidden){lbClose();}});
+
+  // ---- tabs ---------------------------------------------------------------
+  var tabs=document.querySelectorAll('.tab');
+  function setTab(name){
+    tabs.forEach(function(tb){tb.classList.toggle('on',tb.getAttribute('data-tab')===name);});
+    document.getElementById('tab-obs').hidden=name!=='obs';
+    document.getElementById('tab-dl').hidden=name!=='dl';
+    if(name==='dl')loadDl();
+  }
+  tabs.forEach(function(tb){tb.addEventListener('click',function(){setTab(tb.getAttribute('data-tab'));});});
+
+  // ---- published list -----------------------------------------------------
+  var pub=document.getElementById('pub');
+  function loadPub(){
+    fetch('/__obs/published',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(d){
+      var feats=Array.isArray(d)?d:(d&&d.features)||[];
+      if(!feats.length){pub.innerHTML='<p class="empty">No published places.</p>';return;}
+      pub.innerHTML=feats.map(function(p){
+        var thumb=p.first?'<img class="pub-thumb" src="'+esc(p.first)+'" alt="">':'';
+        return '<div class="pub-row" data-id="'+esc(p.id)+'">'+thumb+
+          '<div class="pub-info"><div class="pub-name">'+esc(p.n)+'</div>'+
+          '<div class="pub-meta">'+esc(p.typ)+' &middot; '+esc(p.by)+' &middot; '+esc(p.at)+' &middot; '+p.photos+' photos &middot; '+p.videos+' videos</div></div>'+
+          '<div class="actions"><button data-pub="unpublish">Unpublish</button><button class="reject" data-pub="delete">Delete</button></div>'+
+          '<p class="err" hidden></p></div>';
+      }).join('');
+    }).catch(function(){pub.innerHTML='<p class="err">Could not load published places.</p>';});
+  }
+  pub.addEventListener('click',function(e){
+    var b=e.target.closest('button[data-pub]');if(!b)return;
+    var row=b.closest('.pub-row');var id=row.getAttribute('data-id');var errEl=row.querySelector('.err');
+    var a=b.getAttribute('data-pub');
+    var label=a==='unpublish'?'Unpublish':'Delete';
+    if(!confirm(label+' this place?'))return;
+    b.disabled=true;errEl.hidden=true;
+    fetch('/__obs/'+a,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id})})
+      .then(function(r){return r.json().catch(function(){return {error:'Server error'};}).then(function(j){return {ok:r.ok,status:r.status,j:j};});})
+      .then(function(res){
+        if(res.ok&&res.j&&res.j.ok){loadPub();load();return;}
+        errEl.hidden=false;errEl.textContent=((res.j&&res.j.error)||'Failed.')+' ('+res.status+')';b.disabled=false;
+      }).catch(function(e){errEl.hidden=false;errEl.textContent='Failed: '+(e&&e.message||'network');b.disabled=false;});
+  });
+
+  // ---- downloads ----------------------------------------------------------
+  var dlLoaded=false,sheets=[];
+  function loadDl(){
+    if(dlLoaded)return;dlLoaded=true;
+    fetch('/data/geo200-pilot/sheets.json',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(j){
+      sheets=(j&&Array.isArray(j.sheets)?j.sheets:[]).map(function(s){return {id:s.id,url:String(s.url||'/tiles/200k/'+s.id+'.pmtiles')};});
+      renderSheets();
+    }).catch(function(){document.getElementById('dl-sheets').innerHTML='<p class="err">Could not load sheets.</p>';});
+    fetch('/maps.json',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(cfg){renderLayers(cfg);}).catch(function(){document.getElementById('dl-layers').innerHTML='<p class="err">Could not load layers.</p>';});
+  }
+  function halfRes(){return document.getElementById('dl-res').value==='half';}
+  function baseName(u){u=String(u||'').split('?')[0].split('#')[0];return u.split('/').pop()||'download';}
+  function setProgress(text,pct){
+    var p=document.getElementById('dl-progress'),f=document.getElementById('dl-bar-fill'),t=document.getElementById('dl-progress-text');
+    if(!text){p.hidden=true;f.style.width='0';t.textContent='';return;}
+    p.hidden=false;f.style.width=(pct==null?0:pct)+'%';t.textContent=text;
+  }
+  function showMsg(text){
+    var m=document.getElementById('dl-msg');
+    if(!text){m.hidden=true;m.textContent='';return;}
+    m.hidden=false;m.textContent=text;
+  }
+  function saveBlob(blob,name){
+    var a=document.createElement('a');var url=URL.createObjectURL(blob);
+    a.href=url;a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(function(){URL.revokeObjectURL(url);},5000);
+  }
+  function gunzipBuf(buf){
+    var u=new Uint8Array(buf);
+    if(u.length>=2&&u[0]===0x1f&&u[1]===0x8b){
+      try{return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer().then(function(d){return new Blob([d]);});}catch(e){}
+    }
+    return Promise.resolve(new Blob([buf]));
+  }
+  function rawDownload(url,name,gunzip){
+    fetch(url,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();})
+      .then(function(buf){return gunzip?gunzipBuf(buf):new Blob([buf]);})
+      .then(function(b){saveBlob(b,name);})
+      .catch(function(e){showMsg('Download failed: '+name+' ('+(e&&e.message||'network')+')');});
+  }
+  function convertPmtiles(url,onProgress){
+    return new Promise(function(resolve,reject){
+      var pm;try{pm=new pmtiles.PMTiles(url);}catch(e){reject(e);return;}
+      pm.getHeader().then(function(h){
+        var z=halfRes()?(h.maxZoom-1):h.maxZoom;
+        return window.KZGeoTIFF.pmtilesToGeoTIFF(pm,{zoom:z,onProgress:function(f){if(onProgress)onProgress(Math.round(f*100));}});
+      }).then(function(res){resolve(new Blob([res.bytes],{type:'image/tiff'}));}).catch(reject);
+    });
+  }
+  function convertOne(id,url){
+    setProgress('Converting '+id+': 0%',0);
+    convertPmtiles(url,function(pct){setProgress('Converting '+id+': '+pct+'%',pct);})
+      .then(function(blob){saveBlob(blob,id+'.tif');setProgress('');showMsg('');})
+      .catch(function(e){showMsg('Failed: '+id+' ('+(e&&e.message||'error')+')');setProgress('');});
+  }
+  function renderSheets(){
+    var box=document.getElementById('dl-sheets');
+    var q=String(document.getElementById('dl-filter').value||'').trim().toLowerCase();
+    var list=sheets.filter(function(s){return !q||String(s.id||'').toLowerCase().indexOf(q)>=0;});
+    if(!list.length){box.innerHTML='<p class="empty">No sheets.</p>';return;}
+    box.innerHTML=list.map(function(s){
+      var u=s.url&&s.url.charAt(0)==='/'?s.url:'/'+s.url;
+      return '<label class="sheet-row"><input type="checkbox" class="sheet-check" value="'+esc(s.id)+'" data-url="'+esc(u)+'">'+
+        '<span class="sheet-code">'+esc(s.id)+'</span>'+
+        '<button type="button" class="sheet-btn" data-sheet-tif data-id="'+esc(s.id)+'" data-url="'+esc(u)+'">.tif</button>'+
+        '<button type="button" class="sheet-btn" data-sheet-raw data-id="'+esc(s.id)+'" data-url="'+esc(u)+'">.pmtiles</button></label>';
+    }).join('');
+  }
+  document.getElementById('dl-filter').addEventListener('input',renderSheets);
+  function downloadSelectedTif(){
+    var sel=[];
+    document.querySelectorAll('.sheet-check:checked').forEach(function(c){sel.push({id:c.value,url:c.getAttribute('data-url')});});
+    if(!sel.length){showMsg('Select at least one sheet.');return;}
+    showMsg('');var i=0;
+    function runNext(){
+      if(i>=sel.length){setProgress('');return;}
+      var s=sel[i];
+      setProgress('Sheet '+(i+1)+' of '+sel.length+' ('+s.id+'): 0%',0);
+      convertPmtiles(s.url,function(pct){setProgress('Sheet '+(i+1)+' of '+sel.length+' ('+s.id+'): '+pct+'%',pct);})
+        .then(function(blob){saveBlob(blob,s.id+'.tif');i++;runNext();})
+        .catch(function(e){showMsg('Failed: '+s.id+' ('+(e&&e.message||'error')+')');i++;runNext();});
+    }
+    runNext();
+  }
+  document.querySelector('.dl-tools').addEventListener('click',function(e){
+    var b=e.target.closest('button[data-dl]');if(!b)return;
+    var a=b.getAttribute('data-dl');
+    if(a==='selall'){document.querySelectorAll('.sheet-check').forEach(function(c){c.checked=true;});}
+    else if(a==='clear'){document.querySelectorAll('.sheet-check').forEach(function(c){c.checked=false;});}
+    else if(a==='tif'){downloadSelectedTif();}
+  });
+  function renderLayers(cfg){
+    var rows=[];
+    (cfg.groups||[]).forEach(function(g){
+      (g.maps||[]).forEach(function(m){
+        var title=m.title||m.name||m.id||'';
+        var files=Array.isArray(m.files)&&m.files.length?m.files.map(function(p){return p.file;}):[m.file];
+        var btns=[];
+        files.forEach(function(f){
+          f=String(f||'');var u=f.charAt(0)==='/'?f:'/'+f;
+          var base=baseName(u).replace(/\.gz$/,'');
+          if(/\.pmtiles$/i.test(u)){
+            var bid=base.replace(/\.pmtiles$/i,'');
+            btns.push('<button type="button" class="sheet-btn" data-convert data-url="'+esc(u)+'" data-id="'+esc(bid)+'">.tif</button>');
+            btns.push('<button type="button" class="sheet-btn" data-raw data-url="'+esc(u)+'" data-name="'+esc(base)+'">.pmtiles</button>');
+          } else if(/\.(geojson|json)$/i.test(u)){
+            var ext=/\.geojson$/i.test(u)?'geojson':'json';
+            btns.push('<button type="button" class="sheet-btn" data-raw data-gunzip="1" data-url="'+esc(u)+'" data-name="'+esc(base+'.'+ext)+'">.'+ext+'</button>');
+          }
+        });
+        if(!btns.length)return;
+        rows.push('<div class="layer-row"><div class="layer-name">'+esc(title)+'</div><div class="layer-btns">'+btns.join('')+'</div></div>');
+      });
+    });
+    document.getElementById('dl-layers').innerHTML=rows.length?rows.join(''):'<p class="empty">No layers.</p>';
+  }
+  document.addEventListener('click',function(e){
+    var st=e.target.closest('[data-sheet-tif]');if(st){convertOne(st.getAttribute('data-id'),st.getAttribute('data-url'));return;}
+    var sr=e.target.closest('[data-sheet-raw]');if(sr){rawDownload(sr.getAttribute('data-url'),sr.getAttribute('data-id')+'.pmtiles',false);return;}
+    var cv=e.target.closest('[data-convert]');if(cv){convertOne(cv.getAttribute('data-id'),cv.getAttribute('data-url'));return;}
+    var rw=e.target.closest('[data-raw]');if(rw){rawDownload(rw.getAttribute('data-url'),rw.getAttribute('data-name'),rw.getAttribute('data-gunzip')==='1');return;}
+  });
+
   load();
+  loadPub();
 })();
 </script></body></html>`;
 
@@ -934,11 +1311,18 @@ export async function handleObs(request, env, ctx, opts) {
     return upload(request, env, opts);
   }
 
-  if (path === "/__obs/admin") {
+  if (path === "/__obs/admin" || path === "/__admin") {
     if (!isAtlas) return opts.deny(404, "Not found");
     if (method !== "GET" && method !== "HEAD") return opts.deny(405, "Method not allowed");
-    if (!session) return opts.loginPage("", 401, "/__obs/admin");
+    if (!session) return opts.loginPage("", 401, path);
     return adminPage();
+  }
+
+  if (path === "/__obs/published") {
+    if (!isAtlas) return opts.deny(404, "Not found");
+    if (!session) return opts.deny(401, "Unauthorized");
+    if (method !== "GET") return opts.deny(405, "Method not allowed");
+    return opts.jsonRes(200, { ok: true, features: await listPublished(env) }, headersOut);
   }
 
   if (path === "/__obs/pending") {
@@ -986,6 +1370,20 @@ export async function handleObs(request, env, ctx, opts) {
     if (!session) return opts.deny(401, "Unauthorized");
     if (method !== "POST") return opts.deny(405, "Method not allowed");
     return reject(request, env, opts);
+  }
+
+  if (path === "/__obs/unpublish") {
+    if (!isAtlas) return opts.deny(404, "Not found");
+    if (!session) return opts.deny(401, "Unauthorized");
+    if (method !== "POST") return opts.deny(405, "Method not allowed");
+    return unpublish(request, env, opts);
+  }
+
+  if (path === "/__obs/delete") {
+    if (!isAtlas) return opts.deny(404, "Not found");
+    if (!session) return opts.deny(401, "Unauthorized");
+    if (method !== "POST") return opts.deny(405, "Method not allowed");
+    return deleteObs(request, env, opts);
   }
 
   return opts.deny(404, "Not found");

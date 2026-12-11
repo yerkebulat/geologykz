@@ -12,12 +12,12 @@
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <!-- workers builds hook check -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" href="/fonts/source-serif-pro-semibold.woff2" as="font" type="font/woff2" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/fonts/fonts.css?v=1">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#fafaf9">
 <link href="/vendor/maplibre-gl.css?v=1" rel="stylesheet">
-<link href="/style.css?v=cf64" rel="stylesheet">
+<link href="/style.css?v=cf66" rel="stylesheet">
 </head>
 <body>
 <header class="topbar">
@@ -137,6 +137,7 @@
             <p data-i18n="about.supportBody">kzgeology is a non-profit project and is free for everyone. Sponsors help keep the maps free and bring new ones online.</p>
             <p><a class="about-cta about-cta-primary" href="https://yerkebulan.dev" target="_blank" rel="noopener" data-i18n="about.sponsorCta">Become a sponsor</a></p>
           </aside>
+          <p class="about-atlas"><a href="https://atlas.kzgeology.com">Atlas</a></p>
         </div>
       </div>
     </section>
@@ -191,7 +192,7 @@
             <li>Schenk, C. J., Mercier, T. J., Le, P. A., Cicero, A. D., Drake, R. M., II, Finn, T. M., Gelman, S. E., Hearon, J. S., Johnson, B. G., Lagesse, J. H., Leathers-Miller, H. M. and Timm, K. K., 2025. <em>Assessment of undiscovered conventional oil and gas resources of the Greater Caspian area, 2022</em>. U.S. Geological Survey Fact Sheet 2024-3047. <a href="https://doi.org/10.3133/fs20243047" target="_blank" rel="noopener">doi:10.3133/fs20243047</a>. Assessment-unit GIS: <a href="https://doi.org/10.5066/P13GJMAQ" target="_blank" rel="noopener">doi:10.5066/P13GJMAQ</a></li>
             <li>U.S. Geological Survey. Mineral Resources Data System (MRDS). Public domain. <a href="https://mrdata.usgs.gov/mrds/" target="_blank" rel="noopener">mrdata.usgs.gov/mrds</a></li>
             <li>Singer, D. A., Berger, V. I. and Moring, B. C., 2008. <em>Porphyry copper deposits of the world: database and grade and tonnage models, 2008</em>. U.S. Geological Survey Open-File Report 2008-1155. <a href="https://doi.org/10.3133/ofr20081155" target="_blank" rel="noopener">doi:10.3133/ofr20081155</a></li>
-            <li>Cox, D. P., Lindsey, D. A., Singer, D. A. and Diggles, M. F., 2003. <em>Sediment-hosted copper deposits of the world: deposit models and database</em>. U.S. Geological Survey Open-File Report 03-107. <a href="https://doi.org/10.3133/ofr03107" target="_blank" rel="noopener">doi:10.3133/ofr03107</a></li>
+            <li>Cox, D. P., Lindsey, D. A., Singer, D. A. and Diggles, M. F., 2003. <em>Sediment-hosted copper deposits of the world: deposit models and database</em>. U.S. Geological Survey Open-File Report 03-107. <a href="https://doi.org/10.3133/ofr2003107" target="_blank" rel="noopener">doi:10.3133/ofr2003107</a></li>
             <li>Singer, D. A., Berger, V. I. and Moring, B. C., 2009. <em>Sediment-hosted zinc-lead deposits of the world</em>. U.S. Geological Survey Open-File Report 2009-1252. <a href="https://doi.org/10.3133/ofr20091252" target="_blank" rel="noopener">doi:10.3133/ofr20091252</a></li>
             <li>Causey, J. D., Galloway, J. P. and Zientek, M. L., 2009. <em>An index to PGE-Ni-Cr deposits and occurrences in selected mineral-occurrence databases</em>. U.S. Geological Survey Open-File Report 2009-1045. <a href="https://doi.org/10.3133/ofr20091045" target="_blank" rel="noopener">doi:10.3133/ofr20091045</a></li>
           </ul>
@@ -212,7 +213,7 @@
           <h2 data-i18n="src.hHydro">Hydrogeology and lithology</h2>
           <ul class="about-refs">
             <li>Hartmann, J. and Moosdorf, N., 2012. The GLiM global lithological map database v1.0 (gridded to 0.5&deg;) [dataset]. PANGAEA. <a href="https://doi.org/10.1594/PANGAEA.788537" target="_blank" rel="noopener">doi:10.1594/PANGAEA.788537</a>. CC BY 3.0. Paper: Hartmann, J. and Moosdorf, N., 2012. The new global lithological map database GLiM: A representation of rock properties at the Earth surface. <em>Geochemistry, Geophysics, Geosystems</em>, 13, Q12004. <a href="https://doi.org/10.1029/2012GC004370" target="_blank" rel="noopener">doi:10.1029/2012GC004370</a>. The map uses the official 0.5&deg; PANGAEA grid. The finer CGMW vector edition was not used because its licence is not clearly open.</li>
-            <li>Huscroft, J., Gleeson, T., Hartmann, J. and B&ouml;rker, J., 2018. Compiling and mapping global permeability of the unconsolidated and consolidated Earth: Global Hydrogeology MaPS 2.0 (GLHYMPS 2.0) [dataset]. Borealis. <a href="https://doi.org/10.5683/SP2/TTJNIU" target="_blank" rel="noopener">doi:10.5683/SP2/TTJNIU</a>. CC BY 4.0. Paper: <a href="https://doi.org/10.1002/2017GL075766" target="_blank" rel="noopener">doi:10.1002/2017GL075766</a>.</li>
+            <li>Huscroft, J., Gleeson, T., Hartmann, J. and B&ouml;rker, J., 2018. Compiling and mapping global permeability of the unconsolidated and consolidated Earth: Global Hydrogeology MaPS 2.0 (GLHYMPS 2.0) [dataset]. Borealis. <a href="https://doi.org/10.5683/SP2/TTJNIU" target="_blank" rel="noopener">doi:10.5683/SP2/TTJNIU</a>. CC BY 4.0. Paper: <a href="https://doi.org/10.1002/2017GL075860" target="_blank" rel="noopener">doi:10.1002/2017GL075860</a>.</li>
           </ul>
 
           <h2 data-i18n="src.hGlacial">Glaciers and glacial landforms</h2>
@@ -328,14 +329,14 @@
 <script src="/geo200-pilot.js?v=cf11"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <script src="/config.js"></script>
-<script src="/i18n.js?v=cf41"></script>
+<script src="/i18n.js?v=cf44"></script>
 <script src="/vsegei_decode.js?v=1"></script>
 <script src="/legend200.js?v=3"></script>
 <script src="/donate.js?v=cf11"></script>
 <script src="/about.js?v=cf17"></script>
-<script src="/observations.js?v=14"></script>
+<script src="/observations.js?v=15"></script>
 <script src="/sketch.js?v=12"></script>
-<script src="/app.js?v=cf55"></script>
-<script src="/print.js?v=cf7"></script>
+<script src="/app.js?v=cf58"></script>
+<script src="/print.js?v=cf8"></script>
 </body>
 </html>

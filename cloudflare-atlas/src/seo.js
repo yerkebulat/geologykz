@@ -8,7 +8,7 @@ import { GEOLOGY_PATH, geologyBody, geologyCopy } from "./geology.js";
 export const SITE = "https://kzgeology.com";
 const LANGS = ["en", "ru", "kk"];
 const OG_IMAGE = SITE + "/og.png";
-const SEO_V = "25"; // bump to drop cached pages after a template change
+const SEO_V = "27"; // bump to drop cached pages after a template change
 const SPA_PATHS = ["/", "/about", "/about/made", "/about/geology", "/about/maps", "/sources", "/contribute", "/open-source", "/authors"];
 const SITEMAP_SPA_PATHS = SPA_PATHS.filter((p) => p !== "/about/geology" && p !== "/about/maps");
 const LOCALE = { en: "en_US", ru: "ru_RU", kk: "kk_KZ" };
@@ -56,7 +56,7 @@ const T = {
   },
   mapsDesc: {
     en: "All {l} map layers and {n} geological sheets at 1:200,000 on kzgeology, with sources and map extents.",
-    ru: "Все {l} слоёв карты и {n} геологических листов 1:200 000 на kzgeology, с источниками и охватом.",
+    ru: "Все {l} слоя карты и {n} геологических листов 1:200 000 на kzgeology, с источниками и охватом.",
     kk: "kzgeology сайтындағы барлық {l} карта қабаты мен 1:200 000 масштабтағы {n} геологиялық парақ, дереккөздері мен қамту аумағымен.",
   },
   sheetDesc: {
@@ -247,13 +247,14 @@ async function loadSheets(env) {
 
 /* ---------- shared head tags ---------- */
 
-function headTags({ lang, title, desc, rest, ogType, extra, url }) {
+function headTags({ lang, title, desc, rest, ogType, extra, url, altRest }) {
   url = url || absUrl(lang, rest);
+  const alt = altRest || rest;
   let h = "";
   h += `<meta name="description" content="${esc(desc)}">`;
   h += `<link rel="canonical" href="${esc(url)}">`;
-  for (const l of LANGS) h += `<link rel="alternate" hreflang="${l}" href="${esc(absUrl(l, rest))}">`;
-  h += `<link rel="alternate" hreflang="x-default" href="${esc(absUrl("en", rest))}">`;
+  for (const l of LANGS) h += `<link rel="alternate" hreflang="${l}" href="${esc(absUrl(l, alt))}">`;
+  h += `<link rel="alternate" hreflang="x-default" href="${esc(absUrl("en", alt))}">`;
   h += `<meta property="og:site_name" content="kzgeology">`;
   h += `<meta property="og:type" content="${ogType || "website"}">`;
   h += `<meta property="og:title" content="${esc(title)}">`;
@@ -304,11 +305,27 @@ function spaMeta(rest, lang, S, sheetCount) {
   if (rest === "/about/geology") {
     const c = geologyCopy(lang);
     const url = absUrl(lang, GEOLOGY_PATH);
-    return { title: c.title, desc: c.desc, type: "website", canonical: url, ld: [] };
+    return {
+      title: c.title,
+      desc: c.desc,
+      type: "website",
+      canonical: url,
+      altRest: GEOLOGY_PATH,
+      ld: [{
+        "@context": "https://schema.org",
+        "@type": "Article",
+        headline: c.h1,
+        description: c.desc,
+        url,
+        inLanguage: lang,
+        isPartOf: { "@type": "WebSite", name: "kzgeology", url: SITE + "/" },
+        publisher: PUBLISHER,
+      }],
+    };
   }
   if (rest === "/about/maps") {
     const url = absUrl(lang, "/maps");
-    return { title: tr("mapsTitle", lang) + " · kzgeology", desc: tr("mapsTitle", lang), type: "website", canonical: url, ld: [] };
+    return { title: tr("mapsTitle", lang) + " · kzgeology", desc: tr("mapsTitle", lang), type: "website", canonical: url, altRest: "/maps", ld: [] };
   }
   const h1 = sv(S, pageKey, lang) || pageKey;
   const title = h1 + " · kzgeology";
@@ -342,7 +359,7 @@ async function renderSpa(env, request, rest, lang, ctxInfo) {
   const meta = spaMeta(rest, lang, S, sh && sh.list.length);
   const asset = await env.ASSETS.fetch(new Request(new URL("/", request.url)));
   const extra = meta.ld.map(ldJson).join("");
-  const head = headTags({ lang, title: meta.title, desc: meta.desc, rest, ogType: meta.type, extra, url: meta.canonical });
+  const head = headTags({ lang, title: meta.title, desc: meta.desc, rest, ogType: meta.type, extra, url: meta.canonical, altRest: meta.altRest });
   const t = (key) => sv(S, key, lang);
   let geologyHtml = "";
   let mapsHtml = "";
@@ -445,7 +462,10 @@ ${noindex ? '<meta name="robots" content="noindex">' : ""}
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#fafaf9">
 <link rel="preload" href="/fonts/source-serif-pro-semibold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css?v=1">
 <link rel="stylesheet" href="/seo.css?v=2">
 ${head}
 </head>

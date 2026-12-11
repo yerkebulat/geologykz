@@ -119,6 +119,8 @@
     var step = 0;
     var widgetId = null;
     var videoJob = null;
+    var videoToast = null;
+    var uploadActive = 0;
     var pickingHint = null;
     var lightbox = null;
     var lbPhotos = [];
@@ -211,32 +213,45 @@
         } catch (e) {}
       }
     }
+    function thumbLoaded(f, img) {
+      var id = "obs-thumb-" + f.properties.id;
+      if (map.hasImage(id)) { f.properties.thumb = id; refreshSource(); return; }
+      var s = 56;
+      var canvas = document.createElement("canvas");
+      canvas.width = s; canvas.height = s;
+      var ctx = canvas.getContext("2d");
+      ctx.save();
+      ctx.beginPath(); ctx.arc(s / 2, s / 2, s / 2 - 2, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(img, 0, 0, s, s);
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(s / 2, s / 2, s / 2 - 2, 0, Math.PI * 2);
+      ctx.lineWidth = 2; ctx.strokeStyle = "rgba(250,250,249,0.92)"; ctx.stroke();
+      addCanvasImage(id, canvas);
+      f.properties.thumb = id;
+      refreshSource();
+    }
     function loadThumb(f, src) {
       var img = new Image();
-      img.onload = function () {
-        var id = "obs-thumb-" + f.properties.id;
-        if (map.hasImage(id)) { f.properties.thumb = id; refreshSource(); return; }
-        var s = 56;
-        var canvas = document.createElement("canvas");
-        canvas.width = s; canvas.height = s;
-        var ctx = canvas.getContext("2d");
-        ctx.save();
-        ctx.beginPath(); ctx.arc(s / 2, s / 2, s / 2 - 2, 0, Math.PI * 2); ctx.clip();
-        ctx.drawImage(img, 0, 0, s, s);
-        ctx.restore();
-        ctx.beginPath(); ctx.arc(s / 2, s / 2, s / 2 - 2, 0, Math.PI * 2);
-        ctx.lineWidth = 2; ctx.strokeStyle = "rgba(250,250,249,0.92)"; ctx.stroke();
-        addCanvasImage(id, canvas);
-        f.properties.thumb = id;
-        refreshSource();
+      img.onload = function () { thumbLoaded(f, img); };
+      img.onerror = function () {
+        var p = f.properties || {};
+        var full = p.photos && p.photos[0] && p.photos[0].src;
+        if (full && full !== src) {
+          var img2 = new Image();
+          img2.onload = function () { thumbLoaded(f, img2); };
+          img2.onerror = function () {};
+          img2.src = full;
+        }
       };
-      img.onerror = function () {};
       img.src = src;
     }
     function ensureThumbs() {
       (data.features || []).forEach(function (f) {
         var p = f.properties || {};
-        if (p.ph && !p.thumb && p.photos && p.photos[0] && p.photos[0].src) loadThumb(f, p.photos[0].src);
+        if (!p.ph || p.thumb) return;
+        var src = p.th || (p.photos && p.photos[0] && p.photos[0].src);
+        if (!src) return;
+        loadThumb(f, src);
       });
     }
     function filteredData() {
@@ -829,6 +844,7 @@
         '<button type="button" class="obs-btn-main" data-obs-next data-i18n="obs.next"></button>' +
         '<button type="button" class="obs-btn-main" data-obs-submit data-i18n="obs.submit" hidden></button>' +
         "</div>" +
+        '<p class="obs-uploading" id="obs-progress" hidden></p>' +
         '<p class="obs-err" id="obs-err" hidden></p>' +
         "</div>";
       document.body.appendChild(sheet);
@@ -1178,36 +1194,97 @@
       var inp = document.querySelector("#obs-turnstile [name='cf-turnstile-response']");
       return inp && inp.value ? inp.value : "";
     }
+    function setUploadStatus(msg) {
+      var el = document.getElementById("obs-progress");
+      if (!el) return;
+      if (!msg) { el.hidden = true; el.textContent = ""; return; }
+      el.hidden = false; el.textContent = msg;
+    }
+    function ensureVideoToast() {
+      if (videoToast) return videoToast;
+      videoToast = document.createElement("div");
+      videoToast.className = "obs-video-toast";
+      videoToast.hidden = true;
+      document.body.appendChild(videoToast);
+      videoToast.addEventListener("click", function (e) {
+        var retry = e.target.closest("[data-obs-retry]");
+        if (retry && videoJob) uploadVideos(videoJob.id, videoJob.vt, videoJob.videos, videoJob.idx || 0);
+      });
+      return videoToast;
+    }
+    function showVideoToast(html) {
+      var el = ensureVideoToast();
+      el.innerHTML = html;
+      el.hidden = false;
+    }
+    function hideVideoToast() {
+      if (videoToast) { videoToast.hidden = true; videoToast.innerHTML = ""; }
+    }
+    function thumbBlob(ph) {
+      return new Promise(function (resolve) {
+        var img = new Image();
+        img.onload = function () {
+          var s = 160;
+          var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          if (!w || !h) { resolve(null); return; }
+          var scale = Math.max(s / w, s / h);
+          var dw = w * scale, dh = h * scale;
+          var dx = (s - dw) / 2, dy = (s - dh) / 2;
+          var canvas = document.createElement("canvas");
+          canvas.width = s; canvas.height = s;
+          canvas.getContext("2d").drawImage(img, dx, dy, dw, dh);
+          canvas.toBlob(function (blob) { resolve(blob); }, "image/jpeg", 0.8);
+        };
+        img.onerror = function () { resolve(null); };
+        img.src = ph.url;
+      });
+    }
     function submit() {
       if (!validateStep(4, true)) return;
-      var fd = new FormData();
-      fd.append("name", draft.name.trim());
-      fd.append("typ", draft.typ);
-      fd.append("lat", String(draft.lat));
-      fd.append("lon", String(draft.lon));
-      fd.append("observations", draft.observations.trim());
-      fd.append("interpretation", String(draft.interpretation || "").trim());
-      fd.append("person", draft.person.trim());
-      fd.append("contact", String(draft.contact || "").trim());
-      fd.append("rights", "1");
-      fd.append("cf-turnstile-response", token());
-      var dims = [];
-      draft.photos.forEach(function (ph, i) {
-        var ext = ph.type === "image/webp" ? "webp" : "jpg";
-        fd.append("photos", ph.blob, "photo" + i + "." + ext);
-        fd.append("caption_" + i, capOf(ph));
-        dims.push([ph.w, ph.h]);
-      });
-      fd.append("dims", JSON.stringify(dims));
-      fd.append("captions", JSON.stringify(draft.photos.map(function (ph) { return capOf(ph); })));
-      fd.append("videos", String(draft.videos.length));
-      fd.append("vcaps", JSON.stringify(draft.videos.map(function (v) { return v.cap || ""; })));
       var submitBtn = sheet.querySelector("[data-obs-submit]");
       if (submitBtn) submitBtn.disabled = true;
-      fetch("/__obs/upload", { method: "POST", body: fd, credentials: "same-origin" })
-        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }, function () { return { ok: r.ok, status: r.status, j: null }; }); })
-        .then(function (res) {
+      setErr("");
+      setUploadStatus(t("obs.uploadingPercent", { pct: 0 }));
+      var ph0 = draft.photos.length ? draft.photos[0] : null;
+      var thumbP = ph0 ? thumbBlob(ph0) : Promise.resolve(null);
+      thumbP.then(function (thumb) {
+        var fd = new FormData();
+        fd.append("name", draft.name.trim());
+        fd.append("typ", draft.typ);
+        fd.append("lat", String(draft.lat));
+        fd.append("lon", String(draft.lon));
+        fd.append("observations", draft.observations.trim());
+        fd.append("interpretation", String(draft.interpretation || "").trim());
+        fd.append("person", draft.person.trim());
+        fd.append("contact", String(draft.contact || "").trim());
+        fd.append("rights", "1");
+        fd.append("cf-turnstile-response", token());
+        var dims = [];
+        draft.photos.forEach(function (ph, i) {
+          var ext = ph.type === "image/webp" ? "webp" : "jpg";
+          fd.append("photos", ph.blob, "photo" + i + "." + ext);
+          fd.append("caption_" + i, capOf(ph));
+          dims.push([ph.w, ph.h]);
+        });
+        fd.append("dims", JSON.stringify(dims));
+        fd.append("captions", JSON.stringify(draft.photos.map(function (ph) { return capOf(ph); })));
+        fd.append("videos", String(draft.videos.length));
+        fd.append("vcaps", JSON.stringify(draft.videos.map(function (v) { return v.cap || ""; })));
+        if (thumb) fd.append("thumb", thumb, "th.jpg");
+        uploadActive++;
+        var xhr = new XMLHttpRequest();
+        xhr.open("POST", "/__obs/upload");
+        xhr.withCredentials = true;
+        xhr.upload.onprogress = function (ev) {
+          if (ev.lengthComputable) setUploadStatus(t("obs.uploadingPercent", { pct: Math.round(ev.loaded / ev.total * 100) }));
+        };
+        xhr.onload = function () {
+          uploadActive--;
+          var status = xhr.status, j = null;
+          try { j = JSON.parse(xhr.responseText); } catch (e) {}
+          var res = { ok: status >= 200 && status < 300, status: status, j: j };
           if (res.ok && res.j && res.j.ok) {
+            setUploadStatus("");
             var vId = res.j && res.j.id;
             var vTok = res.j && res.j.vt;
             if (draft.videos.length && vId && vTok) {
@@ -1219,17 +1296,22 @@
             return;
           }
           var err = (res.j && res.j.error) || "";
+          setUploadStatus("");
           setErr(err || t("obs.errSend"));
           resetWidget();
           renderWidget();
           if (submitBtn) submitBtn.disabled = false;
-        })
-        .catch(function () {
+        };
+        xhr.onerror = function () {
+          uploadActive--;
+          setUploadStatus("");
           setErr(t("obs.errSend"));
           resetWidget();
           renderWidget();
           if (submitBtn) submitBtn.disabled = false;
-        });
+        };
+        xhr.send(fd);
+      });
     }
     function showThanks() {
       setErr("");
@@ -1244,33 +1326,46 @@
       var total = videos.length;
       var i = startIdx;
       function next() {
-        if (i >= total) { showThanks(); return; }
+        if (i >= total) { hideVideoToast(); showThanks(); return; }
         var body = document.getElementById("obs-sheet-body");
-        if (body) body.innerHTML = '<p class="obs-uploading">' + esc(t("obs.uploadingVideo", { n: i + 1, total: total })) + "</p>";
+        if (body && sheet && !sheet.hidden) body.innerHTML = '<p class="obs-uploading">' + esc(t("obs.uploadingVideo", { n: i + 1, total: total })) + "</p>";
         sheet.querySelector("[data-obs-back]").hidden = true;
         sheet.querySelector("[data-obs-next]").hidden = true;
         sheet.querySelector("[data-obs-submit]").hidden = true;
         setErr("");
+        setUploadStatus("");
         var v = videos[i];
-        fetch("/__obs/upload-video?id=" + encodeURIComponent(id) + "&n=" + encodeURIComponent(String(i)), {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "X-Obs-Token": vt },
-          body: v.file
-        }).then(function (r) {
-          return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }, function () { return { ok: r.ok, status: r.status, j: null }; });
-        }).then(function (res) {
+        uploadActive++;
+        var xhr = new XMLHttpRequest();
+        xhr.open("POST", "/__obs/upload-video?id=" + encodeURIComponent(id) + "&n=" + encodeURIComponent(String(i)));
+        xhr.withCredentials = true;
+        xhr.setRequestHeader("X-Obs-Token", vt);
+        xhr.upload.onprogress = function (ev) {
+          if (ev.lengthComputable) {
+            var pct = Math.round(ev.loaded / ev.total * 100);
+            setUploadStatus(t("obs.uploadingPercent", { pct: pct }));
+            showVideoToast('<span class="obs-vt-text">' + esc(t("obs.uploadingVideo", { n: i + 1, total: total })) + " " + pct + "%</span>");
+          }
+        };
+        xhr.onload = function () {
+          uploadActive--;
+          var status = xhr.status, j = null;
+          try { j = JSON.parse(xhr.responseText); } catch (e) {}
           // 409 means this video was already stored by an earlier try.
-          if ((res.ok && res.j && res.j.ok) || res.status === 409) { i++; next(); return; }
+          if ((status >= 200 && status < 300 && j && j.ok) || status === 409) { i++; next(); return; }
           videoFailed(id, vt, videos, i);
-        }).catch(function () {
+        };
+        xhr.onerror = function () {
+          uploadActive--;
           videoFailed(id, vt, videos, i);
-        });
+        };
+        xhr.send(v.file);
       }
       next();
     }
     function videoFailed(id, vt, videos, idx) {
       videoJob = { id: id, vt: vt, videos: videos, idx: idx };
+      setUploadStatus("");
       var body = document.getElementById("obs-sheet-body");
       if (body) {
         body.innerHTML = '<p class="obs-thanks">' + esc(t("obs.errVideo")) + '</p>' +
@@ -1280,6 +1375,8 @@
       sheet.querySelector("[data-obs-next]").hidden = true;
       sheet.querySelector("[data-obs-submit]").hidden = true;
       setErr("");
+      showVideoToast('<span class="obs-vt-text">' + esc(t("obs.errVideo")) + "</span>" +
+        '<button type="button" class="obs-btn-main" data-obs-retry>' + esc(t("obs.retry")) + "</button>");
     }
 
     // ---- legend -----------------------------------------------------------
@@ -1387,6 +1484,9 @@
     buildToolbar();
     bindEvents();
     syncBtn();
+    window.addEventListener("beforeunload", function (e) {
+      if (uploadActive > 0) { e.preventDefault(); e.returnValue = ""; }
+    });
 
     global.atlasObs = {
       isOn: isOn,

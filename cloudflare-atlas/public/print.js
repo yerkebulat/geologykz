@@ -1,10 +1,10 @@
 // Print the current map view as a one-page PDF sheet.
 // The sheet is composed on a canvas (map capture plus furniture), then written
-// with jsPDF, which is loaded from unpkg only when the user exports.
+// with jsPDF, which is loaded from /vendor only when the user exports.
 (function () {
   'use strict';
 
-  var JS_PDF_URL = 'https://unpkg.com/jspdf@3.0.1/dist/jspdf.umd.min.js';
+  var JS_PDF_URL = '/vendor/jspdf.umd.min.js?v=1';
   var DPI = 300;
   var MAX_PX = 16.5e6; // keep A3 below common mobile canvas limits
   var MARGIN_MM = 10;

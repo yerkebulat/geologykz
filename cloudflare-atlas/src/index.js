@@ -47,6 +47,8 @@ const PUBLIC_DOCS = new Set([
 ]);
 const TILE_RATE_LIMIT = 2000; // /tiles/* including PMTiles Range requests, per IP per minute
 const DATA_RATE_LIMIT = 300;  // /maps.json and /data/*, per IP per minute
+const LOGIN_FAIL_LIMIT = 10;  // failed password attempts per IP per window
+const LOGIN_FAIL_WINDOW = 15 * 60; // seconds
 
 function defaultHosts() {
   return [
@@ -149,8 +151,9 @@ async function validSession(req, secret) {
   return safeEqual(sig, await hmac(secret, exp));
 }
 
-function loginPage(msg, status = 401, next = "") {
-  const safeNext = next === "/__obs/admin" ? next : "";
+function loginPage(msg, status = 401, next = "", rateSeconds = 0) {
+  const safeNext = next === "/__obs/admin" || next === "/__admin" ? next : "";
+  const rate = rateSeconds > 0;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Atlas</title>
 <link rel="icon" type="image/png" sizes="48x48" href="/icon-48.png">
 <link rel="icon" type="image/png" sizes="96x96" href="/icon-96.png">
@@ -173,9 +176,9 @@ form{display:flex;gap:8px}input{flex:1;min-width:0;padding:11px 14px;border:1px 
 <button type="button" data-lang="ru" aria-pressed="false">РУ</button>
 </div>
 <h1>Atlas</h1><p id="lead">Private. Enter the password to continue.</p>
-<form method="post" action="/__auth/login"><input type="password" name="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Password" required autofocus>${safeNext ? `<input type="hidden" name="next" value="${safeNext}">` : ""}<button type="submit">Enter</button></form>${msg ? `<p class="e" id="err">Wrong password.</p>` : ""}</div>
+<form method="post" action="/__auth/login"><input type="password" name="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Password" required autofocus>${safeNext ? `<input type="hidden" name="next" value="${safeNext}">` : ""}<button type="submit">Enter</button></form>${rate ? `<p class="e" id="rate">Too many attempts. Try again later.</p>` : msg ? `<p class="e" id="err">Wrong password.</p>` : ""}</div>
 <script>(function(){
-var STR={en:{lead:"Private. Enter the password to continue.",password:"Password",enter:"Enter",wrong:"Wrong password.",lang:"Language"},kk:{lead:"Жабық бөлім. Жалғастыру үшін құпиясөзді енгізіңіз.",password:"Құпиясөз",enter:"Кіру",wrong:"Құпиясөз қате.",lang:"Тіл"},ru:{lead:"Закрытый раздел. Введите пароль, чтобы продолжить.",password:"Пароль",enter:"Войти",wrong:"Неверный пароль.",lang:"Язык"}};
+var STR={en:{lead:"Private. Enter the password to continue.",password:"Password",enter:"Enter",wrong:"Wrong password.",tooMany:"Too many attempts. Try again later.",lang:"Language"},kk:{lead:"Жабық бөлім. Жалғастыру үшін құпиясөзді енгізіңіз.",password:"Құпиясөз",enter:"Кіру",wrong:"Құпиясөз қате.",tooMany:"Тым көп әрекет. Кейінірек қайталап көріңіз.",lang:"Тіл"},ru:{lead:"Закрытый раздел. Введите пароль, чтобы продолжить.",password:"Пароль",enter:"Войти",wrong:"Неверный пароль.",tooMany:"Слишком много попыток. Попробуйте позже.",lang:"Язык"}};
 var KEY="kzgeology-lang";
 function norm(s){s=String(s||"").toLowerCase();if(s==="kz")return"kk";if(s.indexOf("kk")===0)return"kk";if(s.indexOf("ru")===0)return"ru";if(s==="en"||s.indexOf("en")===0)return"en";return""}
 function detect(){
@@ -193,6 +196,7 @@ function apply(lang){
   var inp=document.querySelector('input[name="password"]'); if(inp) inp.placeholder=d.password;
   var btn=document.querySelector('button[type="submit"]'); if(btn) btn.textContent=d.enter;
   var err=document.getElementById("err"); if(err) err.textContent=d.wrong;
+  var rate=document.getElementById("rate"); if(rate) rate.textContent=d.tooMany;
   var g=document.querySelector(".lang"); if(g) g.setAttribute("aria-label", d.lang);
   document.querySelectorAll(".lang button").forEach(function(b){b.setAttribute("aria-pressed", String(b.getAttribute("data-lang")===lang));});
 }
@@ -207,10 +211,9 @@ if(det.url){try{var u=new URL(location.href);u.searchParams.set("lang",det.lang)
 apply(det.lang);
 document.querySelectorAll(".lang button").forEach(function(b){b.addEventListener("click",function(){setLang(b.getAttribute("data-lang"));});});
 })();</script></body></html>`;
-  return new Response(html, {
-    status,
-    headers: { ...SECURITY, ...NOINDEX, "Cache-Control": "private, no-store", "Content-Type": "text/html; charset=utf-8" },
-  });
+  const headers = { ...SECURITY, ...NOINDEX, "Cache-Control": "private, no-store", "Content-Type": "text/html; charset=utf-8" };
+  if (rate) headers["Retry-After"] = String(rateSeconds);
+  return new Response(html, { status, headers });
 }
 
 function deny(status, msg) {
@@ -218,6 +221,19 @@ function deny(status, msg) {
     status,
     headers: { ...SECURITY, ...NOINDEX, "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" },
   });
+}
+
+function notFoundHtml() {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Page not found</title>
+<link rel="icon" type="image/png" sizes="48x48" href="/icon-48.png">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fafaf9;color:#1c1917;font:15px/1.5 Inter,system-ui,sans-serif;padding:24px;box-sizing:border-box;text-align:center}
+.c{width:min(420px,100%)}h1{font-size:20px;margin:0 0 20px;letter-spacing:-.02em;font-weight:600}
+a{display:inline-block;padding:10px 18px;border-radius:10px;background:#1c1917;color:#fff;text-decoration:none;font-weight:600}
+a:hover{background:#292524}</style></head><body><div class="c"><h1>Page not found</h1><a href="/">Back to the map</a></div></body></html>`;
 }
 
 function r2MapsKey(isAtlas) {
@@ -261,6 +277,9 @@ function resolvedType(key, fallback) {
 }
 
 function cacheFor(key) {
+  if (/^data\/observations\/[^/]+\/[^/]+\.(jpg|jpeg|webp|png)$/i.test(key)) {
+    return "public, max-age=31536000, immutable";
+  }
   if (key.endsWith(".pmtiles") || /\/[^/]+\.(webp)$/.test(key) || /^data\/observations\/[^/]+\/[^/]+\.(mp4|webm|mov)$/i.test(key)) {
     return "private, max-age=31536000, immutable";
   }
@@ -312,7 +331,17 @@ async function rateLimit(request, env, bucket, limit = 180, windowSec = 60) {
   return true;
 }
 
-
+async function loginFailCount(request, env) {
+  const ip = request.headers.get("cf-connecting-ip") || "0";
+  const slot = Math.floor(Date.now() / 1000 / LOGIN_FAIL_WINDOW);
+  const key = new Request(`https://atlas-rl.invalid/loginfail/${ip}/${slot}`);
+  try {
+    const hit = await caches.default.match(key);
+    return hit ? Number(await hit.text()) : 0;
+  } catch (e) {
+    return 0;
+  }
+}
 
 const OFM_ORIGIN = "https://tiles.openfreemap.org";
 const BASEMAP_RATE_LIMIT = 2000;
@@ -648,6 +677,12 @@ export default {
 
     if (isAtlas && path === "/__auth/login" && request.method === "POST") {
       if (!secret) return deny(503, "Atlas is not configured.");
+      if ((await loginFailCount(request, env)) >= LOGIN_FAIL_LIMIT) {
+        const slotMs = LOGIN_FAIL_WINDOW * 1000;
+        const nowMs = Date.now();
+        const retryAfter = Math.max(1, Math.ceil((Math.floor(nowMs / slotMs) + 1) * slotMs / 1000) - Math.floor(nowMs / 1000));
+        return loginPage("", 429, "", retryAfter);
+      }
       let pw = "";
       let next = "";
       try {
@@ -663,6 +698,7 @@ export default {
         }
       } catch (e) {}
       if (!pw || !(await checkPassword(pw, secret))) {
+        await rateLimit(request, env, "loginfail", LOGIN_FAIL_LIMIT, LOGIN_FAIL_WINDOW);
         await new Promise((r) => setTimeout(r, 800));
         return loginPage("Wrong password.", 401, next);
       }
@@ -673,7 +709,7 @@ export default {
         headers: {
           ...SECURITY,
           ...NOINDEX,
-          Location: next === "/__obs/admin" ? "/__obs/admin" : "/",
+          Location: next === "/__obs/admin" || next === "/__admin" ? next : "/",
           "Cache-Control": "no-store",
           "Set-Cookie": `${COOKIE}=${token}; Path=/; Max-Age=${MAX_AGE}; HttpOnly; Secure; SameSite=Lax`,
         },
@@ -703,7 +739,7 @@ export default {
       return handleDonate(request, env, isAtlas, headersOut);
     }
 
-    if (path === "/__obs" || path.startsWith("/__obs/")) {
+    if (path === "/__obs" || path.startsWith("/__obs/") || path === "/__admin" || path.startsWith("/__admin/")) {
       return handleObs(request, env, ctx, {
         ctx,
         isAtlas,
@@ -828,6 +864,17 @@ export default {
       ? new Request(new URL("/", request.url), request)
       : request;
     const asset = await env.ASSETS.fetch(assetReq);
+    if (asset.status === 404) {
+      const accept = request.headers.get("accept") || "";
+      const seg = path.split("/").pop() || "";
+      const noExt = !/\.[A-Za-z0-9]+$/.test(seg);
+      if (accept.includes("text/html") || noExt) {
+        return new Response(request.method === "HEAD" ? null : notFoundHtml(), {
+          status: 404,
+          headers: { ...SECURITY, ...NOINDEX, "Cache-Control": "no-store", "Content-Type": "text/html; charset=utf-8" },
+        });
+      }
+    }
     const headers = new Headers(asset.headers);
     for (const [k, v] of Object.entries(headersOut)) headers.set(k, v);
     if (indexable) headers.delete("X-Robots-Tag");

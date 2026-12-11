@@ -92,10 +92,49 @@
         }
       }
       if (sub) sub.textContent = t('sub.maps');
+      const bar = document.querySelector('.topbar');
+      if (SITE.mode === 'atlas' && bar && !document.getElementById('admin-btn')) {
+        const admin = document.createElement('a');
+        admin.href = '/__admin';
+        admin.id = 'admin-btn';
+        admin.textContent = 'Admin';
+        if (logout && logout.parentNode) logout.parentNode.insertBefore(admin, logout);
+        else bar.appendChild(admin);
+      }
     }
   }
   applySiteChrome();
-  const cfg = await (await fetch('/maps.json?v=md8', { credentials: 'same-origin' })).json();
+  function showMapsError() {
+    return new Promise(function (resolve) {
+      const host = document.querySelector('.wrap') || document.getElementById('mapview') || document.body;
+      const box = document.createElement('div');
+      box.className = 'load-error';
+      box.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px 22px;text-align:center;max-width:320px;';
+      const msg = document.createElement('p');
+      msg.style.cssText = 'margin:0 0 14px;color:var(--text);font:14px/1.5 var(--sans);';
+      msg.textContent = t('load.mapsFail');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.style.cssText = 'padding:9px 16px;border:0;border-radius:10px;background:var(--text);color:#fff;font:14px/1.5 var(--sans);font-weight:600;cursor:pointer;';
+      btn.textContent = t('load.retry');
+      box.appendChild(msg);
+      box.appendChild(btn);
+      host.appendChild(box);
+      btn.addEventListener('click', function () { box.remove(); resolve(); });
+    });
+  }
+  async function loadCfg() {
+    for (;;) {
+      try {
+        const res = await fetch('/maps.json?v=md8', { credentials: 'same-origin' });
+        if (!res.ok) throw new Error('maps.json status ' + res.status);
+        return await res.json();
+      } catch (e) {
+        await showMapsError();
+      }
+    }
+  }
+  const cfg = await loadCfg();
   const all = {};
   const ovs = {};
   cfg.groups.forEach(g => {
@@ -1512,6 +1551,58 @@
   function searchNameOf(p) {
     return String(p.n || p.name || p.ru || p.name_ru || p.name_kk || p.l || '');
   }
+  let sheetsList = null;
+  let sheetsLoading = false;
+  function loadSheetsList() {
+    if (sheetsList || sheetsLoading) return;
+    sheetsLoading = true;
+    fetch('/data/geo200-pilot/sheets.json', { credentials: 'same-origin' })
+      .then(r => (r.ok ? r.json() : { sheets: [] }))
+      .then(d => { sheetsList = (d.sheets || []).map(s => ({ id: String(s.id || ''), bounds: Array.isArray(s.bounds) ? s.bounds : [] })); })
+      .catch(() => { sheetsList = []; })
+      .then(() => { sheetsLoading = false; document.querySelectorAll('.act-search-box').forEach(fillSearchResults); });
+  }
+  function romanToInt(s) {
+    const v = { i: 1, v: 5, x: 10, l: 50, c: 100, d: 500, m: 1000 };
+    let total = 0, prev = 0;
+    for (let i = s.length - 1; i >= 0; i--) { const n = v[s[i]]; if (!n) return 0; total += n < prev ? -n : n; prev = n; }
+    return total;
+  }
+  function normSheet(s) {
+    const t = String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const m = /^(.*?)([0-9]+)([a-z]+)$/.exec(t);
+    if (m && /^[ivxlcdm]+$/.test(m[3])) { const a = romanToInt(m[3]); if (a) return m[1] + m[2] + a; }
+    return t;
+  }
+  function searchSheets(q) {
+    if (!q || !sheetsList || !sheetsList.length) return [];
+    const qn = normSheet(q);
+    if (!qn) return [];
+    const out = [];
+    for (const s of sheetsList) {
+      if (!normSheet(s.id).startsWith(qn)) continue;
+      out.push({ sheet: true, id: s.id, bounds: s.bounds });
+      if (out.length >= 6) break;
+    }
+    return out;
+  }
+  function searchLayers(q) {
+    if (!q) return [];
+    const nq = q.toLowerCase();
+    const out = [];
+    for (const g of cfg.groups) {
+      if (SITE.mode === 'public' && isPaleoGroup(g)) continue;
+      for (const m of g.maps) {
+        if (SITE.mode === 'public' && isPaleoFile(m.file)) continue;
+        const title = pickName(m, 'title');
+        if (!title || !title.toLowerCase().includes(nq)) continue;
+        out.push({ layer: true, id: m.id, name: title, overlay: !!m.overlay, bbox: m.bbox });
+        if (out.length >= 6) break;
+      }
+      if (out.length >= 6) break;
+    }
+    return out;
+  }
   function fillSearchResults(boxEl) {
     const k = boxEl.dataset.k;
     const inp = boxEl.querySelector('.act-search-inp');
@@ -1535,16 +1626,43 @@
         }
       }
     }
-    searchResults.set(k, out);
-    res.innerHTML = out.map((r, i) =>
-      '<button type="button" class="act-res" data-i="' + i + '"><span class="act-res-n">' + esc(r.name) + '</span>' +
-      ((r.commodity || r.type) ? '<span class="act-res-c">' + esc(r.commodity || r.type) + '</span>' : '') + '</button>').join('');
+    if (q) loadSheetsList();
+    const list = out.slice();
+    const sheets = searchSheets(q);
+    const layers = searchLayers(q);
+    if (sheets.length) { list.push({ header: t('search.sheets') }); sheets.forEach(s => list.push(s)); }
+    if (layers.length) { list.push({ header: t('search.layers') }); layers.forEach(l => list.push(l)); }
+    searchResults.set(k, list);
+    res.innerHTML = list.map((r, i) => {
+      if (r.header) return '<div class="act-res-h">' + esc(r.header) + '</div>';
+      const name = r.sheet ? r.id : r.name;
+      const sub = (r.commodity || r.type) ? '<span class="act-res-c">' + esc(r.commodity || r.type) + '</span>' : '';
+      return '<button type="button" class="act-res" data-i="' + i + '"><span class="act-res-n">' + esc(name) + '</span>' + sub + '</button>';
+    }).join('');
   }
   function pickSearchResult(k, i) {
     const r = (searchResults.get(k) || [])[i];
     if (!r) return;
+    if (r.header) return;
     if (r.obs) {
       if (window.atlasObs && window.atlasObs.focus) window.atlasObs.focus(r.id);
+      return;
+    }
+    if (r.sheet) {
+      const api = sheetApi('geo200');
+      if (api && api.setOn) api.setOn(true);
+      const b = r.bounds;
+      if (Array.isArray(b) && b.length >= 4) {
+        const w = Number(b[0]), s = Number(b[1]), e = Number(b[2]), n = Number(b[3]);
+        if ([w, s, e, n].every(Number.isFinite)) {
+          map.fitBounds([[w, s], [e, n]], { padding: phone ? 24 : { top: 40, bottom: 40, left: 320, right: 40 }, duration: 1200 });
+        }
+      }
+      return;
+    }
+    if (r.layer) {
+      if (r.overlay) { if (!ovOn.has(r.id)) toggleOverlay(r.id); }
+      else { if (!mainsOn.has(r.id)) toggleMain(r.id); }
       return;
     }
     const g = r.f.geometry;
@@ -1629,7 +1747,7 @@
         `<button type="button" role="menuitem" data-a="zoom"${zoomDis}>${esc(t('act.zoom'))}</button>` +
         `<button type="button" role="menuitem" data-a="off">${esc(t('act.remove'))}</button></div></div></div>`;
       return `<div class="act-row${pin ? ' pinned' : ''}${hid ? ' off' : ''}" data-k="${esc(k)}"><div class="act-top">` +
-        (pin ? '<span class="act-grip act-pin" title="Always on top" aria-hidden="true">&#9650;</span>' : '<span class="act-grip" title="Drag to reorder" aria-hidden="true">&#8942;&#8942;</span>') +
+        (pin ? '<span class="act-grip act-pin" title="' + esc(t('act.pinned')) + '" aria-hidden="true">&#9650;</span>' : '<span class="act-grip" title="' + esc(t('act.dragReorder')) + '" aria-hidden="true">&#8942;&#8942;</span>') +
         `<span class="act-sw ${sw.g}" style="background:${esc(sw.c)}" aria-hidden="true"></span>` +
         `<span class="act-t${keyLoading(k) ? ' load' : ''}">${esc(keyTitle(k))}</span>` +
         searchBtn +
