@@ -8,7 +8,8 @@
     {
       key: "geo200",
       store: "atlas-geo200-pilot-v1",
-      data: "data/geo200-pilot/sheets.json?v=gk9",
+      data: "data/geo200-pilot/sheets.json?v=gk10",
+      sheetCount: 502,
       credit: "Gosgeolkarta 1:200,000 geological sheets. Scans from Mail.ru and geokniga.org.",
       titleKey: "layer.geo200",
       scanMinZoom: 5,
@@ -300,7 +301,7 @@
       },
       legendHtml: function () {
         if (!on) return "";
-        const n = meta && meta.sheets ? meta.sheets.length : 0;
+        const n = cfg.sheetCount || (meta && meta.sheets ? meta.sheets.length : 0);
         let h = '<div class="lg-map">' + t(cfg.titleKey) + '</div>' +
           '<div class="lg-row"><span class="sw" style="background:#1e3a5f"></span><span>' +
           t("geo200.sheets", { n: n }) + "</span></div>";

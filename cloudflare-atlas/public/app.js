@@ -1556,9 +1556,14 @@
   function loadSheetsList() {
     if (sheetsList || sheetsLoading) return;
     sheetsLoading = true;
-    fetch('/data/geo200-pilot/sheets.json', { credentials: 'same-origin' })
+    fetch('/data/geo200-pilot/sheets.json?v=gk10', { credentials: 'same-origin' })
       .then(r => (r.ok ? r.json() : { sheets: [] }))
-      .then(d => { sheetsList = (d.sheets || []).map(s => ({ id: String(s.id || ''), bounds: Array.isArray(s.bounds) ? s.bounds : [] })); })
+      .then(d => {
+        sheetsList = (d.sheets || []).map(s => {
+          const id = String(s.id || '');
+          return { id: id, bounds: Array.isArray(s.bounds) ? s.bounds : [], codes: expandSheetCodes(id) };
+        });
+      })
       .catch(() => { sheetsList = []; })
       .then(() => { sheetsLoading = false; document.querySelectorAll('.act-search-box').forEach(fillSearchResults); });
   }
@@ -1574,13 +1579,39 @@
     if (m && /^[ivxlcdm]+$/.test(m[3])) { const a = romanToInt(m[3]); if (a) return m[1] + m[2] + a; }
     return t;
   }
+  function alphaNum(s) {
+    return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+  function expandSheetCodes(id) {
+    const parts = String(id || '').split('_').filter(Boolean);
+    if (!parts.length) return [String(id || '')];
+    const codes = [];
+    let prefix = '';
+    for (const part of parts) {
+      if (/^[ivxlcdm]+$/i.test(part)) {
+        if (prefix) codes.push(prefix + '-' + part);
+        else codes.push(part);
+      } else {
+        prefix = part.replace(/-[ivxlcdm]+$/i, '');
+        codes.push(part);
+      }
+    }
+    return codes.length ? codes : [String(id || '')];
+  }
   function searchSheets(q) {
     if (!q || !sheetsList || !sheetsList.length) return [];
     const qn = normSheet(q);
-    if (!qn) return [];
+    const qa = alphaNum(q);
+    if (!qa) return [];
     const out = [];
     for (const s of sheetsList) {
-      if (!normSheet(s.id).startsWith(qn)) continue;
+      const codes = (s.codes && s.codes.length) ? s.codes : [s.id];
+      let match = false;
+      for (const c of codes) {
+        if (normSheet(c).startsWith(qn)) { match = true; break; }
+      }
+      if (!match && alphaNum(s.id).startsWith(qa)) match = true;
+      if (!match) continue;
       out.push({ sheet: true, id: s.id, bounds: s.bounds });
       if (out.length >= 6) break;
     }

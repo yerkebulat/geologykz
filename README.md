@@ -10,11 +10,11 @@ Live site: [kzgeology.com](https://kzgeology.com) (English, русский, қа
 
 kzgeology is a public geological map of Kazakhstan. It gathers published maps and official subsoil data in one viewer, with no login. Printed sheets and figures are georeferenced, then cut into tiles so only the area in view is loaded. Vector layers are traced from those sources and drawn over the map.
 
-The map includes the 1967 Geological map of the Kazakh SSR at 1:1,500,000, 487 Gosgeolkarta sheets at 1:200,000 with a decoded VSEGEI legend, faults, mineral deposits, earthquakes, geophysical rasters, and official subsoil-use data.
+The map includes the 1967 Geological map of the Kazakh SSR at 1:1,500,000, 502 Gosgeolkarta sheets at 1:200,000 with a decoded VSEGEI legend, faults, mineral deposits, earthquakes, geophysical rasters, and official subsoil-use data.
 
 ## Features
 
-- 487 geological sheets at 1:200,000, as georeferenced scans, with a searchable VSEGEI-style legend for stratigraphy, intrusives, and conventional signs
+- 502 geological sheets at 1:200,000, as georeferenced scans, with a searchable VSEGEI-style legend for stratigraphy, intrusives, and conventional signs
 - The 1:1,500,000 geological map, with its fault and mineral-deposit layers
 - Earthquakes, active and regional faults, magnetic anomaly, seismic hazard, and other geophysical layers
 - USGS mineral assessments and related maps
@@ -29,7 +29,7 @@ A list of every public layer and sheet is at [kzgeology.com/maps](https://kzgeol
 A full, citable list is on the [Sources](https://kzgeology.com/sources) page. The main ones are:
 
 - All-Union Aerogeological Trust, 1967. *Geological map of the Kazakh Soviet Socialist Republic and adjacent territories of the union republics*. Scale 1:1,500,000. Editor: V. F. Bespalov. Detailed faults and mineral deposits on the site were digitized from this map.
-- Gosgeolkarta. Geological map of the USSR, scale 1:200,000. 487 sheets covering Kazakhstan. Scans from Mail.ru and [Geokniga](https://geokniga.org).
+- Gosgeolkarta. Geological map of the USSR, scale 1:200,000. 502 sheets covering Kazakhstan. Scans from Mail.ru and [Geokniga](https://geokniga.org).
 - U.S. Geological Survey mineral resource assessments and maps, including copper, potash, coal, and mineral facilities, plus basin maps of Chu-Sarysu and Teniz, and the ANSS Comprehensive Earthquake Catalog.
 - Daukeev, S. Zh., Uzhkenov, B. S., et al. (eds.). *Atlas of the Lithology-Paleogeographical, Structural, Palinspastic and Geoenvironmental Maps of Central Eurasia*. Used here for main tectonic structures, sedimentary cover structure, historic-geological sections, and the geoenvironmental maps.
 - Active fault databases (Tien Shan Active Fault Database, GEM Global Active Faults, and the Quaternary fault database for central Asia), World Bank seismic hazard, NOAA EMAG2 magnetic anomaly, the World Stress Map, and the Global Heat Flow Database.
