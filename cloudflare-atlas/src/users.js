@@ -267,9 +267,10 @@ export async function attemptLogin(env, name, pw, legacyPwOk) {
 }
 
 // ---- download log ----------------------------------------------------------
-export async function logDownload(env, session, item, kind) {
+export async function logDownload(env, session, item, kind, items) {
   const k = KINDS.has(kind) ? kind : "other";
   const rec = { user: session.name, role: session.role, item: String(item || "").slice(0, 120), kind: k, t: new Date().toISOString() };
+  if (Array.isArray(items) && items.length > 1) rec.items = items.slice(0, 1000).map((x) => String(x).slice(0, 120));
   const key = DL_PREFIX + String(9999999999999 - Date.now()).padStart(13, "0") + "-" + randHex(4) + ".json";
   await env.TILES.put(key, JSON.stringify(rec), { httpMetadata: { contentType: "application/json" } });
   if (Math.random() < 0.05) {

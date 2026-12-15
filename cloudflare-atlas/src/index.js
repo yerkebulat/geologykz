@@ -2,6 +2,7 @@ import { EmailMessage } from "cloudflare:email";
 import { isPaleoPath, filterMaps } from "./catalog.js";
 import { seoRoute, renderSpa, robotsBody, SPA_PATHS } from "./seo.js";
 import { handleObs } from "./observations.js";
+import { extraKey } from "./downloads.js";
 import { emailRaw } from "./email.js";
 import { getSession, attemptLogin, loadStore, COOKIE as SESSION_COOKIE, MAX_AGE as SESSION_MAX_AGE } from "./users.js";
 
@@ -766,7 +767,19 @@ export default {
         deny,
         cleanField,
         loginPage,
+        publicDocs: PUBLIC_DOCS,
       });
+    }
+
+    if (path.startsWith("/files/")) {
+      if (!isAtlas) return deny(404, "Not found");
+      if (!session) return deny(401, "Unauthorized");
+      if (request.method !== "GET" && request.method !== "HEAD") return deny(405, "Method not allowed");
+      if (!refererAllowed(request, env)) return deny(403, "Forbidden");
+      if (!(await rateLimit(request, env, "tiles", TILE_RATE_LIMIT))) return deny(429, "Too many requests");
+      const key = extraKey(path);
+      if (!key) return deny(404, "Not found");
+      return serveR2(env, key, request, false);
     }
 
     const docKey = path.replace(/^\/+/, "");

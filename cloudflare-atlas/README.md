@@ -53,3 +53,15 @@ Each map should show a short source line in the legend. A site note asks rights 
 ## Logins and roles
 
 Atlas logins are per person (name and password). Roles: admin, moderator, downloader. Users, their PBKDF2 hashes and the download log live in the R2 bucket under `users/` (never served). Admins manage users in the Users tab of `/__admin`. The old shared password (`ATLAS_PASSWORD_HASH`) still signs in as admin until an admin user turns it off in the Users tab.
+
+
+## Downloads page
+
+`/__admin` Downloads (admin, moderator, downloader) lists files from `GET /__obs/files`, built on each request by `src/downloads.js` from R2 and `atlas/maps.json`. No code change is needed to add a file:
+
+- Raster: upload a `.pmtiles` to `200k/`, `geo/` or `usgs/`. If `atlas/maps.json` references it (`/tiles/...`), it shows in that map's group with its title. Otherwise the `FILE_GROUPS` name patterns place it (`k500-*` in 1:500,000 sheets, `K-41-IV` style in 1:200,000 sheets), else in Other rasters. Offered as GeoTIFF (built in the browser) or PMTiles.
+- Vector: add the `data/*.json(.gz)` layer to `atlas/maps.json`. Offered as GeoJSON.
+- Any other file (a real `.tif`, `.pdf`, `.zip`, `.gpkg`): upload to `downloads/<Group name>/<file>`. It shows in that group and is served as is from `/files/<Group name>/<file>` to signed-in users.
+- Documents: public PDFs under `docs/` (the `PUBLIC_DOCS` list in `src/index.js`).
+
+Several files download as one zip (split into parts of about 500 MB). Each download is logged under `users/dl/`.

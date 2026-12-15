@@ -6,6 +6,7 @@
 import { sendNotifyEmail } from "./email.js";
 import { translateObservation, LANGS } from "./translate.js";
 import { handleUsersApi, logDownload } from "./users.js";
+import { buildDownloads } from "./downloads.js";
 
 const OBS_TYPES = new Set(["outcrop", "pit", "ore", "waste", "fault", "contact", "fold", "core", "other"]);
 const OBS_COLORS = {
@@ -1047,7 +1048,8 @@ const ADMIN_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <link rel="icon" type="image/png" sizes="48x48" href="/icon-48.png">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <script src="/vendor/pmtiles.js?v=1"></script>
-<script src="/geotiff.js?v=1"></script>
+<script src="/geotiff.js?v=2"></script>
+<script src="/zipstore.js?v=2"></script>
 <style>
 body{margin:0;background:#fafaf9;color:#1c1917;font:14px/1.5 Inter,system-ui,sans-serif}
 .wrap{max-width:880px;margin:0 auto;padding:24px 16px 64px}
@@ -1113,17 +1115,34 @@ button:disabled{opacity:.5;cursor:default}
 .u-lbl{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#57534e}
 .u-act{display:flex;gap:6px;flex-wrap:wrap}
 .u-sw{display:flex;align-items:center;gap:8px;margin:0 0 18px;font-size:13px}
-.dl-grp{margin:0 0 10px}.dl-grp>summary{cursor:pointer;font-size:14px;font-weight:600;padding:8px 2px}.dl-n{color:#78716c;font-weight:400;font-size:12px;margin-left:6px}
+.dl-all{display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;cursor:pointer}
+.dl-grp{margin:0 0 10px}
+.dl-gh{display:flex;align-items:center;gap:8px;padding:6px 2px}
+.dl-gt{border:0;background:none;padding:2px 4px;font-size:14px;font-weight:600;color:#1c1917}
+.dl-gt:before{content:"";display:inline-block;width:0;height:0;border-left:5px solid #57534e;border-top:4px solid transparent;border-bottom:4px solid transparent;margin-right:8px;vertical-align:middle;transition:transform .15s}
+.dl-gt[aria-expanded=true]:before{transform:rotate(90deg)}
+.dl-n{color:#78716c;font-weight:400;font-size:12px}
 .dl-c{width:28px}.dl-f{font-family:JetBrains Mono,monospace;font-size:12px}.dl-s{text-align:right}
+.dl-row{cursor:pointer}.dl-one{border:0;background:none;padding:0;font:inherit;font-size:13px;color:#1c1917;text-decoration:underline;text-decoration-color:#d6d3d1;text-underline-offset:3px;cursor:pointer;text-align:left}.dl-one:hover{text-decoration-color:#1c1917}.dl-row:hover td{background:#fafaf9}.dl-row.on td{background:#f5f5f4}
+.dl-grp input[type=checkbox],.dl-all input{width:16px;height:16px;cursor:pointer;accent-color:#1c1917}
+.dl-tray{position:sticky;bottom:0;background:#fff;border:1px solid #e7e5e4;border-radius:12px;padding:10px 12px;margin:16px 0 0;box-shadow:0 -4px 16px rgba(0,0,0,.05)}
+.dl-tray-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dl-sp{flex:1}
+.dl-tray select{padding:7px 10px;border:1px solid #e7e5e4;border-radius:9px;font:inherit;background:#fff}
+.linkbtn{border:0;background:none;padding:2px 4px;text-decoration:underline;color:#57534e;font-size:13px}
+.dl-chips{display:flex;flex-wrap:wrap;gap:6px;max-height:140px;overflow:auto;margin:10px 0 0}
+.dl-chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;background:#f5f5f4;border-radius:7px;padding:2px 4px 2px 8px}
+.dl-chip button{border:0;background:none;padding:0 4px;font-size:14px;line-height:1;color:#78716c}
+.dl-progress{font-size:13px;margin:10px 0 0}
+.dl-bar{height:6px;background:#e7e5e4;border-radius:3px;overflow:hidden;margin:0 0 6px}
+.dl-bar-fill{height:100%;width:0;background:#1c1917;transition:width .2s}
+.dl-ptext{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .edit-form{flex:1 1 100%;margin:12px 0 0;border-top:1px solid #e7e5e4;padding-top:10px}
 .ef{display:block;margin:8px 0}.ef input,.ef textarea,.ef select{width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:6px 8px;border:1px solid #e7e5e4;border-radius:8px;background:#fff}
 .ef-row{display:flex;gap:8px;flex-wrap:wrap}.ef-row .ef{flex:1;min-width:120px}
 .edit-form details{margin:10px 0}.edit-form summary{cursor:pointer;font-size:13px}
-.dl-sec{margin:0 0 24px}
 .dl-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
 .dl-tools input[type=text]{flex:1;min-width:160px;padding:8px 10px;border:1px solid #e7e5e4;border-radius:9px;font:inherit}
-.dl-res{margin:0 0 16px;display:flex;align-items:center;gap:8px;font-size:13px}
-.dl-res select{padding:7px 10px;border:1px solid #e7e5e4;border-radius:9px;font:inherit;background:#fff}
 .sheet-row{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid #e7e5e4;border-radius:9px;margin:0 0 6px;background:#fff}
 .sheet-row input{accent-color:#1c1917}
 .sheet-code{font-family:JetBrains Mono,monospace;font-size:13px;flex:1}
@@ -1132,9 +1151,6 @@ button:disabled{opacity:.5;cursor:default}
 .layer-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #e7e5e4;border-radius:9px;margin:0 0 6px;background:#fff;flex-wrap:wrap}
 .layer-name{flex:1;min-width:180px;font-size:13px}
 .layer-btns{display:flex;gap:6px}
-.dl-progress{font-size:13px;margin:0 0 10px}
-.dl-bar{height:6px;background:#e7e5e4;border-radius:3px;overflow:hidden;margin:0 0 4px}
-.dl-bar-fill{height:100%;width:0;background:#1c1917;transition:width .2s}
 </style></head><body><div class="wrap">
 <header class="hd"><h1>Atlas admin</h1><a class="back" href="/">Back to map</a></header>
 <p class="who"><span id="who"></span><a href="/__auth/logout">Log out</a></p>
@@ -1145,11 +1161,14 @@ button:disabled{opacity:.5;cursor:default}
 <div id="pub"><p class="empty">Loading...</p></div>
 </div>
 <div id="tab-dl" hidden>
-<div class="dl-tools"><input type="text" id="dl-filter" placeholder="Search by name, file or format" autocomplete="off" spellcheck="false"><label class="u-lbl">Resolution <select id="dl-res"><option value="full">Full (max zoom)</option><option value="half">Half (max zoom - 1)</option></select></label><span class="u-na" id="dl-count"></span></div>
-<div class="dl-tools"><button type="button" data-dl="selall">Select shown</button><button type="button" data-dl="clear">Clear</button><button type="button" class="primary" data-dl="tif">Download selected as .tif</button></div>
-<div class="dl-progress" id="dl-progress" hidden><div class="dl-bar"><div class="dl-bar-fill" id="dl-bar-fill"></div></div><span id="dl-progress-text"></span></div>
-<div class="err" id="dl-msg" hidden></div>
+<div class="dl-tools"><label class="dl-all"><input type="checkbox" id="dl-all"> Select all</label><input type="text" id="dl-filter" placeholder="Search, e.g. 200k, 500k, K-42, magnetic" autocomplete="off" spellcheck="false"><span class="u-na" id="dl-count"></span></div>
 <div id="dl-list"><p class="empty">Loading...</p></div>
+<div class="dl-tray" id="dl-tray">
+<div class="dl-tray-top"><strong id="dl-sum">Nothing selected</strong><button type="button" class="linkbtn" id="dl-show" hidden>Show</button><span class="dl-sp"></span><label class="u-lbl">Rasters as <select id="dl-fmt"><option value="tif">GeoTIFF</option><option value="tif-half">GeoTIFF, half resolution</option><option value="pmtiles">PMTiles</option></select></label><button type="button" id="dl-clear">Clear</button><button type="button" class="primary" id="dl-go">Download</button></div>
+<div class="dl-chips" id="dl-chips" hidden></div>
+<div class="dl-progress" id="dl-progress" hidden><div class="dl-bar"><div class="dl-bar-fill" id="dl-bar-fill"></div></div><div class="dl-ptext"><span id="dl-progress-text"></span><button type="button" id="dl-cancel">Cancel</button></div></div>
+<div class="err" id="dl-msg" hidden></div>
+</div>
 </div>
 <div id="tab-users" hidden>
 <h2 class="sec">Add user</h2>
@@ -1423,164 +1442,195 @@ button:disabled{opacity:.5;cursor:default}
   });
 
   // ---- downloads ----------------------------------------------------------
-  var dlLoaded=false,dlGroups=[],dlSel={},dlOpen={};
-  var DOCS=[['Notes (English)','Notes_engl.pdf',133296],['Notes (Russian)','Notes_rus.pdf',224221],['Title page','TITLE.pdf',1273978],['Contents','CONTENT.pdf',62704]];
-  function human(n){n=Number(n)||0;if(n<100)return '-';if(n<1024*1024)return Math.round(n/1024)+' KB';if(n<1024*1024*1024)return (n/1048576).toFixed(1)+' MB';return (n/1073741824).toFixed(2)+' GB';}
-  function getJson(u){return fetch(u,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
-  function cleanUrl(u){u=String(u||'');u=u.split('#')[0];return u.charAt(0)==='/'?u:'/'+u;}
-  function fileOf(u){return String(u).split('?')[0].split('/').pop()||'download';}
-  function sheetGroup(title,data){
-    var items=((data&&data.sheets)||[]).map(function(s){
-      var u=cleanUrl(s.url||('/tiles/200k/'+s.id+'.pmtiles'));
-      return {name:String(s.id),file:fileOf(u),format:'PMTiles',bytes:s.bytes,url:u,tif:true,id:String(s.id)};
-    });
-    return {title:title,items:items};
+  // The list comes from /__obs/files (built from R2 and maps.json). One selection, one format choice.
+  var dlLoaded=false,dlGroups=[],dlSel={},dlOpen={},dlBusy=null,dlChipsOpen=false;
+  var ZIP_PART=500*1024*1024, WARN_BYTES=1024*1024*1024;
+  function human(n){if(n==null||n==='')return '-';n=Number(n)||0;if(n<100)return '-';if(n<1024*1024)return Math.round(n/1024)+' KB';if(n<1024*1024*1024)return (n/1048576).toFixed(1)+' MB';return (n/1073741824).toFixed(2)+' GB';}
+  function fmtVal(){return document.getElementById('dl-fmt').value;}
+  function stemOf(f){return String(f).replace(/[.]gz$/i,'').replace(/[.][^.]+$/,'');}
+  function outFormat(it){
+    if(it.type==='raster')return fmtVal()==='pmtiles'?'PMTiles':'GeoTIFF';
+    if(it.type==='vector')return 'GeoJSON';
+    if(it.type==='tiff')return 'GeoTIFF';
+    if(it.type==='doc')return 'PDF';
+    var m=/[.]([a-z0-9]+)$/i.exec(it.file);return m?m[1].toUpperCase():'File';
   }
-  function layerGroup(g){
-    var items=[];
-    (g.maps||[]).forEach(function(m){
-      var title=m.title||m.name||m.id||'';
-      var files=Array.isArray(m.files)&&m.files.length?m.files.map(function(p){return p.file;}):[m.file];
-      files.forEach(function(f,i){
-        var u=cleanUrl(f),base=fileOf(u).replace(/[.]gz$/,'');
-        if(/[.]pmtiles$/i.test(u)){
-          items.push({name:title,file:base,format:'PMTiles',bytes:m.size,url:u,tif:true,id:base.replace(/[.]pmtiles$/i,'')});
-        }else if(/[.](geojson|json)$/i.test(base)){
-          var ext=/[.]geojson$/i.test(base)?'geojson':'json';
-          items.push({name:title,file:base.replace(/[.](geojson|json)$/i,'')+'.'+ext,format:m.kind?'GeoJSON':'JSON',bytes:files.length>1?0:m.size,url:u,raw:true,gunzip:/[.]gz$/i.test(u)});
-        }
-      });
-    });
-    return {title:g.title||g.name||'Other',items:items};
-  }
-  function buildDl(maps,g2,g5){
-    var gs=(maps&&maps.groups||[]).map(layerGroup).filter(function(g){return g.items.length;});
-    var out=[];
-    if(gs.length)out.push(gs.shift());
-    var s2=sheetGroup('1:200,000 sheets',g2),s5=sheetGroup('1:500,000 sheets',g5);
-    if(s2.items.length)out.push(s2);
-    if(s5.items.length)out.push(s5);
-    gs.forEach(function(g){out.push(g);});
-    out.push({title:'Documents',items:DOCS.map(function(d){return {name:d[0],file:d[1],format:'PDF',bytes:d[2],url:'/docs/'+d[1],raw:true};})});
-    dlGroups=out;
+  function outName(it){
+    if(it.type==='raster')return fmtVal()==='pmtiles'?it.file:stemOf(it.file)+'.tif';
+    if(it.type==='vector')return stemOf(it.file)+'.geojson';
+    return it.file;
   }
   function loadDl(){
-    if(dlLoaded)return;dlLoaded=true;dlOpen[0]=true;
-    Promise.all([getJson('/maps.json'),getJson('/data/geo200-pilot/sheets.json').catch(function(){return null;}),getJson('/data/geo500/sheets.json').catch(function(){return null;})])
-      .then(function(r){buildDl(r[0],r[1],r[2]);renderDl();})
-      .catch(function(){document.getElementById('dl-list').innerHTML='<p class="err">Could not load the file list.</p>';});
+    if(dlLoaded)return;dlLoaded=true;
+    fetch('/__obs/files',{credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+      .then(function(j){
+        dlGroups=(j.groups||[]).map(function(g,gi){g.items.forEach(function(it){it.g=gi;});return g;});
+        if(dlGroups.length)dlOpen[0]=true;
+        renderDl();
+      })
+      .catch(function(){dlLoaded=false;document.getElementById('dl-list').innerHTML='<p class="err">Could not load the file list.</p>';});
   }
-  function halfRes(){return document.getElementById('dl-res').value==='half';}
-  function setProgress(text,pct){
+  function gAlias(t){var m=/1:([0-9][0-9,]*)/.exec(t);if(!m)return t;var n=m[1].replace(/,/g,''),k=Number(n)>=1000?(Number(n)/1000)+'k':n;return t+' 1:'+n+' '+n+' '+k+' 1:'+k;}
+  function matches(g,it,q){if(!q)return true;var hay=(gAlias(g.title)+' '+it.name+' '+it.file+' '+outFormat(it)).toLowerCase();return q.split(/ +/).every(function(w){return hay.indexOf(w)>=0;});}
+  function query(){return String(document.getElementById('dl-filter').value||'').trim().toLowerCase();}
+  function shownItems(g,q){return g.items.filter(function(it){return matches(g,it,q);});}
+  function selCount(list){var n=0;list.forEach(function(it){if(dlSel[it.url])n++;});return n;}
+  function renderDl(){
+    var box=document.getElementById('dl-list'),q=query();
+    var shown=0,total=0,shownSel=0,html='';
+    dlGroups.forEach(function(g,gi){
+      total+=g.items.length;
+      var list=shownItems(g,q);if(!list.length)return;
+      shown+=list.length;var ns=selCount(list);shownSel+=ns;
+      var bytes=0;list.forEach(function(it){bytes+=Number(it.bytes)||0;});
+      var open=q?true:!!dlOpen[gi];
+      var rows=open?list.map(function(it){
+        var on=!!dlSel[it.url];
+        return '<tr class="dl-row'+(on?' on':'')+'" data-u="'+esc(it.url)+'"><td class="dl-c"><input type="checkbox" class="dl-chk"'+(on?' checked':'')+' aria-label="Select '+esc(it.name)+'"></td><td><button type="button" class="dl-one" title="Download">'+esc(it.name)+'</button></td><td class="dl-f">'+esc(outName(it))+'</td><td>'+outFormat(it)+'</td><td class="dl-s">'+human(it.bytes)+'</td></tr>';
+      }).join(''):'';
+      html+='<section class="dl-grp" data-g="'+gi+'"><div class="dl-gh"><input type="checkbox" class="dl-gall" data-g="'+gi+'" data-state="'+(ns===0?'none':ns===list.length?'all':'some')+'"'+(ns===list.length?' checked':'')+' aria-label="Select all in '+esc(g.title)+'">'+
+        '<button type="button" class="dl-gt" data-g="'+gi+'" aria-expanded="'+(open?'true':'false')+'">'+esc(g.title)+'</button><span class="dl-n">'+list.length+(list.length===1?' file':' files')+(bytes?' &middot; '+human(bytes):'')+(ns?' &middot; '+ns+' selected':'')+'</span></div>'+
+        (open?'<div class="u-wrap"><table class="u-table"><thead><tr><th></th><th>Name</th><th>File</th><th>Format</th><th class="dl-s">Size</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'')+'</section>';
+    });
+    box.innerHTML=html||'<p class="empty">No files.</p>';
+    box.querySelectorAll('.dl-gall').forEach(function(c){c.indeterminate=c.getAttribute('data-state')==='some';});
+    document.getElementById('dl-count').textContent=(q?shown+' of '+total:total)+' files';
+    var all=document.getElementById('dl-all');
+    all.checked=shown>0&&shownSel===shown;all.indeterminate=shownSel>0&&shownSel<shown;
+    renderTray();
+  }
+  function selList(){var out=[];dlGroups.forEach(function(g){g.items.forEach(function(it){if(dlSel[it.url])out.push(it);});});return out;}
+  function renderTray(){
+    var sel=selList(),bytes=0;sel.forEach(function(it){bytes+=Number(it.bytes)||0;});
+    document.getElementById('dl-sum').textContent=sel.length?(sel.length+(sel.length===1?' file':' files')+(bytes?', '+human(bytes):'')):'Nothing selected';
+    var show=document.getElementById('dl-show'),chips=document.getElementById('dl-chips');
+    show.hidden=!sel.length;show.textContent=dlChipsOpen?'Hide':'Show';
+    chips.hidden=!sel.length||!dlChipsOpen;
+    chips.innerHTML=dlChipsOpen?sel.map(function(it){return '<span class="dl-chip">'+esc(it.name)+'<button type="button" data-rm="'+esc(it.url)+'" aria-label="Remove '+esc(it.name)+'">&times;</button></span>';}).join(''):'';
+    var hasRaster=sel.some(function(it){return it.type==='raster';});
+    document.getElementById('dl-fmt').closest('label').hidden=sel.length>0&&!hasRaster;
+    document.getElementById('dl-go').disabled=!sel.length||!!dlBusy;
+    document.getElementById('dl-clear').disabled=!sel.length||!!dlBusy;
+  }
+  function findItem(url){for(var i=0;i<dlGroups.length;i++){for(var j=0;j<dlGroups[i].items.length;j++){if(dlGroups[i].items[j].url===url)return dlGroups[i].items[j];}}return null;}
+  function setSel(list,on){list.forEach(function(it){if(on)dlSel[it.url]=it;else delete dlSel[it.url];});renderDl();}
+  document.getElementById('dl-filter').addEventListener('input',renderDl);
+  document.getElementById('dl-fmt').addEventListener('change',renderDl);
+  document.getElementById('dl-all').addEventListener('change',function(e){
+    var q=query(),list=[];dlGroups.forEach(function(g){list=list.concat(shownItems(g,q));});
+    setSel(list,e.target.checked);
+  });
+  var dlBox=document.getElementById('dl-list');
+  dlBox.addEventListener('click',function(e){
+    var t=e.target.closest('.dl-gt');
+    if(t){var gi=t.getAttribute('data-g');if(query())return;dlOpen[gi]=!dlOpen[gi];renderDl();return;}
+    if(e.target.closest('.dl-gall'))return;
+    var row=e.target.closest('.dl-row');if(!row)return;
+    var it=findItem(row.getAttribute('data-u'));if(!it)return;
+    if(e.target.closest('.dl-one')){runDownload([it]);return;}
+    var chk=row.querySelector('.dl-chk');
+    var on=e.target===chk?chk.checked:!dlSel[it.url];
+    setSel([it],on);
+  });
+  dlBox.addEventListener('change',function(e){
+    var c=e.target.closest('.dl-gall');if(!c)return;
+    var g=dlGroups[Number(c.getAttribute('data-g'))];
+    setSel(shownItems(g,query()),c.getAttribute('data-state')!=='all');
+  });
+  document.getElementById('dl-show').addEventListener('click',function(){dlChipsOpen=!dlChipsOpen;renderTray();});
+  document.getElementById('dl-chips').addEventListener('click',function(e){
+    var b=e.target.closest('button[data-rm]');if(!b)return;
+    delete dlSel[b.getAttribute('data-rm')];renderDl();
+  });
+  document.getElementById('dl-clear').addEventListener('click',function(){dlSel={};renderDl();});
+  function setProgress(text,frac){
     var p=document.getElementById('dl-progress'),f=document.getElementById('dl-bar-fill'),t=document.getElementById('dl-progress-text');
-    if(!text){p.hidden=true;f.style.width='0';t.textContent='';return;}
-    p.hidden=false;f.style.width=(pct==null?0:pct)+'%';t.textContent=text;
+    if(text==null){p.hidden=true;f.style.width='0';t.textContent='';return;}
+    p.hidden=false;f.style.width=Math.max(0,Math.min(100,Math.round((frac||0)*100)))+'%';t.textContent=text;
   }
-  function showMsg(text){
-    var m=document.getElementById('dl-msg');
-    if(!text){m.hidden=true;m.textContent='';return;}
-    m.hidden=false;m.textContent=text;
-  }
+  function showMsg(text){var m=document.getElementById('dl-msg');m.hidden=!text;m.textContent=text||'';}
   function saveBlob(blob,name){
     var a=document.createElement('a');var url=URL.createObjectURL(blob);
     a.href=url;a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);
-    setTimeout(function(){URL.revokeObjectURL(url);},5000);
+    setTimeout(function(){URL.revokeObjectURL(url);},60000);
   }
-  function gunzipBuf(buf){
-    var u=new Uint8Array(buf);
-    if(u.length>=2&&u[0]===0x1f&&u[1]===0x8b){
-      try{return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer().then(function(d){return new Blob([d]);});}catch(e){}
-    }
-    return Promise.resolve(new Blob([buf]));
-  }
-  function logDl(item,kind){try{fetch('/__obs/dl-log',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({item:item,kind:kind})}).catch(function(){});}catch(e){}}
-  function kindOf(n){var m=/[.]([a-z]+)$/i.exec(String(n||''));var e=m?m[1].toLowerCase():'';return (e==='tif'||e==='pmtiles'||e==='geojson'||e==='json')?e:'other';}
-  function rawDownload(url,name,gunzip){
-    logDl(name,kindOf(name));
-    fetch(url,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();})
-      .then(function(buf){return gunzip?gunzipBuf(buf):new Blob([buf]);})
-      .then(function(b){saveBlob(b,name);})
-      .catch(function(e){showMsg('Download failed: '+name+' ('+(e&&e.message||'network')+')');});
-  }
-  function convertPmtiles(url,onProgress){
-    return new Promise(function(resolve,reject){
-      var pm;try{pm=new pmtiles.PMTiles(url);}catch(e){reject(e);return;}
-      pm.getHeader().then(function(h){
-        var z=halfRes()?(h.maxZoom-1):h.maxZoom;
-        return window.KZGeoTIFF.pmtilesToGeoTIFF(pm,{zoom:z,onProgress:function(f){if(onProgress)onProgress(Math.round(f*100));}});
-      }).then(function(res){resolve(new Blob([res.bytes],{type:'image/tiff'}));}).catch(reject);
+  function logDl(item,kind,items){try{fetch('/__obs/dl-log',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({item:item,kind:kind,items:items})}).catch(function(){});}catch(e){}}
+  function fetchBlob(url,onp,signal){
+    return fetch(url,{credentials:'same-origin',signal:signal}).then(function(r){
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      var len=Number(r.headers.get('content-length'))||0;
+      if(!r.body||!len)return r.blob();
+      var rd=r.body.getReader(),parts=[],got=0;
+      function pump(){return rd.read().then(function(x){if(x.done)return new Blob(parts);parts.push(x.value);got+=x.value.length;onp(got/len);return pump();});}
+      return pump();
     });
   }
-  function convertOne(id,url){
-    logDl(id+'.tif','tif');
-    setProgress('Converting '+id+': 0%',0);
-    convertPmtiles(url,function(pct){setProgress('Converting '+id+': '+pct+'%',pct);})
-      .then(function(blob){saveBlob(blob,id+'.tif');setProgress('');showMsg('');})
-      .catch(function(e){showMsg('Failed: '+id+' ('+(e&&e.message||'error')+')');setProgress('');});
-  }
-  function renderDl(){
-    var box=document.getElementById('dl-list');
-    var q=String(document.getElementById('dl-filter').value||'').trim().toLowerCase();
-    var shown=0,total=0,html='';
-    dlGroups.forEach(function(g,gi){
-      total+=g.items.length;
-      var list=g.items.filter(function(it){return !q||(g.title+' '+it.name+' '+it.file+' '+it.format).toLowerCase().indexOf(q)>=0;});
-      if(!list.length)return;
-      shown+=list.length;
-      var open=q?true:!!dlOpen[gi];
-      var rows=open?list.map(function(it){
-        var ix=g.items.indexOf(it);
-        var chk=it.tif?'<input type="checkbox" class="dl-chk" data-g="'+gi+'" data-i="'+ix+'"'+(dlSel[it.url]?' checked':'')+'>':'';
-        var btns=(it.tif?'<button type="button" class="sheet-btn" data-dlx="tif" data-g="'+gi+'" data-i="'+ix+'">.tif</button><button type="button" class="sheet-btn" data-dlx="raw" data-g="'+gi+'" data-i="'+ix+'">.pmtiles</button>':'<button type="button" class="sheet-btn" data-dlx="raw" data-g="'+gi+'" data-i="'+ix+'">Download</button>');
-        return '<tr><td class="dl-c">'+chk+'</td><td>'+esc(it.name)+'</td><td class="dl-f">'+esc(it.file)+'</td><td>'+esc(it.format)+'</td><td class="dl-s">'+human(it.bytes)+'</td><td><div class="u-act">'+btns+'</div></td></tr>';
-      }).join(''):'';
-      html+='<details class="dl-grp" data-g="'+gi+'"'+(open?' open':'')+'><summary>'+esc(g.title)+' <span class="dl-n">'+list.length+'</span></summary>'+
-        (open?'<div class="u-wrap"><table class="u-table"><thead><tr><th></th><th>Name</th><th>File</th><th>Format</th><th>Size</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>':'')+'</details>';
+  function gunzipBlob(blob){
+    return blob.slice(0,2).arrayBuffer().then(function(b){
+      var u=new Uint8Array(b);
+      if(u.length===2&&u[0]===0x1f&&u[1]===0x8b&&typeof DecompressionStream!=='undefined')return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob();
+      return blob;
     });
-    box.innerHTML=html||'<p class="empty">No files.</p>';
-    document.getElementById('dl-count').textContent=shown+' of '+total+' files';
   }
-  document.getElementById('dl-filter').addEventListener('input',renderDl);
-  var dlBox=document.getElementById('dl-list');
-  dlBox.addEventListener('toggle',function(e){
-    var d=e.target;if(!d||!d.classList||!d.classList.contains('dl-grp'))return;
-    var gi=d.getAttribute('data-g');
-    if(document.getElementById('dl-filter').value.trim())return;
-    if(d.open!==!!dlOpen[gi]){dlOpen[gi]=d.open;renderDl();}
-  },true);
-  dlBox.addEventListener('change',function(e){
-    var c=e.target.closest('.dl-chk');if(!c)return;
-    var it=dlGroups[Number(c.getAttribute('data-g'))].items[Number(c.getAttribute('data-i'))];
-    if(c.checked)dlSel[it.url]=it;else delete dlSel[it.url];
-  });
-  dlBox.addEventListener('click',function(e){
-    var b=e.target.closest('button[data-dlx]');if(!b)return;
-    var it=dlGroups[Number(b.getAttribute('data-g'))].items[Number(b.getAttribute('data-i'))];
-    if(b.getAttribute('data-dlx')==='tif')convertOne(it.id,it.url);
-    else rawDownload(it.url,it.file,!!it.gunzip);
-  });
-  function downloadSelectedTif(){
-    var sel=Object.keys(dlSel).map(function(k){return dlSel[k];});
-    if(!sel.length){showMsg('Select at least one file.');return;}
-    showMsg('');var i=0;
-    function runNext(){
-      if(i>=sel.length){setProgress('');return;}
-      var s=sel[i];
-      logDl(s.id+'.tif','tif');
-      setProgress('File '+(i+1)+' of '+sel.length+' ('+s.id+'): 0%',0);
-      convertPmtiles(s.url,function(pct){setProgress('File '+(i+1)+' of '+sel.length+' ('+s.id+'): '+pct+'%',pct);})
-        .then(function(blob){saveBlob(blob,s.id+'.tif');i++;runNext();})
-        .catch(function(e){showMsg('Failed: '+s.id+' ('+(e&&e.message||'error')+')');i++;runNext();});
+  function toTiff(blob,it,half,signal,onp){
+    var pm=new pmtiles.PMTiles(new pmtiles.FileSource(new File([blob],it.file)));
+    return pm.getHeader().then(function(h){
+      return window.KZGeoTIFF.pmtilesToGeoTIFF(pm,{zoom:half?h.maxZoom-1:h.maxZoom,signal:signal,onProgress:onp});
+    }).then(function(r){return r.blob;});
+  }
+  // Produce one output file. stage(text,frac) reports progress within the file.
+  function produce(it,fmt,signal,stage){
+    return fetchBlob(it.url,function(f){stage('downloading',it.type==='raster'&&fmt!=='pmtiles'?f*0.3:f);},signal).then(function(blob){
+      if(it.type==='raster'&&fmt!=='pmtiles')return toTiff(blob,it,fmt==='tif-half',signal,function(f){stage('converting',0.3+0.7*f);});
+      if(it.type==='vector')return gunzipBlob(blob);
+      return blob;
+    });
+  }
+  function zipName(stamp,part,parts){return 'kzgeology-'+stamp+(parts?'-part'+part:'')+'.zip';}
+  function stampNow(){var d=new Date(),p=function(x){return (x<10?'0':'')+x;};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds());}
+  function runDownload(only){
+    if(dlBusy)return;
+    var sel=Array.isArray(only)?only:selList();if(!sel.length){showMsg('Nothing selected.');return;}
+    var fmt=fmtVal(),bytes=0;sel.forEach(function(it){bytes+=Number(it.bytes)||0;});
+    var tifCount=sel.filter(function(it){return it.type==='raster'&&fmt!=='pmtiles';}).length;
+    if(bytes>WARN_BYTES||(sel.length>1&&tifCount>50)){
+      if(!confirm(sel.length+' files, '+human(bytes)+(tifCount?'. GeoTIFF files are larger than that and take time to build':'')+'. Continue?'))return;
     }
-    runNext();
+    showMsg('');
+    var ctl=new AbortController();dlBusy=ctl;renderTray();
+    var n=sel.length,i=0,failed=[],done=[],zip=null,part=0,parts=bytes>ZIP_PART*0.8||tifCount>12,stamp=stampNow(),retry=0;
+    function step(text,frac){setProgress(text,(i+frac)/n);}
+    function flush(last){
+      if(!zip||!zip.count)return;
+      part++;saveBlob(zip.finish(),zipName(stamp,part,parts||!last));zip=null;
+    }
+    function finish(cancelled){
+      if(!cancelled){if(n===1){}else flush(true);}
+      dlBusy=null;setProgress(null);renderTray();
+      if(done.length&&!cancelled){var exts={};done.forEach(function(d){var m=/[.]([a-z0-9]+)$/i.exec(d);exts[m?m[1].toLowerCase():'']=1;});var ek=Object.keys(exts),kind=ek.length===1&&/^(tif|pmtiles|geojson|json)$/.test(ek[0])?ek[0]:'other';logDl(done.length===1?done[0]:done.length+' files: '+done.slice(0,3).join(', ')+(done.length>3?', ...':''),kind,done);}
+      if(cancelled)showMsg('Cancelled.');
+      else if(failed.length)showMsg('Failed: '+failed.join(', '));
+    }
+    function next(){
+      if(ctl.signal.aborted){finish(true);return;}
+      if(i>=n){finish(false);return;}
+      var it=sel[i],name=outName(it);
+      step(n>1?('File '+(i+1)+' of '+n+': '+name):name,0);
+      produce(it,fmt,ctl.signal,function(what,f){step((n>1?'File '+(i+1)+' of '+n+': ':'')+name+', '+what+' '+Math.round(f*100)+'%',f);})
+        .then(function(blob){
+          if(n===1){saveBlob(blob,name);done.push(name);return;}
+          if(zip&&zip.size()+blob.size>ZIP_PART){parts=true;flush(false);}
+          if(!zip)zip=new window.KZZip.ZipWriter();
+          step('File '+(i+1)+' of '+n+': '+name+', adding to zip',1);
+          return zip.add(name,blob,ctl.signal).then(function(){done.push(name);});
+        })
+        .catch(function(e){if(e&&e.name==='AbortError')return;if(!retry){retry=1;return 'retry';}failed.push(name+' ('+(e&&e.message||'error')+')');})
+        .then(function(r){if(r==='retry'){next();return;}retry=0;i++;next();});
+    }
+    next();
   }
-  document.querySelector('.dl-tools').addEventListener('click',function(e){
-    var b=e.target.closest('button[data-dl]');if(!b)return;
-    var a=b.getAttribute('data-dl');
-    if(a==='selall'){document.querySelectorAll('.dl-chk').forEach(function(c){c.checked=true;var it=dlGroups[Number(c.getAttribute('data-g'))].items[Number(c.getAttribute('data-i'))];dlSel[it.url]=it;});}
-    else if(a==='clear'){dlSel={};document.querySelectorAll('.dl-chk').forEach(function(c){c.checked=false;});}
-    else if(a==='tif'){downloadSelectedTif();}
-  });
+  document.getElementById('dl-go').addEventListener('click',function(){runDownload();});
+  document.getElementById('dl-cancel').addEventListener('click',function(){if(dlBusy)dlBusy.abort();});
 
   // ---- users (admin) ------------------------------------------------------
   var ME=null;
@@ -1615,7 +1665,7 @@ button:disabled{opacity:.5;cursor:default}
         '<td><div class="u-act"><button class="sheet-btn" data-u="pw">Reset password</button><button class="sheet-btn" data-u="dis" data-dis="'+(u.disabled?'0':'1')+'">'+(u.disabled?'Enable':'Disable')+'</button><button class="sheet-btn reject" data-u="del">Delete</button></div></td></tr>';
     }).join('')+'</tbody></table></div>';
     var dl=document.getElementById('u-dl');
-    dl.innerHTML=(j.downloads&&j.downloads.length)?j.downloads.map(function(d){return '<div class="pub-row"><div class="pub-info"><div class="pub-name">'+esc(d.item)+'</div><div class="pub-meta">'+esc(d.user)+' &middot; '+fmtT(d.t)+'</div></div></div>';}).join(''):'<p class="empty">No downloads yet.</p>';
+    dl.innerHTML=(j.downloads&&j.downloads.length)?j.downloads.map(function(d){return '<div class="pub-row"><div class="pub-info"><div class="pub-name">'+esc(d.item)+'</div><div class="pub-meta">'+esc(d.user)+' &middot; '+fmtT(d.t)+'</div>'+(d.items&&d.items.length>1?'<details class="dl-items"><summary>'+d.items.length+' files</summary><div class="dl-f">'+d.items.map(esc).join('<br>')+'</div></details>':'')+'</div></div>';}).join(''):'<p class="empty">No downloads yet.</p>';
   }
   function uAct(path,body){uErr('');return api(path,body).then(function(){loadUsers();return true;}).catch(function(e){uErr(e.message);loadUsers();return false;});}
   document.getElementById('u-add').addEventListener('click',function(){
@@ -1689,7 +1739,8 @@ async function dlLog(request, env, opts) {
   } catch (e) {}
   const item = String((body && body.item) || "").trim().slice(0, 120);
   if (!item) return jsonRes(400, { ok: false, error: "Bad request" }, headersOut);
-  await logDownload(env, session, item, String((body && body.kind) || ""));
+  const items = Array.isArray(body && body.items) ? body.items.slice(0, 1000).map((x) => String(x || "").slice(0, 120)).filter(Boolean) : null;
+  await logDownload(env, session, item, String((body && body.kind) || ""), items);
   return jsonRes(200, { ok: true }, headersOut);
 }
 
@@ -1739,6 +1790,11 @@ export async function handleObs(request, env, ctx, opts) {
     "/__obs/approve": [["POST"], MOD_ROLES, () => approve(request, env, opts)],
     "/__obs/translate": [["POST"], MOD_ROLES, () => translateEndpoint(request, env, opts)],
     "/__obs/reject": [["POST"], MOD_ROLES, () => reject(request, env, opts)],
+    "/__obs/files": [["GET"], ["admin", "moderator", "downloader"], async () => {
+      const r = opts.jsonRes(200, { ok: true, ...(await buildDownloads(env, { publicDocs: opts.publicDocs })) }, headersOut);
+      r.headers.set("Cache-Control", "private, max-age=60");
+      return r;
+    }],
     "/__obs/get": [["GET"], ["admin"], () => getObs(request, env, opts)],
     "/__obs/edit": [["POST"], ["admin"], () => editObs(request, env, opts)],
     "/__obs/unpublish": [["POST"], ["admin"], () => unpublish(request, env, opts)],
