@@ -1101,6 +1101,7 @@ button:disabled{opacity:.5;cursor:default}
 .pub-name{font-size:14px;font-weight:600}.pub-meta{color:#78716c;font-size:12px;margin:2px 0 0}
 .pub-thumb{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #e7e5e4;background:#f5f5f4}
 .who{font-size:12px;color:#78716c;margin:-10px 0 14px}.who a{color:#78716c;margin-left:8px}
+.u-seg.on{background:#1c1917;color:#fff;border-color:#1c1917}.u-exp{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.u-expin{padding:5px 8px;border:1px solid #e7e5e4;border-radius:8px;font:inherit;font-size:13px;background:#fff}
 .u-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 18px}
 .u-form input,.u-form select,.u-row select,.u-row input[type=date]{padding:7px 10px;border:1px solid #e7e5e4;border-radius:9px;font:inherit;font-size:13px;background:#fff}
 .u-wrap{overflow-x:auto;background:#fff;border:1px solid #e7e5e4;border-radius:12px;margin:0 0 8px}
@@ -1172,7 +1173,7 @@ button:disabled{opacity:.5;cursor:default}
 </div>
 <div id="tab-users" hidden>
 <h2 class="sec">Add user</h2>
-<div class="u-form"><input type="text" id="u-name" placeholder="Name" autocomplete="off" maxlength="40"><input type="password" id="u-pw" placeholder="Password" autocomplete="new-password"><select id="u-role"><option value="downloader">downloader</option><option value="moderator">moderator</option><option value="admin">admin</option></select><label class="u-lbl">Expires (optional)<input type="date" id="u-exp"></label><button type="button" class="primary" id="u-add">Add user</button></div>
+<div class="u-form"><input type="text" id="u-name" placeholder="Name" autocomplete="off" maxlength="40"><input type="password" id="u-pw" placeholder="Password" autocomplete="new-password"><select id="u-role"><option value="downloader">downloader</option><option value="moderator">moderator</option><option value="admin">admin</option></select><span class="u-exp u-lbl" id="u-expbox"><span>Expires</span><button type="button" class="sheet-btn u-seg on" data-exp="none" aria-pressed="true">No expiry</button><button type="button" class="sheet-btn u-seg" data-exp="date" aria-pressed="false">On date</button><input type="date" class="u-expin" aria-label="Expires" hidden></span><button type="button" class="primary" id="u-add">Add user</button></div>
 <p class="err" id="u-err" hidden></p>
 <h2 class="sec">Users</h2>
 <div id="u-list"><p class="empty">Loading...</p></div>
@@ -1644,6 +1645,33 @@ button:disabled{opacity:.5;cursor:default}
   var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   function fmtD(d){return d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear();}
   function fmt(iso){if(!iso)return '-';var d=new Date(iso);if(isNaN(d.getTime()))return '-';return fmtD(d);}
+  // Expiry is optional: plain text unless the admin presses Set, so no browser (Safari shows today in an empty date box) can supply a date.
+  var addExp=null;
+  function expCell(v){return v?'<span class="u-expv">'+esc(fmtExp(v))+'</span><button type="button" class="sheet-btn" data-exp="clear">Clear</button>':'<span class="u-expv">Never</span><button type="button" class="sheet-btn" data-exp="set">Set</button>';}
+  function expEditor(){return '<input type="date" class="u-expin" aria-label="Expires"><button type="button" class="sheet-btn" data-exp="cancel">Cancel</button>';}
+  function validExp(v){return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v||'');}
+  function addChoice(date){
+    var box=document.getElementById('u-expbox'),inp=box.querySelector('.u-expin');
+    box.querySelector('[data-exp=none]').classList.toggle('on',!date);box.querySelector('[data-exp=none]').setAttribute('aria-pressed',String(!date));
+    box.querySelector('[data-exp=date]').classList.toggle('on',!!date);box.querySelector('[data-exp=date]').setAttribute('aria-pressed',String(date));
+    inp.hidden=!date;if(!date){inp.value='';addExp=null;}
+  }
+  function expClick(e){
+    var b=e.target.closest('button[data-exp]');if(!b)return false;
+    var box=b.closest('.u-exp'),a=b.getAttribute('data-exp'),row=b.closest('.u-row'),isAdd=!row;
+    if(isAdd&&(a==='none'||a==='date')){if(a==='none')addChoice(false);else{addChoice(true);box.querySelector('.u-expin').focus();}return true;}
+    if(a==='set'){box.innerHTML=expEditor();box.querySelector('.u-expin').focus();}
+    else if(a==='cancel'){if(isAdd){addExp=null;box.innerHTML='<span>Expires</span>'+expCell(null);}else loadUsers();}
+    else if(a==='clear'){if(isAdd){addExp=null;box.innerHTML='<span>Expires</span>'+expCell(null);}else uAct('/__admin/users/update',{id:row.getAttribute('data-id'),expires:null});}
+    return true;
+  }
+  function expChange(e){
+    var i=e.target;if(!i.classList||!i.classList.contains('u-expin'))return;
+    var v=i.value;if(!validExp(v))return;
+    var box=i.closest('.u-exp'),row=i.closest('.u-row');
+    if(!row){addExp=v;return;}
+    uAct('/__admin/users/update',{id:row.getAttribute('data-id'),expires:v});
+  }
   function fmtExp(v){if(!v)return '';var m=/^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(v);return m?(Number(m[3])+' '+MON[Number(m[2])-1]+' '+m[1]):'';}
   function fmtT(iso){if(!iso)return '-';var d=new Date(iso);if(isNaN(d.getTime()))return '-';return fmtD(d)+', '+p2(d.getHours())+':'+p2(d.getMinutes());}
   function uErr(m){var e=document.getElementById('u-err');e.hidden=!m;e.textContent=m||'';}
@@ -1653,14 +1681,14 @@ button:disabled{opacity:.5;cursor:default}
   function renderUsers(j){
     var box=document.getElementById('u-list');
     if(!j.users.length){box.innerHTML='<p class="empty">No users.</p>';}
-    else box.innerHTML='<div class="u-wrap"><table class="u-table"><thead><tr><th>Name</th><th>Role</th><th>Password</th><th>Last login</th><th>Expires (optional)</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+j.users.map(function(u){
+    else box.innerHTML='<div class="u-wrap"><table class="u-table"><thead><tr><th>Name</th><th>Role</th><th>Password</th><th>Last login</th><th>Expires</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+j.users.map(function(u){
       var opts=['admin','moderator','downloader'].map(function(r){return '<option value="'+r+'"'+(r===u.role?' selected':'')+'>'+r+'</option>';}).join('');
       var pw=u.hasPw?'<span class="u-pw" data-pw>\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022</span><button type="button" class="u-eye" data-u="eye" aria-label="Show password" title="Show password">'+EYE_ON+'</button>':'<span class="u-na">reset to view</span>';
       return '<tr class="u-row" data-id="'+esc(u.id)+'"><td><strong>'+esc(u.name)+'</strong></td>'+
         '<td><select class="u-role">'+opts+'</select></td>'+
         '<td>'+pw+'</td>'+
         '<td>'+fmt(u.lastLogin)+'</td>'+
-        '<td><input type="date" class="u-expd" value="'+esc(u.expires||'')+'" aria-label="Expires (optional)"'+(u.expires?' title="'+esc(fmtExp(u.expires))+'"':'')+'></td>'+
+        '<td><span class="u-exp">'+expCell(u.expires)+'</span></td>'+
         '<td>'+esc(u.status)+'</td>'+
         '<td><div class="u-act"><button class="sheet-btn" data-u="pw">Reset password</button><button class="sheet-btn" data-u="dis" data-dis="'+(u.disabled?'0':'1')+'">'+(u.disabled?'Enable':'Disable')+'</button><button class="sheet-btn reject" data-u="del">Delete</button></div></td></tr>';
     }).join('')+'</tbody></table></div>';
@@ -1670,16 +1698,19 @@ button:disabled{opacity:.5;cursor:default}
   function uAct(path,body){uErr('');return api(path,body).then(function(){loadUsers();return true;}).catch(function(e){uErr(e.message);loadUsers();return false;});}
   document.getElementById('u-add').addEventListener('click',function(){
     var name=document.getElementById('u-name'),pw=document.getElementById('u-pw'),exp=document.getElementById('u-exp'),role=document.getElementById('u-role');
-    var body={name:name.value,password:pw.value,role:role.value};if(exp.value)body.expires=exp.value;
-    uAct('/__admin/users/create',body).then(function(ok){if(ok){name.value='';pw.value='';exp.value='';}});
+    var body={name:name.value,password:pw.value,role:role.value,expires:(!document.querySelector('#u-expbox .u-expin').hidden&&validExp(addExp))?addExp:null};
+    uAct('/__admin/users/create',body).then(function(ok){if(ok){name.value='';pw.value='';addChoice(false);}});
   });
   var ul=document.getElementById('u-list');
   ul.addEventListener('change',function(e){
     var row=e.target.closest('.u-row');if(!row)return;var id=row.getAttribute('data-id');
     if(e.target.classList.contains('u-role'))uAct('/__admin/users/update',{id:id,role:e.target.value});
-    else if(e.target.classList.contains('u-expd'))uAct('/__admin/users/update',{id:id,expires:e.target.value||null});
   });
+  document.getElementById('u-expbox').addEventListener('click',expClick);
+  document.getElementById('u-expbox').addEventListener('change',expChange);
+  ul.addEventListener('change',expChange);
   ul.addEventListener('click',function(e){
+    if(expClick(e))return;
     var b=e.target.closest('button[data-u]');if(!b)return;
     var row=b.closest('.u-row');var id=row.getAttribute('data-id');var a=b.getAttribute('data-u');
     if(a==='eye'){togglePw(b,row);return;}
