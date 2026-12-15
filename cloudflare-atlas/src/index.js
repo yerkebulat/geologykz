@@ -1,7 +1,7 @@
 import { EmailMessage } from "cloudflare:email";
 import { isPaleoPath, filterMaps } from "./catalog.js";
 import { seoRoute, renderSpa, robotsBody, SPA_PATHS } from "./seo.js";
-import { handleObs } from "./observations.js";
+import { handleObs, adminPage } from "./observations.js";
 import { extraKey } from "./downloads.js";
 import { emailRaw } from "./email.js";
 import { getSession, attemptLogin, loadStore, COOKIE as SESSION_COOKIE, MAX_AGE as SESSION_MAX_AGE } from "./users.js";
@@ -145,7 +145,7 @@ function getCookie(req, name) {
 }
 
 function loginPage(msg, status = 401, next = "", rateSeconds = 0) {
-  const safeNext = next === "/__obs/admin" || next === "/__admin" ? next : "";
+  const safeNext = next === "/account" ? next : "";
   const rate = rateSeconds > 0;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Atlas</title>
 <link rel="icon" type="image/png" sizes="48x48" href="/icon-48.png">
@@ -641,7 +641,7 @@ export default {
     const mode = env.SITE_MODE === "atlas" ? "atlas" : "public";
     const isAtlas = mode === "atlas";
     const secret = env.ATLAS_PASSWORD_HASH;
-    const freshAuth = path.startsWith("/__admin") || path.startsWith("/__obs") || path.startsWith("/__auth");
+    const freshAuth = path.startsWith("/__admin") || path.startsWith("/__obs") || path.startsWith("/__auth") || path === "/account" || path === "/login";
     const session = isAtlas
       ? await getSession(request, env, {
           fresh: freshAuth,
@@ -717,7 +717,7 @@ export default {
         headers: {
           ...SECURITY,
           ...NOINDEX,
-          Location: next === "/__obs/admin" || next === "/__admin" ? next : "/",
+          Location: next === "/account" ? next : "/account",
           "Cache-Control": "no-store",
           "Set-Cookie": `${SESSION_COOKIE}=${res.token}; Path=/; Max-Age=${SESSION_MAX_AGE}; HttpOnly; Secure; SameSite=Lax`,
         },
@@ -735,11 +735,33 @@ export default {
         headers: {
           ...SECURITY,
           ...NOINDEX,
-          Location: "/",
+          Location: "/login",
           "Cache-Control": "no-store",
           "Set-Cookie": `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
         },
       });
+    }
+
+    // Old panel page paths move to /account (page only; the /__admin/users API stays).
+    if (path === "/__admin" || path === "/__admin/" || path === "/__obs/admin") {
+      if (!isAtlas) return deny(404, "Not found");
+      if (request.method !== "GET" && request.method !== "HEAD") return deny(405, "Method not allowed");
+      return new Response(null, { status: 301, headers: { ...SECURITY, ...NOINDEX, Location: "/account" + url.search, "Cache-Control": "no-store" } });
+    }
+
+    if (path === "/login") {
+      if (!isAtlas) return deny(404, "Not found");
+      if (request.method !== "GET" && request.method !== "HEAD") return deny(405, "Method not allowed");
+      if (session) return new Response(null, { status: 303, headers: { ...SECURITY, ...NOINDEX, Location: "/account", "Cache-Control": "no-store" } });
+      const r = loginPage("");
+      return new Response(r.body, { status: 200, headers: r.headers });
+    }
+
+    if (path === "/account") {
+      if (!isAtlas) return deny(404, "Not found");
+      if (request.method !== "GET" && request.method !== "HEAD") return deny(405, "Method not allowed");
+      if (!session) return new Response(null, { status: 303, headers: { ...SECURITY, ...NOINDEX, Location: "/login", "Cache-Control": "no-store" } });
+      return adminPage(session);
     }
 
     if (path === "/inbox" || path.startsWith("/inbox/")) {
@@ -865,6 +887,12 @@ export default {
       path === "/apple-touch-icon.png";
 
     if (isAtlas && !session && !isPublicIcon) {
+      if (request.method === "GET" || request.method === "HEAD") {
+        const accept0 = request.headers.get("accept") || "";
+        if (accept0.includes("text/html") || path === "/" || path.endsWith(".html")) {
+          return new Response(null, { status: 303, headers: { ...SECURITY, ...NOINDEX, Location: "/login", "Cache-Control": "no-store" } });
+        }
+      }
       const accept = request.headers.get("accept") || "";
       if (request.method === "GET" && (accept.includes("text/html") || path === "/" || path.endsWith(".html"))) {
         return loginPage("");

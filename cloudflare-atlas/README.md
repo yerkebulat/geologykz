@@ -52,12 +52,12 @@ Each map should show a short source line in the legend. A site note asks rights 
 
 ## Logins and roles
 
-Atlas logins are per person (name and password). Roles: admin, moderator, downloader. Users, their PBKDF2 hashes and the download log live in the R2 bucket under `users/` (never served). Admins manage users in the Users tab of `/__admin`. The old shared password (`ATLAS_PASSWORD_HASH`) still signs in as admin until an admin user turns it off in the Users tab.
+Atlas logins are per person (name and password). Roles: admin, moderator, downloader. Users, their PBKDF2 hashes and the download log live in the R2 bucket under `users/` (never served). The panel is at `/account` for all roles (downloaders see only Downloads) and the sign-in page is at `/login`. Old `/__admin` and `/__obs/admin` page links redirect to `/account` with 301; the `/__admin/users...` API paths are unchanged. Admins manage users in the Users tab of `/account`. The old shared password (`ATLAS_PASSWORD_HASH`) is disabled and no longer signs in.
 
 
 ## Downloads page
 
-`/__admin` Downloads (admin, moderator, downloader) lists files from `GET /__obs/files`, built on each request by `src/downloads.js` from R2 and `atlas/maps.json`. No code change is needed to add a file:
+`/account` Downloads (admin, moderator, downloader) lists files from `GET /__obs/files`, built on each request by `src/downloads.js` from R2 and `atlas/maps.json`. No code change is needed to add a file:
 
 - Raster: upload a `.pmtiles` to `200k/`, `geo/` or `usgs/`. If `atlas/maps.json` references it (`/tiles/...`), it shows in that map's group with its title. Otherwise the `FILE_GROUPS` name patterns place it (`k500-*` in 1:500,000 sheets, `K-41-IV` style in 1:200,000 sheets), else in Other rasters. Offered as GeoTIFF (built in the browser) or PMTiles.
 - Vector: add the `data/*.json(.gz)` layer to `atlas/maps.json`. Offered as GeoJSON.

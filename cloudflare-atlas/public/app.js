@@ -99,7 +99,7 @@
           .then(function (me) {
             if (!me || !me.ok || document.getElementById('admin-btn')) return;
             const admin = document.createElement('a');
-            admin.href = '/__admin';
+            admin.href = '/account';
             admin.id = 'admin-btn';
             admin.textContent = me.name || 'Account';
             admin.title = me.role === 'downloader' ? 'Downloads' : 'Admin panel';

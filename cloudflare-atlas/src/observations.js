@@ -379,7 +379,7 @@ async function upload(request, env, opts) {
     "",
     "Submitted: " + place.at,
     "",
-    "Review and approve: https://atlas.kzgeology.com/__obs/admin",
+    "Review and approve: https://atlas.kzgeology.com/account",
   );
 
   try {
@@ -1710,7 +1710,7 @@ button:disabled{opacity:.5;cursor:default}
 })();
 </script></body></html>`;
 
-function adminPage(session) {
+export function adminPage(session) {
   const role = ["admin", "moderator", "downloader"].includes(session && session.role) ? session.role : "downloader";
   const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const html = ADMIN_HTML.replace('<html lang="en">', '<html lang="en" data-role="' + role + '" data-name="' + esc(session.name) + '">');
@@ -1757,13 +1757,6 @@ export async function handleObs(request, env, ctx, opts) {
   if (path === "/__obs/upload-video") {
     if (method !== "POST") return opts.deny(404, "Not found");
     return uploadVideo(request, env, opts);
-  }
-
-  if (path === "/__obs/admin" || path === "/__admin") {
-    if (!isAtlas) return opts.deny(404, "Not found");
-    if (method !== "GET" && method !== "HEAD") return opts.deny(405, "Method not allowed");
-    if (!session) return opts.loginPage("", 401, path);
-    return adminPage(session);
   }
 
   if (path === "/__admin/users" || path.startsWith("/__admin/users/")) {
