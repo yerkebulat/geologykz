@@ -720,6 +720,7 @@ async function approve(request, env, opts) {
   };
   if (publicVideos.length) feature.properties.videos = publicVideos;
   if (thPath) feature.properties.th = thPath;
+  if (place.edited) feature.properties.edited = place.edited;
   if (tr) {
     const pr = feature.properties;
     if (tr.name_i18n) pr.n_i18n = tr.name_i18n;
@@ -785,6 +786,7 @@ async function listPublished(env) {
       photos: photos.length,
       videos: videos.length,
       first: photos.length ? photos[0].src : "",
+      edited: p.edited || null,
     };
   });
   feats.sort((a, b) => String(a.at || "").localeCompare(String(b.at || "")));
@@ -879,6 +881,165 @@ async function deleteObs(request, env, opts) {
   return jsonRes(200, { ok: true }, headersOut);
 }
 
+
+// ---- admin edit of observations (pending or published) -------------------------
+async function jsonPost(request, opts) {
+  const { jsonRes, headersOut } = opts;
+  const origin = request.headers.get("origin");
+  if (origin) {
+    let oh = "";
+    try {
+      oh = new URL(origin).host;
+    } catch (e) {}
+    if (oh !== new URL(request.url).host) return { res: jsonRes(403, { ok: false, error: "Forbidden" }, headersOut) };
+  }
+  if (!(request.headers.get("content-type") || "").includes("application/json")) {
+    return { res: jsonRes(415, { ok: false, error: "JSON only" }, headersOut) };
+  }
+  try {
+    const text = await request.text();
+    if (text.length > 200000) throw new Error("big");
+    const b = JSON.parse(text);
+    if (!b || typeof b !== "object" || Array.isArray(b)) throw new Error("bad");
+    return { body: b };
+  } catch (e) {
+    return { res: jsonRes(400, { ok: false, error: "Bad request" }, headersOut) };
+  }
+}
+
+function langObj(o) {
+  const out = {};
+  for (const l of LANGS) out[l] = o && o[l] ? String(o[l]) : "";
+  return out;
+}
+
+async function getObs(request, env, opts) {
+  const { jsonRes, headersOut } = opts;
+  const id = String(new URL(request.url).searchParams.get("id") || "").trim();
+  if (!/^[A-Za-z0-9_-]{6,40}$/.test(id)) return jsonRes(400, { ok: false, error: "Bad id" }, headersOut);
+  const place = await readPlace(env, id);
+  if (place) {
+    const vids = (place.videos || []).map((v) => ({ cap: v.cap || "" }));
+    return jsonRes(200, {
+      ok: true,
+      kind: "pending",
+      types: [...OBS_TYPES],
+      langs: LANGS,
+      rec: {
+        id, name: place.name || "", typ: place.typ || "other", person: place.person || "", contact: place.contact || "",
+        lat: place.lat, lon: place.lon, observations: place.observations || "", interpretation: place.interpretation || "",
+        photos: (place.photos || []).map((p) => ({ cap: p.cap || "" })), videos: vids, tr: null,
+      },
+    }, headersOut);
+  }
+  const catalog = await loadCatalog(env);
+  const f = (catalog.features || []).find((x) => x && x.properties && x.properties.id === id);
+  if (!f) return jsonRes(404, { ok: false, error: "Not found" }, headersOut);
+  const p = f.properties;
+  const g = (f.geometry && f.geometry.coordinates) || [0, 0];
+  const capOf = (m) => ({ cap: m.cap || "", cap_i18n: m.cap_i18n ? langObj(m.cap_i18n) : null });
+  return jsonRes(200, {
+    ok: true,
+    kind: "published",
+    types: [...OBS_TYPES],
+    langs: LANGS,
+    rec: {
+      id, name: p.n || "", typ: p.typ || "other", person: p.by || "", contact: null, lat: Number(g[1]), lon: Number(g[0]),
+      observations: p.obs || "", interpretation: p.interp || "",
+      photos: (Array.isArray(p.photos) ? p.photos : []).map(capOf),
+      videos: (Array.isArray(p.videos) ? p.videos : []).map(capOf),
+      tr: { name_i18n: langObj(p.n_i18n), obs_i18n: langObj(p.obs_i18n), interp_i18n: langObj(p.interp_i18n) },
+    },
+  }, headersOut);
+}
+
+async function editObs(request, env, opts) {
+  const { jsonRes, headersOut, session, cleanField } = opts;
+  const parsed = await jsonPost(request, opts);
+  if (parsed.res) return parsed.res;
+  const b = parsed.body;
+  const bad = (msg) => jsonRes(400, { ok: false, error: msg }, headersOut);
+  const id = String(b.id || "").trim();
+  if (!/^[A-Za-z0-9_-]{6,40}$/.test(id)) return bad("Bad id");
+  const name = cleanField(b.name, 120);
+  const typ = String(b.typ || "").trim().toLowerCase();
+  const observations = cleanField(b.observations, 4000);
+  const interpretation = cleanField(b.interpretation, 4000);
+  const person = cleanField(b.person, 80);
+  const contact = cleanField(b.contact, 200);
+  const lat = Number(String(b.lat == null ? "" : b.lat).trim());
+  const lon = Number(String(b.lon == null ? "" : b.lon).trim());
+  if (!name) return bad("Please enter a place name.");
+  if (!OBS_TYPES.has(typ)) return bad("Please choose a valid type.");
+  if (!observations) return bad("Please describe what you see.");
+  if (!person) return bad("Please enter a name.");
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return bad("Please set a valid location.");
+  const caps = (arr, n) => {
+    if (arr == null) return null;
+    if (!Array.isArray(arr) || arr.length !== n) return false;
+    return arr.map((c) => sanitizeCaption(c));
+  };
+  const stamp = { at: new Date().toISOString(), by: String(session.name || "").slice(0, 80) };
+
+  const place = await readPlace(env, id);
+  if (place) {
+    const pc = caps(b.photoCaps, (place.photos || []).length);
+    const vc = caps(b.videoCaps, (place.videos || []).length);
+    if (pc === false || vc === false) return bad("Bad captions");
+    Object.assign(place, { name, typ, observations, interpretation, person, contact, lat, lon, edited: stamp });
+    if (pc) place.photos.forEach((p, i) => { if (pc[i]) p.cap = pc[i]; else delete p.cap; });
+    if (vc) {
+      place.videos.forEach((v, i) => { if (vc[i]) v.cap = vc[i]; else delete v.cap; });
+      place.vcaps = Array.isArray(place.vcaps) ? place.vcaps : [];
+      place.videos.forEach((v, i) => { place.vcaps[Number.isFinite(Number(v.n)) ? Number(v.n) : i] = vc[i] || ""; });
+    }
+    await env.TILES.put(PENDING_PREFIX + id + "/place.json", JSON.stringify(place, null, 2), { httpMetadata: { contentType: "application/json" } });
+    return jsonRes(200, { ok: true, kind: "pending" }, headersOut);
+  }
+
+  const catalog = await loadCatalog(env);
+  const f = (catalog.features || []).find((x) => x && x.properties && x.properties.id === id);
+  if (!f) return jsonRes(404, { ok: false, error: "Not found" }, headersOut);
+  const pr = f.properties;
+  const photos = Array.isArray(pr.photos) ? pr.photos : [];
+  const videos = Array.isArray(pr.videos) ? pr.videos : [];
+  const pc = caps(b.photoCaps, photos.length);
+  const vc = caps(b.videoCaps, videos.length);
+  if (pc === false || vc === false) return bad("Bad captions");
+  pr.n = name;
+  pr.typ = typ;
+  pr.c = OBS_COLORS[typ] || "#1A1A1A";
+  pr.by = person;
+  pr.obs = observations;
+  pr.interp = interpretation;
+  f.geometry = { type: "Point", coordinates: [lon, lat] };
+  const applyCaps = (list, arr, trArr) => {
+    list.forEach((m, i) => {
+      if (arr) { if (arr[i]) m.cap = arr[i]; else { delete m.cap; delete m.cap_i18n; } }
+      if (trArr && m.cap) {
+        const t = cleanI18n(trArr[i], 200);
+        if (t) m.cap_i18n = t; else delete m.cap_i18n;
+      }
+    });
+  };
+  const tr = b.tr && typeof b.tr === "object" ? b.tr : null;
+  applyCaps(photos, pc, tr && Array.isArray(tr.photo_cap_i18n) && tr.photo_cap_i18n.length === photos.length ? tr.photo_cap_i18n : null);
+  applyCaps(videos, vc, tr && Array.isArray(tr.video_cap_i18n) && tr.video_cap_i18n.length === videos.length ? tr.video_cap_i18n : null);
+  if (tr) {
+    const setI = (key, val, max, keep) => {
+      const c = keep ? cleanI18n(val, max) : null;
+      if (c) pr[key] = c; else delete pr[key];
+    };
+    setI("n_i18n", tr.name_i18n, 200, true);
+    setI("obs_i18n", tr.obs_i18n, 6000, true);
+    setI("interp_i18n", tr.interp_i18n, 6000, !!interpretation);
+  }
+  if (!interpretation) delete pr.interp_i18n;
+  pr.edited = stamp;
+  await env.TILES.put(PUBLIC_CATALOG, JSON.stringify(catalog, null, 2), { httpMetadata: { contentType: "application/json" } });
+  return jsonRes(200, { ok: true, kind: "published" }, headersOut);
+}
+
 const ADMIN_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
@@ -952,6 +1113,12 @@ button:disabled{opacity:.5;cursor:default}
 .u-lbl{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#57534e}
 .u-act{display:flex;gap:6px;flex-wrap:wrap}
 .u-sw{display:flex;align-items:center;gap:8px;margin:0 0 18px;font-size:13px}
+.dl-grp{margin:0 0 10px}.dl-grp>summary{cursor:pointer;font-size:14px;font-weight:600;padding:8px 2px}.dl-n{color:#78716c;font-weight:400;font-size:12px;margin-left:6px}
+.dl-c{width:28px}.dl-f{font-family:JetBrains Mono,monospace;font-size:12px}.dl-s{text-align:right}
+.edit-form{flex:1 1 100%;margin:12px 0 0;border-top:1px solid #e7e5e4;padding-top:10px}
+.ef{display:block;margin:8px 0}.ef input,.ef textarea,.ef select{width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:6px 8px;border:1px solid #e7e5e4;border-radius:8px;background:#fff}
+.ef-row{display:flex;gap:8px;flex-wrap:wrap}.ef-row .ef{flex:1;min-width:120px}
+.edit-form details{margin:10px 0}.edit-form summary{cursor:pointer;font-size:13px}
 .dl-sec{margin:0 0 24px}
 .dl-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
 .dl-tools input[type=text]{flex:1;min-width:160px;padding:8px 10px;border:1px solid #e7e5e4;border-radius:9px;font:inherit}
@@ -978,14 +1145,11 @@ button:disabled{opacity:.5;cursor:default}
 <div id="pub"><p class="empty">Loading...</p></div>
 </div>
 <div id="tab-dl" hidden>
-<div class="dl-res"><label>Resolution <select id="dl-res"><option value="full">Full (max zoom)</option><option value="half">Half (max zoom - 1)</option></select></label></div>
-<section class="dl-sec"><h2 class="sec">1:200,000 sheets</h2>
-<div class="dl-tools"><input type="text" id="dl-filter" placeholder="Filter by sheet code" autocomplete="off" spellcheck="false"><button type="button" data-dl="selall">Select all</button><button type="button" data-dl="clear">Clear</button><button type="button" class="primary" data-dl="tif">Download selected as .tif</button></div>
+<div class="dl-tools"><input type="text" id="dl-filter" placeholder="Search by name, file or format" autocomplete="off" spellcheck="false"><label class="u-lbl">Resolution <select id="dl-res"><option value="full">Full (max zoom)</option><option value="half">Half (max zoom - 1)</option></select></label><span class="u-na" id="dl-count"></span></div>
+<div class="dl-tools"><button type="button" data-dl="selall">Select shown</button><button type="button" data-dl="clear">Clear</button><button type="button" class="primary" data-dl="tif">Download selected as .tif</button></div>
 <div class="dl-progress" id="dl-progress" hidden><div class="dl-bar"><div class="dl-bar-fill" id="dl-bar-fill"></div></div><span id="dl-progress-text"></span></div>
 <div class="err" id="dl-msg" hidden></div>
-<div id="dl-sheets"><p class="empty">Loading...</p></div>
-</section>
-<section class="dl-sec"><h2 class="sec">Map layers</h2><div id="dl-layers"><p class="empty">Loading...</p></div></section>
+<div id="dl-list"><p class="empty">Loading...</p></div>
 </div>
 <div id="tab-users" hidden>
 <h2 class="sec">Add user</h2>
@@ -1021,7 +1185,7 @@ button:disabled{opacity:.5;cursor:default}
         var missing=((p.videos||[]).length<vexp)?'<div class="err">Missing video</div>':'';
         return '<div class="place" data-id="'+esc(p.id)+'" data-photos="'+esc(String((p.photos||[]).length))+'">'+
           '<h2><span class="sw" style="background:#6a6864"></span>'+esc(p.name)+'</h2>'+
-          '<p class="meta">'+esc(p.typ)+' &middot; '+esc(p.person)+' &middot; '+esc(p.at)+' &middot; '+Number(p.lat).toFixed(5)+', '+Number(p.lon).toFixed(5)+'</p>'+
+          '<p class="meta">'+esc(p.typ)+' &middot; '+esc(p.person)+' &middot; '+esc(p.at)+' &middot; '+Number(p.lat).toFixed(5)+', '+Number(p.lon).toFixed(5)+editedNote(p.edited)+'</p>'+
           '<div class="field"><div class="label">Observations</div><div class="body">'+esc(p.observations)+'</div></div>'+
           (p.interpretation?'<div class="field"><div class="label">Interpretation</div><div class="body interp">'+esc(p.interpretation)+'</div></div>':'')+
           (p.contact?'<div class="field"><div class="label">Contact</div><div class="body">'+esc(p.contact)+'</div></div>':'')+
@@ -1029,7 +1193,7 @@ button:disabled{opacity:.5;cursor:default}
           (videos?'<div class="videos">'+videos+'</div>':'')+
           missing+
           '<div class="tr" hidden></div>'+
-          '<div class="actions"><button data-act="translate">Translate</button><button class="approve" data-act="approve">Approve</button><button class="reject" data-act="reject">Reject</button></div>'+
+          '<div class="actions">'+(ROLE==='admin'?'<button data-act="edit">Edit</button>':'')+'<button data-act="translate">Translate</button><button class="approve" data-act="approve">Approve</button><button class="reject" data-act="reject">Reject</button></div>'+
           '<p class="err" hidden></p>'+
         '</div>';
       }).join('');
@@ -1090,6 +1254,7 @@ button:disabled{opacity:.5;cursor:default}
     var b=e.target.closest('button[data-act]');if(!b)return;
     var place=b.closest('.place');var errEl=place.querySelector('.err');
     var a=b.getAttribute('data-act'),id=place.getAttribute('data-id');
+    if(a==='edit'){openEdit(id,place);return;}
     if(a==='translate'){doTranslate(id,b,errEl,place);return;}
     act(id,a,b,errEl,a==='approve'?readTr(place):null);
   });
@@ -1154,6 +1319,65 @@ button:disabled{opacity:.5;cursor:default}
   lbStage.addEventListener('wheel',function(e){e.preventDefault();var f=e.deltaY<0?1.1:1/1.1;var ns=Math.min(6,Math.max(1,lbScale*f));if(ns!==lbScale){lbScale=ns;lbApply();}},{passive:false});
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!lb.hidden){lbClose();}});
 
+  // ---- admin edit ---------------------------------------------------------
+  function fi(label,k,val,type,extra){return '<label class="ef"><span class="label">'+label+'</span><input type="'+(type||'text')+'" data-k="'+k+'" value="'+esc(val)+'"'+(extra||'')+'></label>';}
+  function fa(label,k,val,rows){return '<label class="ef"><span class="label">'+label+'</span><textarea rows="'+rows+'" data-k="'+k+'">'+esc(val)+'</textarea></label>';}
+  function openEdit(id,host){
+    var ex=host.querySelector('.edit-form');
+    if(ex){ex.remove();return;}
+    fetch('/__obs/get?id='+encodeURIComponent(id),{credentials:'same-origin'}).then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(!r.ok||!j.ok)throw new Error((j&&j.error)||('Error '+r.status));return j;});}).then(function(j){
+      var rec=j.rec,pend=j.kind==='pending',h='<div class="edit-form" data-id="'+esc(id)+'" data-kind="'+j.kind+'">';
+      h+=fi('Name','name',rec.name,'text',' maxlength="120"');
+      h+='<div class="ef-row"><label class="ef"><span class="label">Type</span><select data-k="typ">'+j.types.map(function(t){return '<option value="'+t+'"'+(t===rec.typ?' selected':'')+'>'+t+'</option>';}).join('')+'</select></label>'+fi('Submitted by','person',rec.person,'text',' maxlength="80"')+(pend?fi('Contact','contact',rec.contact,'text',' maxlength="200"'):'')+'</div>';
+      h+='<div class="ef-row">'+fi('Latitude','lat',rec.lat,'text')+fi('Longitude','lon',rec.lon,'text')+'</div>';
+      h+=fa('Observations','observations',rec.observations,5)+fa('Interpretation','interpretation',rec.interpretation,3);
+      rec.photos.forEach(function(p,i){h+=fi('Photo '+(i+1)+' caption','pc',p.cap,'text',' data-i="'+i+'" maxlength="200"');});
+      rec.videos.forEach(function(p,i){h+=fi('Video '+(i+1)+' caption','vc',p.cap,'text',' data-i="'+i+'" maxlength="200"');});
+      if(!pend&&rec.tr){
+        h+='<details><summary>Translations</summary>';
+        j.langs.forEach(function(l){
+          h+='<div class="tr"><div class="label">'+l+'</div>'+
+            '<label class="ef"><span class="label">Name</span><input type="text" data-t="name_i18n" data-l="'+l+'" value="'+esc(rec.tr.name_i18n[l])+'"></label>'+
+            '<label class="ef"><span class="label">Observations</span><textarea rows="4" data-t="obs_i18n" data-l="'+l+'">'+esc(rec.tr.obs_i18n[l])+'</textarea></label>'+
+            '<label class="ef"><span class="label">Interpretation</span><textarea rows="3" data-t="interp_i18n" data-l="'+l+'">'+esc(rec.tr.interp_i18n[l])+'</textarea></label>';
+          rec.photos.forEach(function(p,i){if(p.cap)h+='<label class="ef"><span class="label">Photo '+(i+1)+' caption</span><input type="text" data-t="pcap" data-i="'+i+'" data-l="'+l+'" value="'+esc(p.cap_i18n&&p.cap_i18n[l])+'"></label>';});
+          rec.videos.forEach(function(p,i){if(p.cap)h+='<label class="ef"><span class="label">Video '+(i+1)+' caption</span><input type="text" data-t="vcap" data-i="'+i+'" data-l="'+l+'" value="'+esc(p.cap_i18n&&p.cap_i18n[l])+'"></label>';});
+          h+='</div>';
+        });
+        h+='</details>';
+      }
+      h+='<div class="actions"><button type="button" class="approve" data-ef="save">Save</button><button type="button" data-ef="cancel">Cancel</button></div><p class="err" data-ef-err hidden></p></div>';
+      host.insertAdjacentHTML('beforeend',h);
+    }).catch(function(e){var er=host.querySelector('.err');if(er){er.hidden=false;er.textContent=e.message;}});
+  }
+  function saveEdit(form,btn){
+    var err=form.querySelector('[data-ef-err]');err.hidden=true;
+    function v(k){var el=form.querySelector('[data-k="'+k+'"]');return el?el.value:'';}
+    function arr(k){var o=[];form.querySelectorAll('[data-k="'+k+'"]').forEach(function(el){o[Number(el.getAttribute('data-i'))]=el.value;});return o;}
+    var body={id:form.getAttribute('data-id'),name:v('name'),typ:v('typ'),person:v('person'),contact:v('contact'),lat:v('lat'),lon:v('lon'),observations:v('observations'),interpretation:v('interpretation'),photoCaps:arr('pc'),videoCaps:arr('vc')};
+    if(form.getAttribute('data-kind')==='published'){
+      var tr={name_i18n:{},obs_i18n:{},interp_i18n:{},photo_cap_i18n:body.photoCaps.map(function(){return {};}),video_cap_i18n:body.videoCaps.map(function(){return {};})};
+      form.querySelectorAll('[data-t]').forEach(function(el){
+        var t=el.getAttribute('data-t'),l=el.getAttribute('data-l'),i=el.getAttribute('data-i');
+        if(t==='pcap')tr.photo_cap_i18n[Number(i)][l]=el.value;else if(t==='vcap')tr.video_cap_i18n[Number(i)][l]=el.value;else tr[t][l]=el.value;
+      });
+      body.tr=tr;
+    }
+    btn.disabled=true;
+    fetch('/__obs/edit',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+      .then(function(r){return r.json().catch(function(){return {error:'Server error'};}).then(function(j){return {ok:r.ok,status:r.status,j:j};});})
+      .then(function(res){
+        if(res.ok&&res.j&&res.j.ok){load();loadPub();return;}
+        err.hidden=false;err.textContent=(res.j&&res.j.error)||('Failed ('+res.status+')');btn.disabled=false;
+      }).catch(function(e){err.hidden=false;err.textContent='Failed: '+(e&&e.message||'network');btn.disabled=false;});
+  }
+  document.addEventListener('click',function(e){
+    var b=e.target.closest('button[data-ef]');if(!b)return;
+    var form=b.closest('.edit-form');if(!form)return;
+    if(b.getAttribute('data-ef')==='cancel')form.remove();else saveEdit(form,b);
+  });
+  function editedNote(x){return x&&x.at?' &middot; edited '+fmt(x.at)+(x.by?' by '+esc(x.by):''):'';}
+
   // ---- tabs ---------------------------------------------------------------
   var tabs=document.querySelectorAll('.tab');
   function setTab(name){
@@ -1176,8 +1400,8 @@ button:disabled{opacity:.5;cursor:default}
         var thumb=p.first?'<img class="pub-thumb" src="'+esc(p.first)+'" alt="">':'';
         return '<div class="pub-row" data-id="'+esc(p.id)+'">'+thumb+
           '<div class="pub-info"><div class="pub-name">'+esc(p.n)+'</div>'+
-          '<div class="pub-meta">'+esc(p.typ)+' &middot; '+esc(p.by)+' &middot; '+esc(p.at)+' &middot; '+p.photos+' photos &middot; '+p.videos+' videos</div></div>'+
-          (ROLE==='admin'?'<div class="actions"><button data-pub="unpublish">Unpublish</button><button class="reject" data-pub="delete">Delete</button></div>':'')+
+          '<div class="pub-meta">'+esc(p.typ)+' &middot; '+esc(p.by)+' &middot; '+esc(p.at)+' &middot; '+p.photos+' photos &middot; '+p.videos+' videos'+editedNote(p.edited)+'</div></div>'+
+          (ROLE==='admin'?'<div class="actions"><button data-pub="edit">Edit</button><button data-pub="unpublish">Unpublish</button><button class="reject" data-pub="delete">Delete</button></div>':'')+
           '<p class="err" hidden></p></div>';
       }).join('');
     }).catch(function(){pub.innerHTML='<p class="err">Could not load published places.</p>';});
@@ -1186,6 +1410,7 @@ button:disabled{opacity:.5;cursor:default}
     var b=e.target.closest('button[data-pub]');if(!b)return;
     var row=b.closest('.pub-row');var id=row.getAttribute('data-id');var errEl=row.querySelector('.err');
     var a=b.getAttribute('data-pub');
+    if(a==='edit'){openEdit(id,row);return;}
     var label=a==='unpublish'?'Unpublish':'Delete';
     if(!confirm(label+' this place?'))return;
     b.disabled=true;errEl.hidden=true;
@@ -1198,17 +1423,54 @@ button:disabled{opacity:.5;cursor:default}
   });
 
   // ---- downloads ----------------------------------------------------------
-  var dlLoaded=false,sheets=[];
+  var dlLoaded=false,dlGroups=[],dlSel={},dlOpen={};
+  var DOCS=[['Notes (English)','Notes_engl.pdf',133296],['Notes (Russian)','Notes_rus.pdf',224221],['Title page','TITLE.pdf',1273978],['Contents','CONTENT.pdf',62704]];
+  function human(n){n=Number(n)||0;if(n<100)return '-';if(n<1024*1024)return Math.round(n/1024)+' KB';if(n<1024*1024*1024)return (n/1048576).toFixed(1)+' MB';return (n/1073741824).toFixed(2)+' GB';}
+  function getJson(u){return fetch(u,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
+  function cleanUrl(u){u=String(u||'');u=u.split('#')[0];return u.charAt(0)==='/'?u:'/'+u;}
+  function fileOf(u){return String(u).split('?')[0].split('/').pop()||'download';}
+  function sheetGroup(title,data){
+    var items=((data&&data.sheets)||[]).map(function(s){
+      var u=cleanUrl(s.url||('/tiles/200k/'+s.id+'.pmtiles'));
+      return {name:String(s.id),file:fileOf(u),format:'PMTiles',bytes:s.bytes,url:u,tif:true,id:String(s.id)};
+    });
+    return {title:title,items:items};
+  }
+  function layerGroup(g){
+    var items=[];
+    (g.maps||[]).forEach(function(m){
+      var title=m.title||m.name||m.id||'';
+      var files=Array.isArray(m.files)&&m.files.length?m.files.map(function(p){return p.file;}):[m.file];
+      files.forEach(function(f,i){
+        var u=cleanUrl(f),base=fileOf(u).replace(/[.]gz$/,'');
+        if(/[.]pmtiles$/i.test(u)){
+          items.push({name:title,file:base,format:'PMTiles',bytes:m.size,url:u,tif:true,id:base.replace(/[.]pmtiles$/i,'')});
+        }else if(/[.](geojson|json)$/i.test(base)){
+          var ext=/[.]geojson$/i.test(base)?'geojson':'json';
+          items.push({name:title,file:base.replace(/[.](geojson|json)$/i,'')+'.'+ext,format:m.kind?'GeoJSON':'JSON',bytes:files.length>1?0:m.size,url:u,raw:true,gunzip:/[.]gz$/i.test(u)});
+        }
+      });
+    });
+    return {title:g.title||g.name||'Other',items:items};
+  }
+  function buildDl(maps,g2,g5){
+    var gs=(maps&&maps.groups||[]).map(layerGroup).filter(function(g){return g.items.length;});
+    var out=[];
+    if(gs.length)out.push(gs.shift());
+    var s2=sheetGroup('1:200,000 sheets',g2),s5=sheetGroup('1:500,000 sheets',g5);
+    if(s2.items.length)out.push(s2);
+    if(s5.items.length)out.push(s5);
+    gs.forEach(function(g){out.push(g);});
+    out.push({title:'Documents',items:DOCS.map(function(d){return {name:d[0],file:d[1],format:'PDF',bytes:d[2],url:'/docs/'+d[1],raw:true};})});
+    dlGroups=out;
+  }
   function loadDl(){
-    if(dlLoaded)return;dlLoaded=true;
-    fetch('/data/geo200-pilot/sheets.json',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(j){
-      sheets=(j&&Array.isArray(j.sheets)?j.sheets:[]).map(function(s){return {id:s.id,url:String(s.url||'/tiles/200k/'+s.id+'.pmtiles')};});
-      renderSheets();
-    }).catch(function(){document.getElementById('dl-sheets').innerHTML='<p class="err">Could not load sheets.</p>';});
-    fetch('/maps.json',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(cfg){renderLayers(cfg);}).catch(function(){document.getElementById('dl-layers').innerHTML='<p class="err">Could not load layers.</p>';});
+    if(dlLoaded)return;dlLoaded=true;dlOpen[0]=true;
+    Promise.all([getJson('/maps.json'),getJson('/data/geo200-pilot/sheets.json').catch(function(){return null;}),getJson('/data/geo500/sheets.json').catch(function(){return null;})])
+      .then(function(r){buildDl(r[0],r[1],r[2]);renderDl();})
+      .catch(function(){document.getElementById('dl-list').innerHTML='<p class="err">Could not load the file list.</p>';});
   }
   function halfRes(){return document.getElementById('dl-res').value==='half';}
-  function baseName(u){u=String(u||'').split('?')[0].split('#')[0];return u.split('/').pop()||'download';}
   function setProgress(text,pct){
     var p=document.getElementById('dl-progress'),f=document.getElementById('dl-bar-fill'),t=document.getElementById('dl-progress-text');
     if(!text){p.hidden=true;f.style.width='0';t.textContent='';return;}
@@ -1232,7 +1494,7 @@ button:disabled{opacity:.5;cursor:default}
     return Promise.resolve(new Blob([buf]));
   }
   function logDl(item,kind){try{fetch('/__obs/dl-log',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({item:item,kind:kind})}).catch(function(){});}catch(e){}}
-  function kindOf(n){var m=/\\.([a-z]+)$/i.exec(String(n||''));var e=m?m[1].toLowerCase():'';return (e==='tif'||e==='pmtiles'||e==='geojson'||e==='json')?e:'other';}
+  function kindOf(n){var m=/[.]([a-z]+)$/i.exec(String(n||''));var e=m?m[1].toLowerCase():'';return (e==='tif'||e==='pmtiles'||e==='geojson'||e==='json')?e:'other';}
   function rawDownload(url,name,gunzip){
     logDl(name,kindOf(name));
     fetch(url,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();})
@@ -1256,31 +1518,57 @@ button:disabled{opacity:.5;cursor:default}
       .then(function(blob){saveBlob(blob,id+'.tif');setProgress('');showMsg('');})
       .catch(function(e){showMsg('Failed: '+id+' ('+(e&&e.message||'error')+')');setProgress('');});
   }
-  function renderSheets(){
-    var box=document.getElementById('dl-sheets');
+  function renderDl(){
+    var box=document.getElementById('dl-list');
     var q=String(document.getElementById('dl-filter').value||'').trim().toLowerCase();
-    var list=sheets.filter(function(s){return !q||String(s.id||'').toLowerCase().indexOf(q)>=0;});
-    if(!list.length){box.innerHTML='<p class="empty">No sheets.</p>';return;}
-    box.innerHTML=list.map(function(s){
-      var u=s.url&&s.url.charAt(0)==='/'?s.url:'/'+s.url;
-      return '<label class="sheet-row"><input type="checkbox" class="sheet-check" value="'+esc(s.id)+'" data-url="'+esc(u)+'">'+
-        '<span class="sheet-code">'+esc(s.id)+'</span>'+
-        '<button type="button" class="sheet-btn" data-sheet-tif data-id="'+esc(s.id)+'" data-url="'+esc(u)+'">.tif</button>'+
-        '<button type="button" class="sheet-btn" data-sheet-raw data-id="'+esc(s.id)+'" data-url="'+esc(u)+'">.pmtiles</button></label>';
-    }).join('');
+    var shown=0,total=0,html='';
+    dlGroups.forEach(function(g,gi){
+      total+=g.items.length;
+      var list=g.items.filter(function(it){return !q||(g.title+' '+it.name+' '+it.file+' '+it.format).toLowerCase().indexOf(q)>=0;});
+      if(!list.length)return;
+      shown+=list.length;
+      var open=q?true:!!dlOpen[gi];
+      var rows=open?list.map(function(it){
+        var ix=g.items.indexOf(it);
+        var chk=it.tif?'<input type="checkbox" class="dl-chk" data-g="'+gi+'" data-i="'+ix+'"'+(dlSel[it.url]?' checked':'')+'>':'';
+        var btns=(it.tif?'<button type="button" class="sheet-btn" data-dlx="tif" data-g="'+gi+'" data-i="'+ix+'">.tif</button><button type="button" class="sheet-btn" data-dlx="raw" data-g="'+gi+'" data-i="'+ix+'">.pmtiles</button>':'<button type="button" class="sheet-btn" data-dlx="raw" data-g="'+gi+'" data-i="'+ix+'">Download</button>');
+        return '<tr><td class="dl-c">'+chk+'</td><td>'+esc(it.name)+'</td><td class="dl-f">'+esc(it.file)+'</td><td>'+esc(it.format)+'</td><td class="dl-s">'+human(it.bytes)+'</td><td><div class="u-act">'+btns+'</div></td></tr>';
+      }).join(''):'';
+      html+='<details class="dl-grp" data-g="'+gi+'"'+(open?' open':'')+'><summary>'+esc(g.title)+' <span class="dl-n">'+list.length+'</span></summary>'+
+        (open?'<div class="u-wrap"><table class="u-table"><thead><tr><th></th><th>Name</th><th>File</th><th>Format</th><th>Size</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>':'')+'</details>';
+    });
+    box.innerHTML=html||'<p class="empty">No files.</p>';
+    document.getElementById('dl-count').textContent=shown+' of '+total+' files';
   }
-  document.getElementById('dl-filter').addEventListener('input',renderSheets);
+  document.getElementById('dl-filter').addEventListener('input',renderDl);
+  var dlBox=document.getElementById('dl-list');
+  dlBox.addEventListener('toggle',function(e){
+    var d=e.target;if(!d||!d.classList||!d.classList.contains('dl-grp'))return;
+    var gi=d.getAttribute('data-g');
+    if(document.getElementById('dl-filter').value.trim())return;
+    if(d.open!==!!dlOpen[gi]){dlOpen[gi]=d.open;renderDl();}
+  },true);
+  dlBox.addEventListener('change',function(e){
+    var c=e.target.closest('.dl-chk');if(!c)return;
+    var it=dlGroups[Number(c.getAttribute('data-g'))].items[Number(c.getAttribute('data-i'))];
+    if(c.checked)dlSel[it.url]=it;else delete dlSel[it.url];
+  });
+  dlBox.addEventListener('click',function(e){
+    var b=e.target.closest('button[data-dlx]');if(!b)return;
+    var it=dlGroups[Number(b.getAttribute('data-g'))].items[Number(b.getAttribute('data-i'))];
+    if(b.getAttribute('data-dlx')==='tif')convertOne(it.id,it.url);
+    else rawDownload(it.url,it.file,!!it.gunzip);
+  });
   function downloadSelectedTif(){
-    var sel=[];
-    document.querySelectorAll('.sheet-check:checked').forEach(function(c){sel.push({id:c.value,url:c.getAttribute('data-url')});});
-    if(!sel.length){showMsg('Select at least one sheet.');return;}
+    var sel=Object.keys(dlSel).map(function(k){return dlSel[k];});
+    if(!sel.length){showMsg('Select at least one file.');return;}
     showMsg('');var i=0;
     function runNext(){
       if(i>=sel.length){setProgress('');return;}
       var s=sel[i];
       logDl(s.id+'.tif','tif');
-      setProgress('Sheet '+(i+1)+' of '+sel.length+' ('+s.id+'): 0%',0);
-      convertPmtiles(s.url,function(pct){setProgress('Sheet '+(i+1)+' of '+sel.length+' ('+s.id+'): '+pct+'%',pct);})
+      setProgress('File '+(i+1)+' of '+sel.length+' ('+s.id+'): 0%',0);
+      convertPmtiles(s.url,function(pct){setProgress('File '+(i+1)+' of '+sel.length+' ('+s.id+'): '+pct+'%',pct);})
         .then(function(blob){saveBlob(blob,s.id+'.tif');i++;runNext();})
         .catch(function(e){showMsg('Failed: '+s.id+' ('+(e&&e.message||'error')+')');i++;runNext();});
     }
@@ -1289,40 +1577,9 @@ button:disabled{opacity:.5;cursor:default}
   document.querySelector('.dl-tools').addEventListener('click',function(e){
     var b=e.target.closest('button[data-dl]');if(!b)return;
     var a=b.getAttribute('data-dl');
-    if(a==='selall'){document.querySelectorAll('.sheet-check').forEach(function(c){c.checked=true;});}
-    else if(a==='clear'){document.querySelectorAll('.sheet-check').forEach(function(c){c.checked=false;});}
+    if(a==='selall'){document.querySelectorAll('.dl-chk').forEach(function(c){c.checked=true;var it=dlGroups[Number(c.getAttribute('data-g'))].items[Number(c.getAttribute('data-i'))];dlSel[it.url]=it;});}
+    else if(a==='clear'){dlSel={};document.querySelectorAll('.dl-chk').forEach(function(c){c.checked=false;});}
     else if(a==='tif'){downloadSelectedTif();}
-  });
-  function renderLayers(cfg){
-    var rows=[];
-    (cfg.groups||[]).forEach(function(g){
-      (g.maps||[]).forEach(function(m){
-        var title=m.title||m.name||m.id||'';
-        var files=Array.isArray(m.files)&&m.files.length?m.files.map(function(p){return p.file;}):[m.file];
-        var btns=[];
-        files.forEach(function(f){
-          f=String(f||'');var u=f.charAt(0)==='/'?f:'/'+f;
-          var base=baseName(u).replace(/\.gz$/,'');
-          if(/\.pmtiles$/i.test(u)){
-            var bid=base.replace(/\.pmtiles$/i,'');
-            btns.push('<button type="button" class="sheet-btn" data-convert data-url="'+esc(u)+'" data-id="'+esc(bid)+'">.tif</button>');
-            btns.push('<button type="button" class="sheet-btn" data-raw data-url="'+esc(u)+'" data-name="'+esc(base)+'">.pmtiles</button>');
-          } else if(/\.(geojson|json)$/i.test(u)){
-            var ext=/\.geojson$/i.test(u)?'geojson':'json';
-            btns.push('<button type="button" class="sheet-btn" data-raw data-gunzip="1" data-url="'+esc(u)+'" data-name="'+esc(base+'.'+ext)+'">.'+ext+'</button>');
-          }
-        });
-        if(!btns.length)return;
-        rows.push('<div class="layer-row"><div class="layer-name">'+esc(title)+'</div><div class="layer-btns">'+btns.join('')+'</div></div>');
-      });
-    });
-    document.getElementById('dl-layers').innerHTML=rows.length?rows.join(''):'<p class="empty">No layers.</p>';
-  }
-  document.addEventListener('click',function(e){
-    var st=e.target.closest('[data-sheet-tif]');if(st){convertOne(st.getAttribute('data-id'),st.getAttribute('data-url'));return;}
-    var sr=e.target.closest('[data-sheet-raw]');if(sr){rawDownload(sr.getAttribute('data-url'),sr.getAttribute('data-id')+'.pmtiles',false);return;}
-    var cv=e.target.closest('[data-convert]');if(cv){convertOne(cv.getAttribute('data-id'),cv.getAttribute('data-url'));return;}
-    var rw=e.target.closest('[data-raw]');if(rw){rawDownload(rw.getAttribute('data-url'),rw.getAttribute('data-name'),rw.getAttribute('data-gunzip')==='1');return;}
   });
 
   // ---- users (admin) ------------------------------------------------------
@@ -1392,6 +1649,9 @@ button:disabled{opacity:.5;cursor:default}
   if(ROLE==='downloader'){
     document.querySelector('.tab[data-tab="obs"]').hidden=true;
     document.getElementById('tab-obs').hidden=true;
+    document.querySelector('.tabs').hidden=true;
+    document.querySelector('h1').textContent='Downloads';
+    document.title='Downloads';
     setTab('dl');
   }else{
     load();
@@ -1479,6 +1739,8 @@ export async function handleObs(request, env, ctx, opts) {
     "/__obs/approve": [["POST"], MOD_ROLES, () => approve(request, env, opts)],
     "/__obs/translate": [["POST"], MOD_ROLES, () => translateEndpoint(request, env, opts)],
     "/__obs/reject": [["POST"], MOD_ROLES, () => reject(request, env, opts)],
+    "/__obs/get": [["GET"], ["admin"], () => getObs(request, env, opts)],
+    "/__obs/edit": [["POST"], ["admin"], () => editObs(request, env, opts)],
     "/__obs/unpublish": [["POST"], ["admin"], () => unpublish(request, env, opts)],
     "/__obs/delete": [["POST"], ["admin"], () => deleteObs(request, env, opts)],
   };

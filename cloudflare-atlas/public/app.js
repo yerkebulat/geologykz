@@ -94,12 +94,20 @@
       if (sub) sub.textContent = t('sub.maps');
       const bar = document.querySelector('.topbar');
       if (SITE.mode === 'atlas' && bar && !document.getElementById('admin-btn')) {
-        const admin = document.createElement('a');
-        admin.href = '/__admin';
-        admin.id = 'admin-btn';
-        admin.textContent = 'Admin';
-        if (logout && logout.parentNode) logout.parentNode.insertBefore(admin, logout);
-        else bar.appendChild(admin);
+        fetch('/__auth/me', { credentials: 'same-origin', cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (me) {
+            if (!me || !me.ok || document.getElementById('admin-btn')) return;
+            const admin = document.createElement('a');
+            admin.href = '/__admin';
+            admin.id = 'admin-btn';
+            admin.textContent = me.name || 'Account';
+            admin.title = me.role === 'downloader' ? 'Downloads' : 'Admin panel';
+            const lo = document.getElementById('logout-btn') || document.querySelector('a[href="/__auth/logout"]');
+            if (lo && lo.parentNode) lo.parentNode.insertBefore(admin, lo);
+            else bar.appendChild(admin);
+          })
+          .catch(function () {});
       }
     }
   }
