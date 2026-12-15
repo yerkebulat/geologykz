@@ -940,11 +940,18 @@ button:disabled{opacity:.5;cursor:default}
 .who{font-size:12px;color:#78716c;margin:-10px 0 14px}.who a{color:#78716c;margin-left:8px}
 .u-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 18px}
 .u-form input,.u-form select,.u-row select,.u-row input[type=date]{padding:7px 10px;border:1px solid #e7e5e4;border-radius:9px;font:inherit;font-size:13px;background:#fff}
-.u-row{background:#fff;border:1px solid #e7e5e4;border-radius:12px;padding:10px 14px;margin:0 0 8px;display:grid;grid-template-columns:minmax(120px,1.2fr) 120px 140px 140px 140px 80px;gap:8px 12px;align-items:center;font-size:13px}
-.u-row .sub{margin:0;font-size:11px}.u-head{font-size:11px;color:#78716c;letter-spacing:.04em;text-transform:uppercase;padding:0 14px;margin:0 0 6px}
-.u-act{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.u-wrap{overflow-x:auto;background:#fff;border:1px solid #e7e5e4;border-radius:12px;margin:0 0 8px}
+.u-table{width:100%;border-collapse:collapse;font-size:13px}
+.u-table th{text-align:left;font-weight:600;font-size:12px;color:#78716c;padding:9px 10px;border-bottom:1px solid #e7e5e4;white-space:nowrap}
+.u-table td{padding:8px 10px;border-bottom:1px solid #f5f5f4;vertical-align:middle;white-space:nowrap}
+.u-table tr:last-child td{border-bottom:0}
+.u-table select,.u-table input[type=date]{padding:5px 8px;border:1px solid #e7e5e4;border-radius:8px;font:inherit;font-size:13px;background:#fff}
+.u-pw{font-family:JetBrains Mono,monospace;letter-spacing:.08em;margin-right:6px}
+.u-eye{font:inherit;font-size:12px;padding:3px 7px;border-radius:7px;border:1px solid #e7e5e4;background:#fff;cursor:pointer;vertical-align:middle}
+.u-na{color:#78716c;font-size:12px}
+.u-lbl{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#57534e}
+.u-act{display:flex;gap:6px;flex-wrap:wrap}
 .u-sw{display:flex;align-items:center;gap:8px;margin:0 0 18px;font-size:13px}
-@media(max-width:720px){.u-row{grid-template-columns:1fr 1fr}.u-head{display:none}}
 .dl-sec{margin:0 0 24px}
 .dl-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
 .dl-tools input[type=text]{flex:1;min-width:160px;padding:8px 10px;border:1px solid #e7e5e4;border-radius:9px;font:inherit}
@@ -981,14 +988,11 @@ button:disabled{opacity:.5;cursor:default}
 <section class="dl-sec"><h2 class="sec">Map layers</h2><div id="dl-layers"><p class="empty">Loading...</p></div></section>
 </div>
 <div id="tab-users" hidden>
-<p class="err" id="u-warn" hidden></p>
 <h2 class="sec">Add user</h2>
-<div class="u-form"><input type="text" id="u-name" placeholder="Name" autocomplete="off" maxlength="40"><input type="password" id="u-pw" placeholder="Password" autocomplete="new-password"><select id="u-role"><option value="downloader">downloader</option><option value="moderator">moderator</option><option value="admin">admin</option></select><input type="date" id="u-exp" title="Expires"><button type="button" class="primary" id="u-add">Add user</button></div>
+<div class="u-form"><input type="text" id="u-name" placeholder="Name" autocomplete="off" maxlength="40"><input type="password" id="u-pw" placeholder="Password" autocomplete="new-password"><select id="u-role"><option value="downloader">downloader</option><option value="moderator">moderator</option><option value="admin">admin</option></select><label class="u-lbl">Expires (optional)<input type="date" id="u-exp"></label><button type="button" class="primary" id="u-add">Add user</button></div>
 <p class="err" id="u-err" hidden></p>
 <h2 class="sec">Users</h2>
 <div id="u-list"><p class="empty">Loading...</p></div>
-<h2 class="sec">Shared password</h2>
-<label class="u-sw"><input type="checkbox" id="u-shared"> Disable shared password</label>
 <h2 class="sec">Recent downloads</h2>
 <div id="u-dl"></div>
 </div>
@@ -1323,48 +1327,44 @@ button:disabled{opacity:.5;cursor:default}
 
   // ---- users (admin) ------------------------------------------------------
   var ME=null;
+  var EYE_ON='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var EYE_OFF='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
   function api(path,body){
     return fetch(path,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined})
       .then(function(r){return r.json().catch(function(){return {ok:false,error:'Server error'};}).then(function(j){if(!r.ok||!j||!j.ok)throw new Error((j&&j.error)||('Error '+r.status));return j;});});
   }
   function p2(n){return (n<10?'0':'')+n;}
-  function fmt(iso){if(!iso)return '-';var d=new Date(iso);if(isNaN(d.getTime()))return '-';return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+' '+p2(d.getHours())+':'+p2(d.getMinutes());}
+  var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function fmtD(d){return d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear();}
+  function fmt(iso){if(!iso)return '-';var d=new Date(iso);if(isNaN(d.getTime()))return '-';return fmtD(d);}
+  function fmtExp(v){if(!v)return '';var m=/^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(v);return m?(Number(m[3])+' '+MON[Number(m[2])-1]+' '+m[1]):'';}
+  function fmtT(iso){if(!iso)return '-';var d=new Date(iso);if(isNaN(d.getTime()))return '-';return fmtD(d)+', '+p2(d.getHours())+':'+p2(d.getMinutes());}
   function uErr(m){var e=document.getElementById('u-err');e.hidden=!m;e.textContent=m||'';}
   function loadUsers(){
     api('/__admin/users').then(function(j){ME=j.me;renderUsers(j);}).catch(function(e){document.getElementById('u-list').innerHTML='<p class="err">'+esc(e.message)+'</p>';});
   }
   function renderUsers(j){
-    var hasAdmin=j.users.some(function(u){return u.role==='admin'&&u.status==='active';});
-    var warn=document.getElementById('u-warn');
-    warn.hidden=!j.shared.enabled;
-    warn.textContent=!hasAdmin?'Shared password is still on. Add an admin user, then disable it.':(ME&&ME.legacy?'Shared password is still on. Sign in as an admin user to disable it.':'Shared password is still on. Disable it below.');
-    var sw=document.getElementById('u-shared');
-    sw.checked=!j.shared.enabled;
-    sw.disabled=!!(ME&&ME.legacy)||(j.shared.enabled&&!hasAdmin);
     var box=document.getElementById('u-list');
     if(!j.users.length){box.innerHTML='<p class="empty">No users.</p>';}
-    else box.innerHTML='<div class="u-head">Name, role, created, last login, expires, status</div>'+j.users.map(function(u){
+    else box.innerHTML='<div class="u-wrap"><table class="u-table"><thead><tr><th>Name</th><th>Role</th><th>Password</th><th>Last login</th><th>Expires (optional)</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+j.users.map(function(u){
       var opts=['admin','moderator','downloader'].map(function(r){return '<option value="'+r+'"'+(r===u.role?' selected':'')+'>'+r+'</option>';}).join('');
-      return '<div class="u-row" data-id="'+esc(u.id)+'"><div><strong>'+esc(u.name)+'</strong></div>'+
-        '<select class="u-role">'+opts+'</select>'+
-        '<div>'+fmt(u.created)+'</div><div>'+fmt(u.lastLogin)+'</div>'+
-        '<input type="date" class="u-expd" value="'+esc(u.expires||'')+'">'+
-        '<div>'+esc(u.status)+'</div>'+
-        '<div class="u-act"><button class="sheet-btn" data-u="pw">Reset password</button><button class="sheet-btn" data-u="dis" data-dis="'+(u.disabled?'0':'1')+'">'+(u.disabled?'Enable':'Disable')+'</button><button class="sheet-btn reject" data-u="del">Delete</button></div></div>';
-    }).join('');
+      var pw=u.hasPw?'<span class="u-pw" data-pw>\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022</span><button type="button" class="u-eye" data-u="eye" aria-label="Show password" title="Show password">'+EYE_ON+'</button>':'<span class="u-na">reset to view</span>';
+      return '<tr class="u-row" data-id="'+esc(u.id)+'"><td><strong>'+esc(u.name)+'</strong></td>'+
+        '<td><select class="u-role">'+opts+'</select></td>'+
+        '<td>'+pw+'</td>'+
+        '<td>'+fmt(u.lastLogin)+'</td>'+
+        '<td><input type="date" class="u-expd" value="'+esc(u.expires||'')+'" aria-label="Expires (optional)"'+(u.expires?' title="'+esc(fmtExp(u.expires))+'"':'')+'></td>'+
+        '<td>'+esc(u.status)+'</td>'+
+        '<td><div class="u-act"><button class="sheet-btn" data-u="pw">Reset password</button><button class="sheet-btn" data-u="dis" data-dis="'+(u.disabled?'0':'1')+'">'+(u.disabled?'Enable':'Disable')+'</button><button class="sheet-btn reject" data-u="del">Delete</button></div></td></tr>';
+    }).join('')+'</tbody></table></div>';
     var dl=document.getElementById('u-dl');
-    dl.innerHTML=(j.downloads&&j.downloads.length)?j.downloads.map(function(d){return '<div class="pub-row"><div class="pub-info"><div class="pub-name">'+esc(d.item)+'</div><div class="pub-meta">'+esc(d.user)+' &middot; '+fmt(d.t)+'</div></div></div>';}).join(''):'<p class="empty">No downloads yet.</p>';
+    dl.innerHTML=(j.downloads&&j.downloads.length)?j.downloads.map(function(d){return '<div class="pub-row"><div class="pub-info"><div class="pub-name">'+esc(d.item)+'</div><div class="pub-meta">'+esc(d.user)+' &middot; '+fmtT(d.t)+'</div></div></div>';}).join(''):'<p class="empty">No downloads yet.</p>';
   }
   function uAct(path,body){uErr('');return api(path,body).then(function(){loadUsers();return true;}).catch(function(e){uErr(e.message);loadUsers();return false;});}
   document.getElementById('u-add').addEventListener('click',function(){
     var name=document.getElementById('u-name'),pw=document.getElementById('u-pw'),exp=document.getElementById('u-exp'),role=document.getElementById('u-role');
     var body={name:name.value,password:pw.value,role:role.value};if(exp.value)body.expires=exp.value;
     uAct('/__admin/users/create',body).then(function(ok){if(ok){name.value='';pw.value='';exp.value='';}});
-  });
-  document.getElementById('u-shared').addEventListener('change',function(e){
-    var on=e.target.checked;
-    if(on&&!confirm('Disable the shared password? Everyone using it is signed out.')){e.target.checked=false;return;}
-    uAct('/__admin/users/shared',{disabled:on});
   });
   var ul=document.getElementById('u-list');
   ul.addEventListener('change',function(e){
@@ -1375,10 +1375,18 @@ button:disabled{opacity:.5;cursor:default}
   ul.addEventListener('click',function(e){
     var b=e.target.closest('button[data-u]');if(!b)return;
     var row=b.closest('.u-row');var id=row.getAttribute('data-id');var a=b.getAttribute('data-u');
+    if(a==='eye'){togglePw(b,row);return;}
     if(a==='pw'){var p=prompt('New password (min 8 characters)');if(p===null)return;uAct('/__admin/users/update',{id:id,password:p});}
     else if(a==='dis'){uAct('/__admin/users/update',{id:id,disabled:b.getAttribute('data-dis')==='1'});}
     else if(a==='del'){if(confirm('Delete this user?'))uAct('/__admin/users/delete',{id:id});}
   });
+
+  function togglePw(b,row){
+    var span=row.querySelector('[data-pw]');if(!span)return;
+    if(span.getAttribute('data-shown')==='1'){span.textContent='\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022';span.removeAttribute('data-shown');b.innerHTML=EYE_ON;b.setAttribute('aria-label','Show password');b.title='Show password';return;}
+    b.disabled=true;
+    api('/__admin/users/reveal',{id:row.getAttribute('data-id')}).then(function(j){span.textContent=String(j.password||'');span.setAttribute('data-shown','1');b.innerHTML=EYE_OFF;b.setAttribute('aria-label','Hide password');b.title='Hide password';}).catch(function(e){uErr(e.message);}).then(function(){b.disabled=false;});
+  }
 
   if(ROLE==='admin')document.getElementById('tabbtn-users').hidden=false;
   if(ROLE==='downloader'){

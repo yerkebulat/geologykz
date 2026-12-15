@@ -87,7 +87,34 @@ export function userStatus(u) {
   if (isExpired(u)) return "expired";
   return "active";
 }
+// ---- reversible copy for the admin reveal (AES-GCM, key = USERS_ENC_KEY) ----
+async function encKey(env) {
+  const k = String(env.USERS_ENC_KEY || "").trim();
+  if (!k) return null;
+  const raw = await crypto.subtle.digest("SHA-256", enc.encode(k));
+  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+const PW_AAD = enc.encode("atlas-user-pw-v1");
+async function encryptPw(env, pw) {
+  try {
+    const key = await encKey(env);
+    if (!key) return null;
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: PW_AAD }, key, enc.encode(cleanPw(pw)));
+    return { v: 1, iv: b64u(iv), ct: b64u(ct) };
+  } catch (e) {
+    return null;
+  }
+}
+async function decryptPw(env, e2) {
+  const key = await encKey(env);
+  if (!key) throw new UserError(503, "Password reveal is not configured");
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64u(e2.iv), additionalData: PW_AAD }, key, unb64u(e2.ct));
+  return new TextDecoder().decode(pt);
+}
+
 export function publicUser(u) {
+
   return {
     id: u.id,
     name: u.name,
@@ -97,6 +124,7 @@ export function publicUser(u) {
     expires: u.expires || null,
     disabled: !!u.disabled,
     status: userStatus(u),
+    hasPw: !!(u.enc && u.enc.iv && u.enc.ct),
   };
 }
 export function activeAdminCount(store, excludeId) {
@@ -341,10 +369,11 @@ export async function handleUsersApi(request, env, opts, session) {
       const role = validRole(body.role);
       const expires = validDate(body.expires);
       const hash = await hashPassword(pw);
+      const encCopy = await encryptPw(env, pw);
       const { result } = await mutateStore(env, (s) => {
         const nameKey = normName(name);
         if (s.users.some((u) => u.nameKey === nameKey)) throw new UserError(409, "Name already used");
-        const u = { id: randHex(16), name, nameKey, role, hash, pwv: 1, created: new Date().toISOString(), lastLogin: null, expires, disabled: false };
+        const u = { id: randHex(16), name, nameKey, role, hash, enc: encCopy, pwv: 1, created: new Date().toISOString(), lastLogin: null, expires, disabled: false };
         s.users.push(u);
         return publicUser(u);
       });
@@ -353,6 +382,7 @@ export async function handleUsersApi(request, env, opts, session) {
     if (sub === "update") {
       const id = String(body.id || "");
       const newHash = body.password !== undefined ? await hashPassword(validPw(body.password)) : null;
+      const newEnc = newHash ? await encryptPw(env, body.password) : null;
       const role = body.role !== undefined ? validRole(body.role) : null;
       const expires = body.expires !== undefined ? validDate(body.expires) : undefined;
       if (body.disabled !== undefined && typeof body.disabled !== "boolean") throw new UserError(400, "Bad request");
@@ -364,6 +394,8 @@ export async function handleUsersApi(request, env, opts, session) {
         if (expires !== undefined) u.expires = expires;
         if (newHash) {
           u.hash = newHash;
+          if (newEnc) u.enc = newEnc;
+          else delete u.enc;
           u.pwv = Number(u.pwv || 1) + 1;
         }
         guardLockout(s);
@@ -381,7 +413,23 @@ export async function handleUsersApi(request, env, opts, session) {
       });
       return jsonRes(200, { ok: true }, headersOut);
     }
+    if (sub === "reveal") {
+      const id = String(body.id || "");
+      const store = await loadStore(env, { fresh: true });
+      const u = store.users.find((x) => x.id === id);
+      if (!u) throw new UserError(404, "Not found");
+      if (!u.enc || !u.enc.iv || !u.enc.ct) throw new UserError(404, "reset to view");
+      let password;
+      try {
+        password = await decryptPw(env, u.enc);
+      } catch (e) {
+        if (e instanceof UserError) throw e;
+        throw new UserError(500, "Could not read password");
+      }
+      return jsonRes(200, { ok: true, password }, { ...headersOut, "Cache-Control": "no-store" });
+    }
     if (sub === "shared") {
+
       if (session.legacy) return forbid(); // only a named admin can change the shared password switch
       if (typeof body.disabled !== "boolean") throw new UserError(400, "Bad request");
       await mutateStore(env, (s) => {
