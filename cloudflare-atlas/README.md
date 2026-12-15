@@ -49,3 +49,7 @@ printf '%s' "$ATLAS_PASSWORD_HASH" | npx wrangler secret put ATLAS_PASSWORD_HASH
 ## Credits
 
 Each map should show a short source line in the legend. A site note asks rights holders who object to contact us so the map can be removed. The 1:1,500,000 lithology, faults and deposits layer is credited to Prof. Bespalov. 1:200,000 sheets are Gosgeolkarta scans from Mail.ru and geokniga.org.
+
+## Logins and roles
+
+Atlas logins are per person (name and password). Roles: admin, moderator, downloader. Users, their PBKDF2 hashes and the download log live in the R2 bucket under `users/` (never served). Admins manage users in the Users tab of `/__admin`. The old shared password (`ATLAS_PASSWORD_HASH`) still signs in as admin until an admin user turns it off in the Users tab.

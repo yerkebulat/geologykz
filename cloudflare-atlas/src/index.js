@@ -3,6 +3,7 @@ import { isPaleoPath, filterMaps } from "./catalog.js";
 import { seoRoute, renderSpa, robotsBody, SPA_PATHS } from "./seo.js";
 import { handleObs } from "./observations.js";
 import { emailRaw } from "./email.js";
+import { getSession, attemptLogin, loadStore, COOKIE as SESSION_COOKIE, MAX_AGE as SESSION_MAX_AGE } from "./users.js";
 
 /* Same app for the public site and the password-gated atlas.
    Data is served from R2 (processed layers and PMTiles only). */
@@ -142,15 +143,6 @@ function getCookie(req, name) {
   return null;
 }
 
-async function validSession(req, secret) {
-  if (!secret) return false;
-  const v = getCookie(req, COOKIE);
-  if (!v) return false;
-  const [exp, sig] = v.split(".");
-  if (!exp || !sig || !/^\d+$/.test(exp) || Number(exp) < Math.floor(Date.now() / 1000)) return false;
-  return safeEqual(sig, await hmac(secret, exp));
-}
-
 function loginPage(msg, status = 401, next = "", rateSeconds = 0) {
   const safeNext = next === "/__obs/admin" || next === "/__admin" ? next : "";
   const rate = rateSeconds > 0;
@@ -163,7 +155,7 @@ function loginPage(msg, status = 401, next = "", rateSeconds = 0) {
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fafaf9;color:#1c1917;font:15px/1.5 Inter,system-ui,sans-serif;padding:24px;box-sizing:border-box}
 .c{position:relative;width:min(380px,100%);background:#fff;border:1px solid #e7e5e4;border-radius:14px;padding:40px 28px 32px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);text-align:center}
 h1{margin:0 0 6px;font-size:26px;letter-spacing:-.02em;text-transform:uppercase}p{margin:0 0 18px;color:#78716c;font-size:14px}
-form{display:flex;gap:8px}input{flex:1;min-width:0;padding:11px 14px;border:1px solid #e7e5e4;border-radius:10px;font:inherit}button{padding:11px 16px;border:0;border-radius:10px;background:#1c1917;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+form{display:flex;flex-direction:column;gap:8px}input{width:100%;box-sizing:border-box;min-width:0;padding:11px 14px;border:1px solid #e7e5e4;border-radius:10px;font:inherit}button{padding:11px 16px;border:0;border-radius:10px;background:#1c1917;color:#fff;font:inherit;font-weight:600;cursor:pointer}
 .e{color:#b91c1c;margin:12px 0 0;font-size:13px}
 .lang{position:absolute;top:12px;right:14px;display:flex;align-items:baseline;gap:5px}
 .lang button{margin:0;padding:0;border:0;background:none;color:#a8a29e;font:inherit;font-size:12px;letter-spacing:.04em;cursor:pointer;font-weight:400}
@@ -175,10 +167,10 @@ form{display:flex;gap:8px}input{flex:1;min-width:0;padding:11px 14px;border:1px 
 <button type="button" data-lang="kk" aria-pressed="false">ҚАЗ</button><span>·</span>
 <button type="button" data-lang="ru" aria-pressed="false">РУ</button>
 </div>
-<h1>Atlas</h1><p id="lead">Private. Enter the password to continue.</p>
-<form method="post" action="/__auth/login"><input type="password" name="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Password" required autofocus>${safeNext ? `<input type="hidden" name="next" value="${safeNext}">` : ""}<button type="submit">Enter</button></form>${rate ? `<p class="e" id="rate">Too many attempts. Try again later.</p>` : msg ? `<p class="e" id="err">Wrong password.</p>` : ""}</div>
+<h1>Atlas</h1><p id="lead">Private. Sign in to continue.</p>
+<form method="post" action="/__auth/login"><input type="text" name="name" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Name" autofocus><input type="password" name="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Password" required>${safeNext ? `<input type="hidden" name="next" value="${safeNext}">` : ""}<button type="submit">Enter</button></form>${rate ? `<p class="e" id="rate">Too many attempts. Try again later.</p>` : msg ? `<p class="e" id="err">Wrong name or password.</p>` : ""}</div>
 <script>(function(){
-var STR={en:{lead:"Private. Enter the password to continue.",password:"Password",enter:"Enter",wrong:"Wrong password.",tooMany:"Too many attempts. Try again later.",lang:"Language"},kk:{lead:"Жабық бөлім. Жалғастыру үшін құпиясөзді енгізіңіз.",password:"Құпиясөз",enter:"Кіру",wrong:"Құпиясөз қате.",tooMany:"Тым көп әрекет. Кейінірек қайталап көріңіз.",lang:"Тіл"},ru:{lead:"Закрытый раздел. Введите пароль, чтобы продолжить.",password:"Пароль",enter:"Войти",wrong:"Неверный пароль.",tooMany:"Слишком много попыток. Попробуйте позже.",lang:"Язык"}};
+var STR={en:{lead:"Private. Sign in to continue.",name:"Name",password:"Password",enter:"Enter",wrong:"Wrong name or password.",tooMany:"Too many attempts. Try again later.",lang:"Language"},kk:{lead:"Жабық бөлім. Жалғастыру үшін кіріңіз.",name:"Аты",password:"Құпиясөз",enter:"Кіру",wrong:"Аты немесе құпиясөз қате.",tooMany:"Тым көп әрекет. Кейінірек қайталап көріңіз.",lang:"Тіл"},ru:{lead:"Закрытый раздел. Войдите, чтобы продолжить.",name:"Имя",password:"Пароль",enter:"Войти",wrong:"Неверное имя или пароль.",tooMany:"Слишком много попыток. Попробуйте позже.",lang:"Язык"}};
 var KEY="kzgeology-lang";
 function norm(s){s=String(s||"").toLowerCase();if(s==="kz")return"kk";if(s.indexOf("kk")===0)return"kk";if(s.indexOf("ru")===0)return"ru";if(s==="en"||s.indexOf("en")===0)return"en";return""}
 function detect(){
@@ -194,6 +186,7 @@ function apply(lang){
   document.documentElement.lang=lang;
   var lead=document.getElementById("lead"); if(lead) lead.textContent=d.lead;
   var inp=document.querySelector('input[name="password"]'); if(inp) inp.placeholder=d.password;
+  var nm=document.querySelector('input[name="name"]'); if(nm) nm.placeholder=d.name;
   var btn=document.querySelector('button[type="submit"]'); if(btn) btn.textContent=d.enter;
   var err=document.getElementById("err"); if(err) err.textContent=d.wrong;
   var rate=document.getElementById("rate"); if(rate) rate.textContent=d.tooMany;
@@ -647,7 +640,13 @@ export default {
     const mode = env.SITE_MODE === "atlas" ? "atlas" : "public";
     const isAtlas = mode === "atlas";
     const secret = env.ATLAS_PASSWORD_HASH;
-    const session = isAtlas ? await validSession(request, secret) : false;
+    const freshAuth = path.startsWith("/__admin") || path.startsWith("/__obs") || path.startsWith("/__auth");
+    const session = isAtlas
+      ? await getSession(request, env, {
+          fresh: freshAuth,
+          legacyCheck: async (exp, sig) => !!secret && safeEqual(sig, await hmac(secret, exp)),
+        })
+      : null;
     const indexable = isIndexable(request, isAtlas);
     const headersOut = baseHeaders(indexable);
 
@@ -676,7 +675,13 @@ export default {
     }
 
     if (isAtlas && path === "/__auth/login" && request.method === "POST") {
-      if (!secret) return deny(503, "Atlas is not configured.");
+      if (!secret) {
+        let n = 0;
+        try {
+          n = (await loadStore(env, { fresh: true })).users.length;
+        } catch (e) {}
+        if (!n) return deny(503, "Atlas is not configured.");
+      }
       if ((await loginFailCount(request, env)) >= LOGIN_FAIL_LIMIT) {
         const slotMs = LOGIN_FAIL_WINDOW * 1000;
         const nowMs = Date.now();
@@ -684,26 +689,28 @@ export default {
         return loginPage("", 429, "", retryAfter);
       }
       let pw = "";
+      let name = "";
       let next = "";
       try {
         const ct = request.headers.get("content-type") || "";
         if (ct.includes("application/x-www-form-urlencoded")) {
           const q = new URLSearchParams(await request.text());
           pw = q.get("password") || "";
+          name = q.get("name") || "";
           next = q.get("next") || "";
         } else {
           const f = await request.formData();
           pw = String(f.get("password") || "");
+          name = String(f.get("name") || "");
           next = String(f.get("next") || "");
         }
       } catch (e) {}
-      if (!pw || !(await checkPassword(pw, secret))) {
+      const res = pw && pw.length <= 500 ? await attemptLogin(env, name, pw, async (p) => !!secret && (await checkPassword(p, secret))) : null;
+      if (!res) {
         await rateLimit(request, env, "loginfail", LOGIN_FAIL_LIMIT, LOGIN_FAIL_WINDOW);
         await new Promise((r) => setTimeout(r, 800));
-        return loginPage("Wrong password.", 401, next);
+        return loginPage("Wrong name or password.", 401, next);
       }
-      const exp = String(Math.floor(Date.now() / 1000) + MAX_AGE);
-      const token = exp + "." + (await hmac(secret, exp));
       return new Response(null, {
         status: 303,
         headers: {
@@ -711,9 +718,14 @@ export default {
           ...NOINDEX,
           Location: next === "/__obs/admin" || next === "/__admin" ? next : "/",
           "Cache-Control": "no-store",
-          "Set-Cookie": `${COOKIE}=${token}; Path=/; Max-Age=${MAX_AGE}; HttpOnly; Secure; SameSite=Lax`,
+          "Set-Cookie": `${SESSION_COOKIE}=${res.token}; Path=/; Max-Age=${SESSION_MAX_AGE}; HttpOnly; Secure; SameSite=Lax`,
         },
       });
+    }
+
+    if (isAtlas && path === "/__auth/me") {
+      if (!session) return jsonRes(401, { ok: false }, headersOut);
+      return jsonRes(200, { ok: true, name: session.name, role: session.role }, { ...headersOut, "Cache-Control": "no-store" });
     }
 
     if (isAtlas && path === "/__auth/logout") {
@@ -842,7 +854,6 @@ export default {
     if (isAtlas && !session && !isPublicIcon) {
       const accept = request.headers.get("accept") || "";
       if (request.method === "GET" && (accept.includes("text/html") || path === "/" || path.endsWith(".html"))) {
-        if (!secret) return deny(503, "Atlas is not configured.");
         return loginPage("");
       }
       return deny(401, "Unauthorized");

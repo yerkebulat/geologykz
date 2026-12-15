@@ -5,6 +5,7 @@
 
 import { sendNotifyEmail } from "./email.js";
 import { translateObservation, LANGS } from "./translate.js";
+import { handleUsersApi, logDownload } from "./users.js";
 
 const OBS_TYPES = new Set(["outcrop", "pit", "ore", "waste", "fault", "contact", "fold", "core", "other"]);
 const OBS_COLORS = {
@@ -936,6 +937,14 @@ button:disabled{opacity:.5;cursor:default}
 .pub-info{flex:1;min-width:180px}
 .pub-name{font-size:14px;font-weight:600}.pub-meta{color:#78716c;font-size:12px;margin:2px 0 0}
 .pub-thumb{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #e7e5e4;background:#f5f5f4}
+.who{font-size:12px;color:#78716c;margin:-10px 0 14px}.who a{color:#78716c;margin-left:8px}
+.u-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 18px}
+.u-form input,.u-form select,.u-row select,.u-row input[type=date]{padding:7px 10px;border:1px solid #e7e5e4;border-radius:9px;font:inherit;font-size:13px;background:#fff}
+.u-row{background:#fff;border:1px solid #e7e5e4;border-radius:12px;padding:10px 14px;margin:0 0 8px;display:grid;grid-template-columns:minmax(120px,1.2fr) 120px 140px 140px 140px 80px;gap:8px 12px;align-items:center;font-size:13px}
+.u-row .sub{margin:0;font-size:11px}.u-head{font-size:11px;color:#78716c;letter-spacing:.04em;text-transform:uppercase;padding:0 14px;margin:0 0 6px}
+.u-act{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.u-sw{display:flex;align-items:center;gap:8px;margin:0 0 18px;font-size:13px}
+@media(max-width:720px){.u-row{grid-template-columns:1fr 1fr}.u-head{display:none}}
 .dl-sec{margin:0 0 24px}
 .dl-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
 .dl-tools input[type=text]{flex:1;min-width:160px;padding:8px 10px;border:1px solid #e7e5e4;border-radius:9px;font:inherit}
@@ -954,7 +963,8 @@ button:disabled{opacity:.5;cursor:default}
 .dl-bar-fill{height:100%;width:0;background:#1c1917;transition:width .2s}
 </style></head><body><div class="wrap">
 <header class="hd"><h1>Atlas admin</h1><a class="back" href="/">Back to map</a></header>
-<nav class="tabs"><button type="button" class="tab on" data-tab="obs">Observations</button><button type="button" class="tab" data-tab="dl">Downloads</button></nav>
+<p class="who"><span id="who"></span><a href="/__auth/logout">Log out</a></p>
+<nav class="tabs"><button type="button" class="tab on" data-tab="obs">Observations</button><button type="button" class="tab" data-tab="dl">Downloads</button><button type="button" class="tab" data-tab="users" id="tabbtn-users" hidden>Users</button></nav>
 <div id="tab-obs">
 <div id="list"><p class="empty">Loading...</p></div>
 <h2 class="sec">Published</h2>
@@ -970,6 +980,18 @@ button:disabled{opacity:.5;cursor:default}
 </section>
 <section class="dl-sec"><h2 class="sec">Map layers</h2><div id="dl-layers"><p class="empty">Loading...</p></div></section>
 </div>
+<div id="tab-users" hidden>
+<p class="err" id="u-warn" hidden></p>
+<h2 class="sec">Add user</h2>
+<div class="u-form"><input type="text" id="u-name" placeholder="Name" autocomplete="off" maxlength="40"><input type="password" id="u-pw" placeholder="Password" autocomplete="new-password"><select id="u-role"><option value="downloader">downloader</option><option value="moderator">moderator</option><option value="admin">admin</option></select><input type="date" id="u-exp" title="Expires"><button type="button" class="primary" id="u-add">Add user</button></div>
+<p class="err" id="u-err" hidden></p>
+<h2 class="sec">Users</h2>
+<div id="u-list"><p class="empty">Loading...</p></div>
+<h2 class="sec">Shared password</h2>
+<label class="u-sw"><input type="checkbox" id="u-shared"> Disable shared password</label>
+<h2 class="sec">Recent downloads</h2>
+<div id="u-dl"></div>
+</div>
 </div>
 <div id="lb" class="lb" hidden><button class="lb-x" id="lb-x" aria-label="Close">&times;</button><button class="lb-p" id="lb-p" aria-label="Previous">&lsaquo;</button><button class="lb-n" id="lb-n" aria-label="Next">&rsaquo;</button><div class="lb-stage" id="lb-stage"><img class="lb-img" id="lb-img" alt="" draggable="false"></div></div>
 <script>
@@ -977,6 +999,8 @@ button:disabled{opacity:.5;cursor:default}
   var list=document.getElementById('list');
   var photoMap={};
   function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  var ROLE=document.documentElement.getAttribute('data-role')||'downloader';
+  document.getElementById('who').textContent=(document.documentElement.getAttribute('data-name')||'')+' ('+ROLE+')';
   function load(){
     fetch('/__obs/pending',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(d){
       var places=d.places||[];
@@ -1132,7 +1156,9 @@ button:disabled{opacity:.5;cursor:default}
     tabs.forEach(function(tb){tb.classList.toggle('on',tb.getAttribute('data-tab')===name);});
     document.getElementById('tab-obs').hidden=name!=='obs';
     document.getElementById('tab-dl').hidden=name!=='dl';
+    document.getElementById('tab-users').hidden=name!=='users';
     if(name==='dl')loadDl();
+    if(name==='users')loadUsers();
   }
   tabs.forEach(function(tb){tb.addEventListener('click',function(){setTab(tb.getAttribute('data-tab'));});});
 
@@ -1147,7 +1173,7 @@ button:disabled{opacity:.5;cursor:default}
         return '<div class="pub-row" data-id="'+esc(p.id)+'">'+thumb+
           '<div class="pub-info"><div class="pub-name">'+esc(p.n)+'</div>'+
           '<div class="pub-meta">'+esc(p.typ)+' &middot; '+esc(p.by)+' &middot; '+esc(p.at)+' &middot; '+p.photos+' photos &middot; '+p.videos+' videos</div></div>'+
-          '<div class="actions"><button data-pub="unpublish">Unpublish</button><button class="reject" data-pub="delete">Delete</button></div>'+
+          (ROLE==='admin'?'<div class="actions"><button data-pub="unpublish">Unpublish</button><button class="reject" data-pub="delete">Delete</button></div>':'')+
           '<p class="err" hidden></p></div>';
       }).join('');
     }).catch(function(){pub.innerHTML='<p class="err">Could not load published places.</p>';});
@@ -1201,7 +1227,10 @@ button:disabled{opacity:.5;cursor:default}
     }
     return Promise.resolve(new Blob([buf]));
   }
+  function logDl(item,kind){try{fetch('/__obs/dl-log',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({item:item,kind:kind})}).catch(function(){});}catch(e){}}
+  function kindOf(n){var m=/\\.([a-z]+)$/i.exec(String(n||''));var e=m?m[1].toLowerCase():'';return (e==='tif'||e==='pmtiles'||e==='geojson'||e==='json')?e:'other';}
   function rawDownload(url,name,gunzip){
+    logDl(name,kindOf(name));
     fetch(url,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();})
       .then(function(buf){return gunzip?gunzipBuf(buf):new Blob([buf]);})
       .then(function(b){saveBlob(b,name);})
@@ -1217,6 +1246,7 @@ button:disabled{opacity:.5;cursor:default}
     });
   }
   function convertOne(id,url){
+    logDl(id+'.tif','tif');
     setProgress('Converting '+id+': 0%',0);
     convertPmtiles(url,function(pct){setProgress('Converting '+id+': '+pct+'%',pct);})
       .then(function(blob){saveBlob(blob,id+'.tif');setProgress('');showMsg('');})
@@ -1244,6 +1274,7 @@ button:disabled{opacity:.5;cursor:default}
     function runNext(){
       if(i>=sel.length){setProgress('');return;}
       var s=sel[i];
+      logDl(s.id+'.tif','tif');
       setProgress('Sheet '+(i+1)+' of '+sel.length+' ('+s.id+'): 0%',0);
       convertPmtiles(s.url,function(pct){setProgress('Sheet '+(i+1)+' of '+sel.length+' ('+s.id+'): '+pct+'%',pct);})
         .then(function(blob){saveBlob(blob,s.id+'.tif');i++;runNext();})
@@ -1290,60 +1321,118 @@ button:disabled{opacity:.5;cursor:default}
     var rw=e.target.closest('[data-raw]');if(rw){rawDownload(rw.getAttribute('data-url'),rw.getAttribute('data-name'),rw.getAttribute('data-gunzip')==='1');return;}
   });
 
-  load();
-  loadPub();
+  // ---- users (admin) ------------------------------------------------------
+  var ME=null;
+  function api(path,body){
+    return fetch(path,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined})
+      .then(function(r){return r.json().catch(function(){return {ok:false,error:'Server error'};}).then(function(j){if(!r.ok||!j||!j.ok)throw new Error((j&&j.error)||('Error '+r.status));return j;});});
+  }
+  function p2(n){return (n<10?'0':'')+n;}
+  function fmt(iso){if(!iso)return '-';var d=new Date(iso);if(isNaN(d.getTime()))return '-';return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+' '+p2(d.getHours())+':'+p2(d.getMinutes());}
+  function uErr(m){var e=document.getElementById('u-err');e.hidden=!m;e.textContent=m||'';}
+  function loadUsers(){
+    api('/__admin/users').then(function(j){ME=j.me;renderUsers(j);}).catch(function(e){document.getElementById('u-list').innerHTML='<p class="err">'+esc(e.message)+'</p>';});
+  }
+  function renderUsers(j){
+    var hasAdmin=j.users.some(function(u){return u.role==='admin'&&u.status==='active';});
+    var warn=document.getElementById('u-warn');
+    warn.hidden=!j.shared.enabled;
+    warn.textContent=!hasAdmin?'Shared password is still on. Add an admin user, then disable it.':(ME&&ME.legacy?'Shared password is still on. Sign in as an admin user to disable it.':'Shared password is still on. Disable it below.');
+    var sw=document.getElementById('u-shared');
+    sw.checked=!j.shared.enabled;
+    sw.disabled=!!(ME&&ME.legacy)||(j.shared.enabled&&!hasAdmin);
+    var box=document.getElementById('u-list');
+    if(!j.users.length){box.innerHTML='<p class="empty">No users.</p>';}
+    else box.innerHTML='<div class="u-head">Name, role, created, last login, expires, status</div>'+j.users.map(function(u){
+      var opts=['admin','moderator','downloader'].map(function(r){return '<option value="'+r+'"'+(r===u.role?' selected':'')+'>'+r+'</option>';}).join('');
+      return '<div class="u-row" data-id="'+esc(u.id)+'"><div><strong>'+esc(u.name)+'</strong></div>'+
+        '<select class="u-role">'+opts+'</select>'+
+        '<div>'+fmt(u.created)+'</div><div>'+fmt(u.lastLogin)+'</div>'+
+        '<input type="date" class="u-expd" value="'+esc(u.expires||'')+'">'+
+        '<div>'+esc(u.status)+'</div>'+
+        '<div class="u-act"><button class="sheet-btn" data-u="pw">Reset password</button><button class="sheet-btn" data-u="dis" data-dis="'+(u.disabled?'0':'1')+'">'+(u.disabled?'Enable':'Disable')+'</button><button class="sheet-btn reject" data-u="del">Delete</button></div></div>';
+    }).join('');
+    var dl=document.getElementById('u-dl');
+    dl.innerHTML=(j.downloads&&j.downloads.length)?j.downloads.map(function(d){return '<div class="pub-row"><div class="pub-info"><div class="pub-name">'+esc(d.item)+'</div><div class="pub-meta">'+esc(d.user)+' &middot; '+fmt(d.t)+'</div></div></div>';}).join(''):'<p class="empty">No downloads yet.</p>';
+  }
+  function uAct(path,body){uErr('');return api(path,body).then(function(){loadUsers();return true;}).catch(function(e){uErr(e.message);loadUsers();return false;});}
+  document.getElementById('u-add').addEventListener('click',function(){
+    var name=document.getElementById('u-name'),pw=document.getElementById('u-pw'),exp=document.getElementById('u-exp'),role=document.getElementById('u-role');
+    var body={name:name.value,password:pw.value,role:role.value};if(exp.value)body.expires=exp.value;
+    uAct('/__admin/users/create',body).then(function(ok){if(ok){name.value='';pw.value='';exp.value='';}});
+  });
+  document.getElementById('u-shared').addEventListener('change',function(e){
+    var on=e.target.checked;
+    if(on&&!confirm('Disable the shared password? Everyone using it is signed out.')){e.target.checked=false;return;}
+    uAct('/__admin/users/shared',{disabled:on});
+  });
+  var ul=document.getElementById('u-list');
+  ul.addEventListener('change',function(e){
+    var row=e.target.closest('.u-row');if(!row)return;var id=row.getAttribute('data-id');
+    if(e.target.classList.contains('u-role'))uAct('/__admin/users/update',{id:id,role:e.target.value});
+    else if(e.target.classList.contains('u-expd'))uAct('/__admin/users/update',{id:id,expires:e.target.value||null});
+  });
+  ul.addEventListener('click',function(e){
+    var b=e.target.closest('button[data-u]');if(!b)return;
+    var row=b.closest('.u-row');var id=row.getAttribute('data-id');var a=b.getAttribute('data-u');
+    if(a==='pw'){var p=prompt('New password (min 8 characters)');if(p===null)return;uAct('/__admin/users/update',{id:id,password:p});}
+    else if(a==='dis'){uAct('/__admin/users/update',{id:id,disabled:b.getAttribute('data-dis')==='1'});}
+    else if(a==='del'){if(confirm('Delete this user?'))uAct('/__admin/users/delete',{id:id});}
+  });
+
+  if(ROLE==='admin')document.getElementById('tabbtn-users').hidden=false;
+  if(ROLE==='downloader'){
+    document.querySelector('.tab[data-tab="obs"]').hidden=true;
+    document.getElementById('tab-obs').hidden=true;
+    setTab('dl');
+  }else{
+    load();
+    loadPub();
+  }
 })();
 </script></body></html>`;
 
-function adminPage() {
-  return new Response(ADMIN_HTML, {
+function adminPage(session) {
+  const role = ["admin", "moderator", "downloader"].includes(session && session.role) ? session.role : "downloader";
+  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const html = ADMIN_HTML.replace('<html lang="en">', '<html lang="en" data-role="' + role + '" data-name="' + esc(session.name) + '">');
+  return new Response(html, {
     status: 200,
     headers: { ...SECURITY, ...NOINDEX, "Cache-Control": "private, no-store", "Content-Type": "text/html; charset=utf-8" },
   });
 }
 
+const MOD_ROLES = ["admin", "moderator"];
+
+// Server-side role gate. Returns a Response to send, or null when allowed.
+function gate(opts, roles) {
+  const { session, headersOut, jsonRes } = opts;
+  if (!session) return jsonRes(401, { ok: false, error: "Unauthorized" }, headersOut);
+  if (roles && !roles.includes(session.role)) return jsonRes(403, { ok: false, error: "Forbidden" }, headersOut);
+  return null;
+}
+
+async function dlLog(request, env, opts) {
+  const { session, headersOut, jsonRes } = opts;
+  if (!(await opts.rateLimit(request, env, "dllog", 120, 60))) return jsonRes(429, { ok: false, error: "Too many requests" }, headersOut);
+  let body = {};
+  try {
+    body = await request.json();
+  } catch (e) {}
+  const item = String((body && body.item) || "").trim().slice(0, 120);
+  if (!item) return jsonRes(400, { ok: false, error: "Bad request" }, headersOut);
+  await logDownload(env, session, item, String((body && body.kind) || ""));
+  return jsonRes(200, { ok: true }, headersOut);
+}
+
 export async function handleObs(request, env, ctx, opts) {
-  const { isAtlas, session, headersOut, path, url } = opts;
+  const { isAtlas, session, headersOut, path } = opts;
   const method = request.method;
+  const atlasOnly = () => (isAtlas ? null : opts.deny(404, "Not found"));
 
   if (path === "/__obs/upload") {
     if (method !== "POST") return opts.deny(404, "Not found");
     return upload(request, env, opts);
-  }
-
-  if (path === "/__obs/admin" || path === "/__admin") {
-    if (!isAtlas) return opts.deny(404, "Not found");
-    if (method !== "GET" && method !== "HEAD") return opts.deny(405, "Method not allowed");
-    if (!session) return opts.loginPage("", 401, path);
-    return adminPage();
-  }
-
-  if (path === "/__obs/published") {
-    if (!isAtlas) return opts.deny(404, "Not found");
-    if (!session) return opts.deny(401, "Unauthorized");
-    if (method !== "GET") return opts.deny(405, "Method not allowed");
-    return opts.jsonRes(200, { ok: true, features: await listPublished(env) }, headersOut);
-  }
-
-  if (path === "/__obs/pending") {
-    if (!isAtlas) return opts.deny(404, "Not found");
-    if (!session) return opts.deny(401, "Unauthorized");
-    if (method !== "GET") return opts.deny(405, "Method not allowed");
-    return opts.jsonRes(200, { ok: true, places: await listPending(env) }, headersOut);
-  }
-
-  if (path === "/__obs/pending-photo") {
-    if (!isAtlas) return opts.deny(404, "Not found");
-    if (!session) return opts.deny(401, "Unauthorized");
-    if (method !== "GET") return opts.deny(405, "Method not allowed");
-    return pendingPhoto(request, env, opts);
-  }
-
-  if (path === "/__obs/pending-video") {
-    if (!isAtlas) return opts.deny(404, "Not found");
-    if (!session) return opts.deny(401, "Unauthorized");
-    if (method !== "GET" && method !== "HEAD") return opts.deny(405, "Method not allowed");
-    return pendingVideo(request, env, opts);
   }
 
   if (path === "/__obs/upload-video") {
@@ -1351,39 +1440,48 @@ export async function handleObs(request, env, ctx, opts) {
     return uploadVideo(request, env, opts);
   }
 
-  if (path === "/__obs/approve") {
+  if (path === "/__obs/admin" || path === "/__admin") {
     if (!isAtlas) return opts.deny(404, "Not found");
-    if (!session) return opts.deny(401, "Unauthorized");
-    if (method !== "POST") return opts.deny(405, "Method not allowed");
-    return approve(request, env, opts);
+    if (method !== "GET" && method !== "HEAD") return opts.deny(405, "Method not allowed");
+    if (!session) return opts.loginPage("", 401, path);
+    return adminPage(session);
   }
 
-  if (path === "/__obs/translate") {
-    if (!isAtlas) return opts.deny(404, "Not found");
-    if (!session) return opts.deny(401, "Unauthorized");
-    if (method !== "POST") return opts.deny(405, "Method not allowed");
-    return translateEndpoint(request, env, opts);
+  if (path === "/__admin/users" || path.startsWith("/__admin/users/")) {
+    const na = atlasOnly();
+    if (na) return na;
+    return handleUsersApi(request, env, opts, session);
   }
 
-  if (path === "/__obs/reject") {
-    if (!isAtlas) return opts.deny(404, "Not found");
-    if (!session) return opts.deny(401, "Unauthorized");
+  if (path === "/__obs/dl-log") {
+    const na = atlasOnly();
+    if (na) return na;
+    const g = gate(opts, null);
+    if (g) return g;
     if (method !== "POST") return opts.deny(405, "Method not allowed");
-    return reject(request, env, opts);
+    return dlLog(request, env, opts);
   }
 
-  if (path === "/__obs/unpublish") {
-    if (!isAtlas) return opts.deny(404, "Not found");
-    if (!session) return opts.deny(401, "Unauthorized");
-    if (method !== "POST") return opts.deny(405, "Method not allowed");
-    return unpublish(request, env, opts);
-  }
-
-  if (path === "/__obs/delete") {
-    if (!isAtlas) return opts.deny(404, "Not found");
-    if (!session) return opts.deny(401, "Unauthorized");
-    if (method !== "POST") return opts.deny(405, "Method not allowed");
-    return deleteObs(request, env, opts);
+  // path: [allowed methods, roles, handler]
+  const routes = {
+    "/__obs/published": [["GET"], MOD_ROLES, async () => opts.jsonRes(200, { ok: true, features: await listPublished(env) }, headersOut)],
+    "/__obs/pending": [["GET"], MOD_ROLES, async () => opts.jsonRes(200, { ok: true, places: await listPending(env) }, headersOut)],
+    "/__obs/pending-photo": [["GET"], MOD_ROLES, () => pendingPhoto(request, env, opts)],
+    "/__obs/pending-video": [["GET", "HEAD"], MOD_ROLES, () => pendingVideo(request, env, opts)],
+    "/__obs/approve": [["POST"], MOD_ROLES, () => approve(request, env, opts)],
+    "/__obs/translate": [["POST"], MOD_ROLES, () => translateEndpoint(request, env, opts)],
+    "/__obs/reject": [["POST"], MOD_ROLES, () => reject(request, env, opts)],
+    "/__obs/unpublish": [["POST"], ["admin"], () => unpublish(request, env, opts)],
+    "/__obs/delete": [["POST"], ["admin"], () => deleteObs(request, env, opts)],
+  };
+  const route = Object.prototype.hasOwnProperty.call(routes, path) ? routes[path] : null;
+  if (route) {
+    const na = atlasOnly();
+    if (na) return na;
+    const g = gate(opts, route[1]);
+    if (g) return g;
+    if (!route[0].includes(method)) return opts.deny(405, "Method not allowed");
+    return route[2]();
   }
 
   return opts.deny(404, "Not found");
