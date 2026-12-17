@@ -381,6 +381,7 @@ async function renderSpa(env, request, rest, lang, ctxInfo) {
       },
     })
     .on("title", { element(el) { el.setInnerContent(meta.title); } })
+    .on("a#logout-btn", { element(el) { el.remove(); } }) // atlas-only link; /__auth/logout is 404 on the public site
     .on("h1.brand", {
       element(el) {
         const label = sv(S, "seo.brandLabel", lang) || "kzgeology: Kazakhstan geology map";
