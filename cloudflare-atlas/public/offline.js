@@ -74,6 +74,69 @@
     return urls;
   }
 
+  // Sheet scans are fetched from inside MapLibre's worker or as range requests, so the
+  // resource timing list can miss them. Add every scan of a sheet layer that is on and
+  // intersects the current view (padded the same way geo200-pilot.js pads it).
+  function layerOn(id) {
+    var b = $(id + '-toggle');
+    return !!(b && b.getAttribute('aria-pressed') === 'true');
+  }
+
+  function addSheetScans(urls) {
+    var map = window.atlasMap;
+    if (!map || !map.getBounds) return Promise.resolve();
+    var jobs = [];
+    [['geo200', '/data/geo200-pilot/sheets.json?v=gk10'], ['geo500', '/data/geo500/sheets.json?v=1']].forEach(function (pair) {
+      if (!layerOn(pair[0])) return;
+      jobs.push(fetch(pair[1], { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        if (!d || !Array.isArray(d.sheets)) return;
+        var bnd = map.getBounds();
+        var w = bnd.getWest() - 0.6, s = bnd.getSouth() - 0.6, e = bnd.getEast() + 0.6, n = bnd.getNorth() + 0.6;
+        d.sheets.forEach(function (sh) {
+          var b = sh && sh.bounds;
+          if (!Array.isArray(b) || b.length < 4 || !sh.url) return;
+          if (b[2] < w || b[0] > e || b[3] < s || b[1] > n) return;
+          try { urls[new URL(sh.url, location.origin).href] = 1; } catch (err) {}
+        });
+        try { urls[new URL(pair[1], location.origin).href] = 1; } catch (err) {}
+      }).catch(function () {}));
+    });
+    return Promise.all(jobs);
+  }
+
+  function lngToX(lng, z) { return Math.floor((lng + 180) / 360 * Math.pow(2, z)); }
+  function latToY(lat, z) {
+    var r = Math.max(-85.05, Math.min(85.05, lat)) * Math.PI / 180;
+    return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z));
+  }
+
+  // Basemap vector tiles are loaded by MapLibre's worker and do not show up in resource
+  // timing. Compute the tiles covering the view from zoom 0 up to the current zoom + 1.
+  function addBasemapTiles(urls) {
+    var map = window.atlasMap;
+    if (!map || !map.getBounds) return Promise.resolve();
+    return fetch('/basemap/planet', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (tj) {
+      if (!tj || !Array.isArray(tj.tiles) || !tj.tiles.length) return;
+      try { urls[new URL('/basemap/planet', location.origin).href] = 1; } catch (e) {}
+      var tpl = rewriteHost(tj.tiles[0]);
+      var bnd = map.getBounds();
+      var maxZ = Math.min(14, Math.ceil(map.getZoom()) + 1, typeof tj.maxzoom === 'number' ? tj.maxzoom : 14);
+      var count = 0;
+      for (var z = 0; z <= maxZ; z++) {
+        var x0 = lngToX(bnd.getWest(), z), x1 = lngToX(bnd.getEast(), z);
+        var y0 = latToY(bnd.getNorth(), z), y1 = latToY(bnd.getSouth(), z);
+        var lim = Math.pow(2, z) - 1;
+        for (var x = Math.max(0, x0 - 1); x <= Math.min(lim, x1 + 1); x++) {
+          for (var y = Math.max(0, y0 - 1); y <= Math.min(lim, y1 + 1); y++) {
+            if (count++ > 1500) return;
+            var u = tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+            try { urls[new URL(u, location.origin).href] = 1; } catch (e) {}
+          }
+        }
+      }
+    }).catch(function () {});
+  }
+
   function expandStyle(urls) {
     return fetch(STYLE_URL).then(function (res) {
       if (!res.ok) return;
@@ -136,7 +199,12 @@
 
     var urls = collectUrls();
     try { urls[new URL(STYLE_URL, location.origin).href] = 1; } catch (e) {}
+    try { urls[new URL('/kz-border.geojson', location.origin).href] = 1; } catch (e) {}
     expandStyle(urls).then(function () {
+      return addSheetScans(urls);
+    }).then(function () {
+      return addBasemapTiles(urls);
+    }).then(function () {
       return caches.open(CACHE);
     }).then(function (cache) {
       var list = Object.keys(urls);
