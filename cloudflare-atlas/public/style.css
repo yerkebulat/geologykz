@@ -1,4 +1,4 @@
-:root{--bg:#fafaf9;--card:#fff;--line:#e7e5e4;--text:#1c1917;--muted:#78716c;--soft:#f5f5f4;--r:14px;--shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.06);--sans:Inter,system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;--serif:"Source Serif Pro","Iowan Old Style","Palatino Linotype",Palatino,"Times New Roman",serif;--paper:#efe8dc;--rule:rgba(28,25,23,.14);--map-tools-reserve:calc(20px + env(safe-area-inset-bottom, 0px) + 4 * 40px + 3 * 6px)}
+:root{--bg:#fafaf9;--card:#fff;--line:#e7e5e4;--text:#1c1917;--muted:#78716c;--soft:#f5f5f4;--r:14px;--shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.06);--sans:Inter,system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;--serif:"Source Serif Pro","Iowan Old Style","Palatino Linotype",Palatino,"Times New Roman",serif;--paper:#efe8dc;--rule:rgba(28,25,23,.14);--map-tools-reserve:calc(70px + env(safe-area-inset-bottom, 0px) + 4 * 40px + 3 * 6px)}
 @font-face{font-family:"Source Serif Pro";src:url("fonts/source-serif-pro-regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:"Source Serif Pro";src:url("fonts/source-serif-pro-semibold.woff2") format("woff2");font-weight:600;font-style:normal;font-display:swap}
 @font-face{font-family:"Source Serif Pro";src:url("fonts/source-serif-pro-italic.woff2") format("woff2");font-weight:400;font-style:italic;font-display:swap}
@@ -286,9 +286,9 @@ body.panel-closed .map-scale{left:max(12px, calc(env(safe-area-inset-left, 0px) 
 #profile-btn{animation-delay:160ms}
 #compare-btn{animation-delay:200ms}
 #obs-btn{animation-delay:240ms}
-#globe-toggle{animation-delay:280ms}
+#globe-toggle{animation-delay:0ms}
 #print-btn{animation-delay:320ms}
-#gps-btn{animation-delay:40ms}
+#gps-btn{animation-delay:0ms}
 .north-tools .measure-btn{flex:none}
 .north-tools .measure-btn[aria-pressed="true"]{background:var(--text);color:#fff;border-color:var(--text)}
 .measure-box button svg{width:19px;height:19px;display:block}
@@ -342,7 +342,7 @@ body.panel-closed .map-scale{left:max(12px, calc(env(safe-area-inset-left, 0px) 
 .compare-grip svg{width:16px;height:16px;display:block}
 .compare-handle:focus-visible{outline:none}
 .compare-handle:focus-visible .compare-grip{outline:2px solid var(--text);outline-offset:2px}
-.gps-bar{position:absolute;left:0;bottom:calc(100% + 8px);z-index:4;width:min(260px, calc(100vw - 24px));max-height:min(50vh, 380px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:8px;pointer-events:auto}
+.gps-bar{position:absolute;left:auto;right:0;bottom:calc(100% + 8px);z-index:4;width:min(260px, calc(100vw - 24px));max-height:min(50vh, 380px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:8px;pointer-events:auto}
 .gps-bar[hidden]{display:none}
 .gps-status{font-size:11px;color:var(--muted);font-family:var(--mono);margin:0 0 6px;min-height:14px}
 .gps-log{display:flex;gap:4px}
@@ -863,7 +863,16 @@ body.sketch-panning #mapview .maplibregl-canvas,body.nav-panning #mapview .mapli
 .nav3d-group button{display:flex;align-items:center;justify-content:center;color:var(--text)}
 .nav3d-group button svg{width:18px;height:18px;display:block}
 /* Room above the zoom buttons for the 3D tilt and rotate group, so the legend does not sit on it */
-body.mode-3d{--map-tools-reserve:calc(68px + env(safe-area-inset-bottom, 0px) + 4 * 40px + 3 * 6px)}
+/* The bottom-right corner is 50px taller since the location button moved above the zoom buttons */
+body.mode-3d{--map-tools-reserve:calc(118px + env(safe-area-inset-bottom, 0px) + 4 * 40px + 3 * 6px)}
+
+/* Current location button in the bottom-right corner, directly above the zoom buttons */
+.gps-ctrl{position:relative;display:flex;justify-content:flex-end}
+.gps-ctrl .gps-btn,.gps-ctrl #gps-btn{flex:none;width:40px;height:40px;padding:0;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);cursor:pointer;box-shadow:var(--shadow)}
+.gps-ctrl #gps-btn svg{width:20px;height:20px;display:block}
+.gps-ctrl #gps-btn[aria-pressed="true"]{background:var(--text);color:#fff;border-color:var(--text)}
+.gps-ctrl #gps-btn:hover{background:var(--soft)}
+.gps-ctrl #gps-btn[aria-pressed="true"]:hover{background:var(--text)}
 
 /* Offline area cache panel */
 #offline-btn{animation-delay:360ms}

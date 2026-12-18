@@ -29,7 +29,7 @@
     area: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7.5 14 5l4.5 5.5-3 7L7 18z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="6" cy="7.5" r="1.3" fill="currentColor"/><circle cx="18.5" cy="10.5" r="1.3" fill="currentColor"/><circle cx="7" cy="18" r="1.3" fill="currentColor"/></svg>',
     chart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 16.8 9 10.2l4 3.6 7.5-7.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 20.5h17" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
     swipe: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 4.5v15" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8.4 9.5 6.4 12l2 2.5M15.6 9.5 17.6 12l-2 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    gps: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="7.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.2 3.4"/><path d="M12 2.4v2.4M12 19.2v2.4M2.4 12h2.4M19.2 12h2.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    gps: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.6v3.6M12 18.8v3.6M1.6 12h3.6M18.8 12h3.6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><circle cx="12" cy="12" r="6.6" fill="none" stroke="currentColor" stroke-width="2.1"/><circle cx="12" cy="12" r="2.9" fill="currentColor"/></svg>',
     download: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M8 11.5 12 15.5l4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 19.2h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'
   };
   const SITE = window.ATLAS_SITE || { mode: 'atlas' };
@@ -2324,8 +2324,8 @@
     'profile-btn': 4,
     'compare-btn': 5,
     'obs-btn': 6,
-    'globe-toggle': 7,
-    'print-btn': 8
+    'print-btn': 7,
+    'offline-btn': 8
   };
   function ensureToolsGrid() {
     const box = $('measure-box');
@@ -4064,11 +4064,15 @@
     btn.setAttribute('aria-label', t('tool.gps'));
     btn.setAttribute('aria-pressed', 'false');
     btn.innerHTML = ICON.gps;
-    const left = document.querySelector('.north-tools');
-    const topBtn = $('topview-btn');
+    // Current location sits in the bottom-right corner, directly above the zoom buttons.
     btn.classList.add('topview-btn');
-    if (left && topBtn) left.insertBefore(btn, topBtn);
-    else if (left) left.insertBefore(btn, left.firstChild);
+    const corner = document.querySelector('.maplibregl-ctrl-bottom-right');
+    const zoomGroup = corner && corner.querySelector('.maplibregl-ctrl-group:not(.nav3d-group)');
+    const gpsCtrl = document.createElement('div');
+    gpsCtrl.className = 'maplibregl-ctrl gps-ctrl';
+    gpsCtrl.appendChild(btn);
+    if (corner && zoomGroup) corner.insertBefore(gpsCtrl, zoomGroup);
+    else if (corner) corner.appendChild(gpsCtrl);
     else if (box) box.appendChild(btn);
 
     let gpsOn = false, watchId = null, lastFix = null, follow = true;
@@ -4181,6 +4185,7 @@
       savePoints();
       drawPoints();
       renderList();
+      placePanel();
       if (noteInp) noteInp.value = '';
     }
     function csvCell(v) {
@@ -4217,6 +4222,25 @@
         download(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }), base + '.csv');
       }
     }
+    function placePanel() {
+      if (!panel || panel.hidden) return;
+      const host = panel.offsetParent;
+      if (!host) return;
+      const hr = host.getBoundingClientRect();
+      let top = btn.getBoundingClientRect().top;
+      const grid = $('tools-grid');
+      if (grid && grid.getBoundingClientRect().height) top = Math.min(top, grid.getBoundingClientRect().top);
+      const nav3d = document.querySelector('.nav3d-group');
+      if (nav3d && !nav3d.hidden && nav3d.getBoundingClientRect().height) top = Math.min(top, nav3d.getBoundingClientRect().top);
+      panel.style.bottom = Math.round(hr.bottom - top + 8) + 'px';
+      const vw = document.documentElement.clientWidth;
+      const w = panel.getBoundingClientRect().width;
+      let right = 0;
+      const left = hr.right - w;
+      if (left < 10) right = Math.round(left - 10);
+      if (hr.right - right > vw - 10) right = Math.round(hr.right - (vw - 10));
+      panel.style.right = right + 'px';
+    }
     function buildPanel() {
       if (panel) return;
       panel = document.createElement('div');
@@ -4228,8 +4252,8 @@
         '<button type="button" class="gps-log-btn" disabled>' + esc(t('gps.log')) + '</button></div>' +
         '<div class="gps-list"></div>' +
         '<div class="gps-actions"><button type="button" data-exp="csv">' + esc(t('gps.csv')) + '</button><button type="button" data-exp="geojson">' + esc(t('gps.geojson')) + '</button></div>';
-      const left = document.querySelector('.north-tools');
-      if (left) left.appendChild(panel);
+      // The panel opens above the location button, or above the tools grid when that reaches higher.
+      if (gpsCtrl.parentNode) gpsCtrl.appendChild(panel);
       else if (box) box.appendChild(panel);
       else (document.querySelector('.wrap') || document.body).appendChild(panel);
       statusEl = panel.querySelector('.gps-status');
@@ -4244,6 +4268,7 @@
           savePoints();
           drawPoints();
           renderList();
+          placePanel();
           return;
         }
         const ex = ev.target.closest('[data-exp]');
@@ -4257,6 +4282,7 @@
       btn.setAttribute('aria-pressed', 'true');
       buildPanel();
       panel.hidden = false;
+      placePanel();
       status(t('gps.waiting'));
       renderList();
       drawPoints();
@@ -4305,6 +4331,9 @@
       el.addEventListener('touchstart', ev => ev.stopPropagation(), { passive: true });
       el.addEventListener('click', run);
     })(btn, () => { if (gpsOn) stopWatch(); else startWatch(); });
+    map.on('resize', placePanel);
+    window.addEventListener('resize', placePanel);
+    window.addEventListener('atlas-3d', () => requestAnimationFrame(placePanel));
     map.on('zoom', drawAccuracy);
     map.on('rotate', () => { if (gpsOn) placeMarker(); });
     map.on('dragstart', () => { if (gpsOn) follow = false; });
@@ -4410,7 +4439,11 @@
     btn.setAttribute('aria-label', t('tool.3d'));
     btn.title = '3D';
     btn.innerHTML = ICON.globe;
-    placeToolBtn(btn);
+    // 3D globe joins the camera controls on the bottom left, above Top view and the north arrow.
+    btn.classList.add('topview-btn');
+    const leftTools = document.querySelector('.north-tools');
+    if (leftTools) leftTools.insertBefore(btn, leftTools.firstChild);
+    else placeToolBtn(btn);
 
     function persist(v) {
       try { localStorage.setItem(STORE, v ? '1' : '0'); } catch (e) {}

@@ -354,7 +354,7 @@
     btn.title = t('tool.offline');
     btn.setAttribute('aria-label', t('tool.offline'));
     btn.setAttribute('aria-haspopup', 'dialog');
-    btn.style.order = '9';
+    btn.style.order = '8';
     btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 17v2.2A1.8 1.8 0 0 0 5.8 21h12.4a1.8 1.8 0 0 0 1.8-1.8V17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
     btn.addEventListener('click', openModal);
     if (window.atlasI18n && window.atlasI18n.onChange) window.atlasI18n.onChange(function () {
