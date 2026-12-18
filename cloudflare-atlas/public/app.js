@@ -193,7 +193,19 @@
     pitch: START ? (START.pitch || 0) : 0,
     attributionControl: false, maxZoom: 19, maxPitch: 0
   });
-  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
+  // Zoom moves into the bottom-left column, above location, 3D, Top view and the north arrow.
+  {
+    const zoomIn = document.querySelector('.maplibregl-ctrl-zoom-in');
+    const zoomGroup = zoomIn && zoomIn.closest('.maplibregl-ctrl-group');
+    const leftTools = document.querySelector('.north-tools');
+    if (zoomGroup && leftTools) {
+      zoomGroup.classList.add('zoom-group');
+      const holder = zoomGroup.parentElement;
+      leftTools.insertBefore(zoomGroup, leftTools.firstChild);
+      if (holder && holder.classList.contains('maplibregl-ctrl-bottom-left') && !holder.children.length) holder.remove();
+    }
+  }
   // Wheel zoom a little quicker (it already zooms toward the cursor).
   try { map.scrollZoom.setWheelZoomRate(1 / 350); map.scrollZoom.setZoomRate(1 / 80); } catch (e) {}
   // Double-click zoom is replaced by a smooth fly-in (initNav). Touch double-tap zoom stays native.
@@ -2605,19 +2617,10 @@
       return true;
     }
     function place() {
-      const wrapEl = document.querySelector('.wrap');
-      const corner = document.querySelector('.maplibregl-ctrl-bottom-right');
-      const wr = wrapEl ? wrapEl.getBoundingClientRect() : { right: window.innerWidth, bottom: window.innerHeight };
-      const gap = 8;
+      // The tools grid sits flush in the bottom-right corner.
       const edge = matchMedia('(max-width:700px)').matches ? 10 : 12;
-      let right = 52, bottom = edge;
-      if (corner) {
-        const cr = corner.getBoundingClientRect();
-        right = Math.max(edge, Math.round(wr.right - cr.left + gap));
-        bottom = Math.max(edge, Math.round(wr.bottom - cr.bottom));
-      }
-      box.style.right = right + 'px';
-      box.style.bottom = 'calc(' + bottom + 'px + env(safe-area-inset-bottom, 0px))';
+      box.style.right = 'max(' + edge + 'px, calc(env(safe-area-inset-right, 0px) + ' + edge + 'px))';
+      box.style.bottom = 'max(' + edge + 'px, calc(env(safe-area-inset-bottom, 0px) + ' + edge + 'px))';
     }
     function bindMeasureTap(el, fn) {
       if (!el) return;
@@ -4064,15 +4067,14 @@
     btn.setAttribute('aria-label', t('tool.gps'));
     btn.setAttribute('aria-pressed', 'false');
     btn.innerHTML = ICON.gps;
-    // Current location sits in the bottom-right corner, directly above the zoom buttons.
+    // Current location sits in the bottom-left column, below zoom and above the 3D globe.
     btn.classList.add('topview-btn');
-    const corner = document.querySelector('.maplibregl-ctrl-bottom-right');
-    const zoomGroup = corner && corner.querySelector('.maplibregl-ctrl-group:not(.nav3d-group)');
-    const gpsCtrl = document.createElement('div');
-    gpsCtrl.className = 'maplibregl-ctrl gps-ctrl';
-    gpsCtrl.appendChild(btn);
-    if (corner && zoomGroup) corner.insertBefore(gpsCtrl, zoomGroup);
-    else if (corner) corner.appendChild(gpsCtrl);
+    const left = document.querySelector('.north-tools');
+    const globeBtn = $('globe-toggle');
+    const zoomGroup = left && left.querySelector('.zoom-group');
+    if (left && globeBtn) left.insertBefore(btn, globeBtn);
+    else if (left && zoomGroup) left.insertBefore(btn, zoomGroup.nextSibling);
+    else if (left) left.insertBefore(btn, left.firstChild);
     else if (box) box.appendChild(btn);
 
     let gpsOn = false, watchId = null, lastFix = null, follow = true;
@@ -4227,19 +4229,25 @@
       const host = panel.offsetParent;
       if (!host) return;
       const hr = host.getBoundingClientRect();
-      let top = btn.getBoundingClientRect().top;
+      const br = btn.getBoundingClientRect();
+      const ph = panel.getBoundingClientRect().height;
+      // Bottom edge lined up with the location button, kept inside the map.
+      let bottom = hr.bottom - br.bottom;
+      const wrapEl = document.querySelector('.wrap');
+      const wr = wrapEl ? wrapEl.getBoundingClientRect() : { top: 0 };
+      const maxBottom = hr.bottom - wr.top - ph - 10;
+      if (bottom > maxBottom) bottom = maxBottom;
+      panel.style.left = Math.round(br.right - hr.left + 8) + 'px';
+      panel.style.bottom = Math.round(bottom) + 'px';
+      // Lift the panel above the tools grid if the two would overlap.
+      const pr = panel.getBoundingClientRect();
       const grid = $('tools-grid');
-      if (grid && grid.getBoundingClientRect().height) top = Math.min(top, grid.getBoundingClientRect().top);
-      const nav3d = document.querySelector('.nav3d-group');
-      if (nav3d && !nav3d.hidden && nav3d.getBoundingClientRect().height) top = Math.min(top, nav3d.getBoundingClientRect().top);
-      panel.style.bottom = Math.round(hr.bottom - top + 8) + 'px';
-      const vw = document.documentElement.clientWidth;
-      const w = panel.getBoundingClientRect().width;
-      let right = 0;
-      const left = hr.right - w;
-      if (left < 10) right = Math.round(left - 10);
-      if (hr.right - right > vw - 10) right = Math.round(hr.right - (vw - 10));
-      panel.style.right = right + 'px';
+      const gr = grid && grid.getBoundingClientRect();
+      if (gr && gr.width && pr.right > gr.left - 6 && pr.left < gr.right + 6 && pr.bottom > gr.top - 8 && pr.top < gr.bottom) {
+        bottom += pr.bottom - (gr.top - 8);
+      }
+      if (bottom > maxBottom) bottom = maxBottom;
+      panel.style.bottom = Math.round(bottom) + 'px';
     }
     function buildPanel() {
       if (panel) return;
@@ -4252,8 +4260,8 @@
         '<button type="button" class="gps-log-btn" disabled>' + esc(t('gps.log')) + '</button></div>' +
         '<div class="gps-list"></div>' +
         '<div class="gps-actions"><button type="button" data-exp="csv">' + esc(t('gps.csv')) + '</button><button type="button" data-exp="geojson">' + esc(t('gps.geojson')) + '</button></div>';
-      // The panel opens above the location button, or above the tools grid when that reaches higher.
-      if (gpsCtrl.parentNode) gpsCtrl.appendChild(panel);
+      // The panel opens to the right of the bottom-left column, lined up with the location button.
+      if (left) left.appendChild(panel);
       else if (box) box.appendChild(panel);
       else (document.querySelector('.wrap') || document.body).appendChild(panel);
       statusEl = panel.querySelector('.gps-status');
@@ -4442,7 +4450,9 @@
     // 3D globe joins the camera controls on the bottom left, above Top view and the north arrow.
     btn.classList.add('topview-btn');
     const leftTools = document.querySelector('.north-tools');
-    if (leftTools) leftTools.insertBefore(btn, leftTools.firstChild);
+    const topBtn = $('topview-btn');
+    if (leftTools && topBtn) leftTools.insertBefore(btn, topBtn);
+    else if (leftTools) leftTools.insertBefore(btn, leftTools.firstChild);
     else placeToolBtn(btn);
 
     function persist(v) {
@@ -4655,6 +4665,12 @@
       group.appendChild(b);
     });
     map.addControl({ onAdd() { return group; }, onRemove() { group.remove(); } }, 'bottom-right');
+    // 3D tilt and rotate buttons sit in the bottom-right corner, above the attribution button.
+    {
+      const corner = group.parentElement;
+      const attrib = corner && corner.querySelector('.maplibregl-ctrl-attrib');
+      if (corner && attrib) corner.insertBefore(group, attrib);
+    }
     window.addEventListener('atlas-3d', () => { group.hidden = !is3d(); });
 
     // Keys: N resets north, R resets the view. Arrows pan when the map does not have focus
@@ -4688,6 +4704,14 @@
   initProfile();
   initCompare();
   initGps();
+  // Bottom-left column, top to bottom: zoom, location, 3D globe, Top view, north arrow.
+  {
+    const leftTools = document.querySelector('.north-tools');
+    if (leftTools) {
+      const want = [leftTools.querySelector('.zoom-group'), $('gps-btn'), $('globe-toggle'), $('topview-btn'), $('map-north')];
+      want.forEach(el => { if (el && el.parentElement === leftTools) leftTools.appendChild(el); });
+    }
+  }
   initGoTo();
 
   // Clicked point coordinates with a Copy button, in the feature popup or a small one of its own.

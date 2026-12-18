@@ -1,4 +1,4 @@
-:root{--bg:#fafaf9;--card:#fff;--line:#e7e5e4;--text:#1c1917;--muted:#78716c;--soft:#f5f5f4;--r:14px;--shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.06);--sans:Inter,system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;--serif:"Source Serif Pro","Iowan Old Style","Palatino Linotype",Palatino,"Times New Roman",serif;--paper:#efe8dc;--rule:rgba(28,25,23,.14);--map-tools-reserve:calc(70px + env(safe-area-inset-bottom, 0px) + 4 * 40px + 3 * 6px)}
+:root{--bg:#fafaf9;--card:#fff;--line:#e7e5e4;--text:#1c1917;--muted:#78716c;--soft:#f5f5f4;--r:14px;--shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.06);--sans:Inter,system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;--serif:"Source Serif Pro","Iowan Old Style","Palatino Linotype",Palatino,"Times New Roman",serif;--paper:#efe8dc;--rule:rgba(28,25,23,.14);--map-tools-reserve:calc(54px + env(safe-area-inset-bottom, 0px) + 4 * 40px + 3 * 6px)}
 @font-face{font-family:"Source Serif Pro";src:url("fonts/source-serif-pro-regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:"Source Serif Pro";src:url("fonts/source-serif-pro-semibold.woff2") format("woff2");font-weight:600;font-style:normal;font-display:swap}
 @font-face{font-family:"Source Serif Pro";src:url("fonts/source-serif-pro-italic.woff2") format("woff2");font-weight:400;font-style:italic;font-display:swap}
@@ -263,7 +263,7 @@ body.panel-closed .map-scale{left:max(12px, calc(env(safe-area-inset-left, 0px) 
 }
 
 /* Map tools as separate floating buttons: 3D, Sketch, Measure, Print. Hidden until the map loads. */
-.measure-box{position:absolute;right:52px;bottom:max(12px, calc(env(safe-area-inset-bottom, 0px) + 12px));z-index:3;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
+.measure-box{position:absolute;right:12px;bottom:max(12px, calc(env(safe-area-inset-bottom, 0px) + 12px));z-index:3;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
 .measure-box[hidden]{display:none}
 .measure-box button{pointer-events:auto;width:40px;height:40px;padding:0;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font:inherit;font-size:13px;cursor:pointer;box-shadow:var(--shadow);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;animation:tool-btn-in .45s cubic-bezier(.22,1,.36,1) both;transition:background-color .18s ease,color .18s ease,transform .16s ease,box-shadow .18s ease}
 .draw-row{display:flex;gap:6px;pointer-events:none}
@@ -342,7 +342,7 @@ body.panel-closed .map-scale{left:max(12px, calc(env(safe-area-inset-left, 0px) 
 .compare-grip svg{width:16px;height:16px;display:block}
 .compare-handle:focus-visible{outline:none}
 .compare-handle:focus-visible .compare-grip{outline:2px solid var(--text);outline-offset:2px}
-.gps-bar{position:absolute;left:auto;right:0;bottom:calc(100% + 8px);z-index:4;width:min(260px, calc(100vw - 24px));max-height:min(50vh, 380px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:8px;pointer-events:auto}
+.gps-bar{position:absolute;left:calc(100% + 8px);right:auto;bottom:0;z-index:4;width:min(260px, calc(100vw - 24px));max-height:min(50vh, 380px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:8px;pointer-events:auto}
 .gps-bar[hidden]{display:none}
 .gps-status{font-size:11px;color:var(--muted);font-family:var(--mono);margin:0 0 6px;min-height:14px}
 .gps-log{display:flex;gap:4px}
@@ -369,7 +369,7 @@ body.panel-closed .map-scale{left:max(12px, calc(env(safe-area-inset-left, 0px) 
 body.measure-on #mapview,body.measure-on #mapview *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body.measure-on #mapview .maplibregl-canvas{touch-action:manipulation}
 @media (max-width:700px){
-  .measure-box{right:50px}
+  .measure-box{right:10px}
   body:not(.panel-closed) .measure-box{display:none}
   body.panel-closed .profile-panel{bottom:calc(var(--map-tools-reserve) + env(safe-area-inset-bottom, 0px));max-height:calc(100% - var(--map-tools-reserve) - 12px)}
 }
@@ -863,16 +863,31 @@ body.sketch-panning #mapview .maplibregl-canvas,body.nav-panning #mapview .mapli
 .nav3d-group button{display:flex;align-items:center;justify-content:center;color:var(--text)}
 .nav3d-group button svg{width:18px;height:18px;display:block}
 /* Room above the zoom buttons for the 3D tilt and rotate group, so the legend does not sit on it */
-/* The bottom-right corner is 50px taller since the location button moved above the zoom buttons */
-body.mode-3d{--map-tools-reserve:calc(118px + env(safe-area-inset-bottom, 0px) + 4 * 40px + 3 * 6px)}
+/* In 3D the tilt and rotate buttons sit above the attribution button, so the legend needs more room */
+body.mode-3d{--map-tools-reserve:calc(196px + env(safe-area-inset-bottom, 0px) + 4 * 40px + 3 * 6px)}
 
-/* Current location button in the bottom-right corner, directly above the zoom buttons */
-.gps-ctrl{position:relative;display:flex;justify-content:flex-end}
-.gps-ctrl .gps-btn,.gps-ctrl #gps-btn{flex:none;width:40px;height:40px;padding:0;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);cursor:pointer;box-shadow:var(--shadow)}
-.gps-ctrl #gps-btn svg{width:20px;height:20px;display:block}
-.gps-ctrl #gps-btn[aria-pressed="true"]{background:var(--text);color:#fff;border-color:var(--text)}
-.gps-ctrl #gps-btn:hover{background:var(--soft)}
-.gps-ctrl #gps-btn[aria-pressed="true"]:hover{background:var(--text)}
+/* Bottom-left column: 3D tilt and rotate, zoom, location, 3D globe, Top view, north arrow */
+.north-tools .zoom-group{float:none;margin:0;width:40px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.north-tools .zoom-group button{width:38px;height:34px}
+.north-tools .zoom-group button+button{border-top:1px solid var(--line)}
+.north-tools .zoom-group button:hover{background:var(--soft)}
+.north-tools .zoom-group button:focus-visible{outline:2px solid var(--text);outline-offset:-2px;box-shadow:none}
+.north-tools .maplibregl-ctrl-icon{opacity:.85}
+
+/* Small attribution button right aligned above the tools grid in the bottom-right corner */
+.maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib{margin-bottom:calc(max(12px, env(safe-area-inset-bottom, 0px) + 12px) + 4 * 40px + 3 * 6px + 8px)}
+@media (max-width:700px){
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib{margin-right:10px;margin-bottom:calc(max(10px, env(safe-area-inset-bottom, 0px) + 10px) + 4 * 40px + 3 * 6px + 8px)}
+  body:not(.panel-closed) .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib{margin-bottom:0}
+}
+/* The opened attribution text stops before the bottom-left column */
+@media (max-width:700px){
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-compact-show{box-sizing:border-box;max-width:calc(100vw - 76px)}
+}
+@media (min-width:701px){
+  body:not(.panel-closed) .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-compact-show{box-sizing:border-box;max-width:calc(100vw - 392px)}
+  body.panel-closed .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-compact-show{box-sizing:border-box;max-width:calc(100vw - 80px)}
+}
 
 /* Offline area cache panel */
 #offline-btn{animation-delay:360ms}
