@@ -8,7 +8,7 @@ import { GEOLOGY_PATH, geologyBody, geologyCopy } from "./geology.js";
 export const SITE = "https://kzgeology.com";
 const LANGS = ["en", "ru", "kk"];
 const OG_IMAGE = SITE + "/og.png";
-const SEO_V = "28"; // bump to drop cached pages after a template change
+const SEO_V = "30"; // bump to drop cached pages after a template change
 const SPA_PATHS = ["/", "/about", "/about/made", "/about/geology", "/about/maps", "/sources", "/contribute", "/open-source", "/authors"];
 const SITEMAP_SPA_PATHS = SPA_PATHS.filter((p) => p !== "/about/geology" && p !== "/about/maps");
 const LOCALE = { en: "en_US", ru: "ru_RU", kk: "kk_KZ" };
@@ -46,12 +46,12 @@ const T = {
   authorsDesc: { en: "Authors and contributors of kzgeology.", ru: "Авторы и участники проекта kzgeology.", kk: "kzgeology жобасының авторлары мен қатысушылары." },
   homeTitle: {
     en: "Kazakhstan geology map: geological map of Kazakhstan | kzgeology",
-    ru: "Геологическая карта Казахстана: карта геологии онлайн | kzgeology",
+    ru: "Геологическая карта Казахстана и карта недропользования | kzgeology",
     kk: "Қазақстан геология картасы: геологиялық карта онлайн | kzgeology",
   },
   homeDesc: {
     en: "Kazakhstan geology on kzgeology: the 1:1.5M geological map of Kazakhstan, 1:200,000 sheets, faults, mineral deposits and seismicity. Free, no login.",
-    ru: "Геология Казахстана на карте: геологическая карта 1:1 500 000, листы 1:200 000, разломы, месторождения и сейсмичность. Бесплатная карта геологии, без входа.",
+    ru: "Геологическая карта Казахстана 1:1 500 000, листы 1:200 000, разломы, месторождения, сейсмичность и карта недропользования: лицензии, участки под заявки и аукционы. Бесплатно, без входа.",
     kk: "Қазақстан геология картасы және Қазақстанның геологиялық картасы онлайн: 1:1 500 000 геологиялық карта, 1:200 000 парақтар, жарылымдар, кен орындары және сейсмикалық белсенділік. Тегін, кірусіз.",
   },
   mapsDesc: {
@@ -77,7 +77,44 @@ const T = {
   sheetTitle: { en: "Geological sheet {id}, 1:200,000", ru: "Геологический лист {id}, 1:200 000", kk: "{id} геологиялық карта парағы, 1:200 000" },
   yearPart: { en: ", {y}", ru: ", {y} год", kk: ", {y} жыл" },
   extentPart: { en: " Extent: {ext}.", ru: " Охват: {ext}.", kk: " Қамту аумағы: {ext}." },
+  sheets500H: { en: "Geological sheets at 1:500,000", ru: "Геологические листы 1:500 000", kk: "1:500 000 геологиялық парақтар" },
+  sheet500Title: { en: "Geological sheet {id}, 1:500,000", ru: "Геологический лист {id}, 1:500 000", kk: "{id} геологиялық карта парағы, 1:500 000" },
+  sheet500Desc: {
+    en: "Geological sheet {id} at 1:500,000, {series}. Covers {ext}. Open it on the kzgeology map, the free geological map viewer for Kazakhstan.",
+    ru: "Геологический лист {id} масштаба 1:500 000, {series}. Охват: {ext}. Откройте его на карте kzgeology, бесплатной геологической карте Казахстана.",
+    kk: "{id} геологиялық карта парағы, масштабы 1:500 000, {series}. Қамту аумағы: {ext}. Оны Қазақстанның тегін геологиялық картасы kzgeology-да ашыңыз.",
+  },
+  series500: {
+    south: { en: "South Kazakhstan series", ru: "Южно-Казахстанская серия", kk: "Оңтүстік Қазақстан сериясы" },
+    central: { en: "Central Kazakhstan series", ru: "Центрально-Казахстанская серия", kk: "Орталық Қазақстан сериясы" },
+    east: { en: "East Kazakhstan series", ru: "Восточно-Казахстанская серия", kk: "Шығыс Қазақстан сериясы" },
+  },
+  observationsH: { en: "Field observations", ru: "Полевые наблюдения", kk: "Далалық бақылаулар" },
+  observationsDesc: {
+    en: "Field observations on the kzgeology map: outcrops, pits, ore, faults and more, with photos and coordinates.",
+    ru: "Полевые наблюдения на карте kzgeology: обнажения, карьеры, руды, разломы и другое, с фото и координатами.",
+    kk: "kzgeology картасындағы далалық бақылаулар: жыныс шығымдары, карьерлер, кен, жарылымдар және басқалары, фото мен координаттарымен.",
+  },
+  type: { en: "Type", ru: "Тип", kk: "Түрі" },
+  observer: { en: "Observer", ru: "Наблюдатель", kk: "Бақылаушы" },
+  date: { en: "Date", ru: "Дата", kk: "Күні" },
+  coordinates: { en: "Coordinates", ru: "Координаты", kk: "Координаттар" },
+  interpretation: { en: "Interpretation", ru: "Интерпретация", kk: "Интерпретация" },
+  photos: { en: "Photos", ru: "Фотографии", kk: "Фотосуреттер" },
+  videos: { en: "Videos", ru: "Видео", kk: "Бейнежазбалар" },
   notFound: { en: "Page not found", ru: "Страница не найдена", kk: "Бет табылмады" },
+};
+
+const TYPE_LABELS = {
+  outcrop: { en: "Outcrop", ru: "Обнажение", kk: "Жыныс шығымы" },
+  pit: { en: "Pit or quarry", ru: "Карьер", kk: "Қарьер" },
+  ore: { en: "Ore", ru: "Руда", kk: "Кен" },
+  waste: { en: "Waste rock", ru: "Вскрышная порода", kk: "Бос жыныс" },
+  fault: { en: "Fault or structure", ru: "Разлом или структура", kk: "Жарылым немесе құрылым" },
+  contact: { en: "Contact", ru: "Контакт", kk: "Контакт" },
+  fold: { en: "Fold", ru: "Складка", kk: "Қатпар" },
+  core: { en: "Core", ru: "Керн", kk: "Керн" },
+  other: { en: "Other", ru: "Другое", kk: "Басқа" },
 };
 
 function tr(key, lang, vars) {
@@ -161,6 +198,53 @@ function slugOk(s) {
   return /^[a-z0-9][a-z0-9_-]{0,80}$/.test(s);
 }
 
+// 1:500,000 sheet ids use Cyrillic letters (K-41-А); slugs and display names use Latin ones.
+function sheet500Slug(id) {
+  return String(id || "")
+    .toLowerCase()
+    .replace(/[абвг]/g, (c) => ({ а: "a", б: "b", в: "v", г: "g" }[c]));
+}
+
+function latinSheetId(id) {
+  return String(id || "").replace(/[АБВГабвг]/g, (c) => ({ А: "A", Б: "B", В: "V", Г: "G", а: "a", б: "b", в: "v", г: "g" }[c]));
+}
+
+function series500Name(series, lang) {
+  const s = String(series || "").toLowerCase();
+  let key = null;
+  if (/south|южн|оңт/i.test(s)) key = "south";
+  else if (/central|центр|орта/i.test(s)) key = "central";
+  else if (/east|восточ|шығы/i.test(s)) key = "east";
+  if (key) return T.series500[key][lang];
+  return String(series || "");
+}
+
+function typeLabel(typ, lang) {
+  const row = TYPE_LABELS[typ] || TYPE_LABELS.other;
+  return row[lang] || row.en;
+}
+
+function obsField(p, field, lang) {
+  const i18n = p[field + "_i18n"];
+  const key = lang === "en" ? "en" : lang;
+  let v = i18n && typeof i18n === "object" && typeof i18n[key] === "string" && i18n[key].trim() ? i18n[key] : "";
+  if (!v && p[field] != null) v = String(p[field]).trim();
+  if (!v && i18n && typeof i18n === "object" && typeof i18n.en === "string") v = i18n.en.trim();
+  return v;
+}
+
+function firstPhoto(p) {
+  const photos = Array.isArray(p.photos) ? p.photos : [];
+  for (const ph of photos) {
+    if (ph && typeof ph.src === "string" && /^\/data\/observations\//.test(ph.src)) return ph;
+  }
+  return null;
+}
+
+// 1:200,000 sheet count shown across the site (About, Sources, legend): 502 sheets covering
+// Kazakhstan. sheets.json has 498 files because some scans combine several sheets.
+const SHEET_COUNT_200K = 502;
+
 /* ---------- i18n table (parsed from the same i18n.js the browser loads) ---------- */
 
 let STR_MEMO = null;
@@ -243,6 +327,66 @@ async function loadSheets(env) {
   list.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   SHEETS = { at: Date.now(), list, bySlug, uploaded: obj.uploaded ? new Date(obj.uploaded).toISOString().slice(0, 10) : null, attribution: d.attribution || "" };
   return SHEETS;
+}
+
+let SHEETS500 = null;
+
+async function loadSheets500(env) {
+  if (SHEETS500 && Date.now() - SHEETS500.at < CATALOG_TTL) return SHEETS500;
+  const obj = await env.TILES.get("public/data/geo500/sheets.json");
+  if (!obj) return SHEETS500 || { at: Date.now(), list: [], bySlug: {}, uploaded: null, attribution: "" };
+  let d;
+  try {
+    d = JSON.parse(await obj.text());
+  } catch (e) {
+    return SHEETS500 || { at: Date.now(), list: [], bySlug: {}, uploaded: null, attribution: "" };
+  }
+  const list = [];
+  const bySlug = {};
+  for (const s of d.sheets || []) {
+    const slug = sheet500Slug(s.id);
+    if (!slugOk(slug) || !Array.isArray(s.bounds) || s.bounds.length < 4) continue;
+    const row = { id: s.id, displayId: latinSheetId(s.id), slug, edition: s.edition, series: s.series, bounds: s.bounds, url: s.url || null };
+    list.push(row);
+    bySlug[slug] = row;
+  }
+  list.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  SHEETS500 = { at: Date.now(), list, bySlug, uploaded: obj.uploaded ? new Date(obj.uploaded).toISOString().slice(0, 10) : null, attribution: d.attribution || "" };
+  return SHEETS500;
+}
+
+let OBS = null;
+
+async function loadObservations(env) {
+  if (OBS && Date.now() - OBS.at < CATALOG_TTL) return OBS;
+  const obj = await env.TILES.get("public/data/observations.json");
+  if (!obj) return OBS || { at: Date.now(), list: [], byId: {}, uploaded: null };
+  let d;
+  try {
+    d = JSON.parse(await obj.text());
+  } catch (e) {
+    return OBS || { at: Date.now(), list: [], byId: {}, uploaded: null };
+  }
+  const list = [];
+  const byId = {};
+  for (const f of d.features || []) {
+    const p = f.properties || {};
+    const id = String(p.id || "");
+    if (!id || !/^[a-z0-9_-]+$/i.test(id)) continue;
+    let lat = null;
+    let lng = null;
+    const g = f.geometry;
+    if (g && g.type === "Point" && Array.isArray(g.coordinates) && g.coordinates.length >= 2) {
+      lng = Number(g.coordinates[0]);
+      lat = Number(g.coordinates[1]);
+    }
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    list.push({ id, lat, lng, p });
+    byId[id.toLowerCase()] = list[list.length - 1];
+  }
+  list.sort((a, b) => (obsField(a.p, "n", "en") < obsField(b.p, "n", "en") ? -1 : 1));
+  OBS = { at: Date.now(), list, byId, uploaded: obj.uploaded ? new Date(obj.uploaded).toISOString().slice(0, 10) : null };
+  return OBS;
 }
 
 /* ---------- shared head tags ---------- */
@@ -369,7 +513,11 @@ async function renderSpa(env, request, rest, lang, ctxInfo) {
   if (rest === "/about/maps") {
     try {
       const cat = await loadCatalog(env);
-      if (cat && sh) mapsHtml = mapsBody(lang, cat, sh);
+      if (cat && sh) {
+        const sh500 = await loadSheets500(env).catch(() => null);
+        const obs = await loadObservations(env).catch(() => null);
+        mapsHtml = mapsBody(lang, cat, sh, sh500, obs);
+      }
     } catch (e) {}
   }
   let rw = new HTMLRewriter()
@@ -467,7 +615,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : ""}
 <meta name="theme-color" content="#fafaf9">
 <link rel="preload" href="/fonts/source-serif-pro-semibold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts/fonts.css?v=1">
-<link rel="stylesheet" href="/seo.css?v=2">
+<link rel="stylesheet" href="/seo.css?v=3">
 ${head}
 </head>
 <body>
@@ -561,6 +709,154 @@ function sheetPage(sheet, lang, sheets) {
   return page({ lang, rest, title: title + " · kzgeology", desc, ld: [sheetLd, cr.ld], body });
 }
 
+function sheet500Page(sheet, lang, sheets500) {
+  const rest = "/sheets500/" + sheet.slug;
+  const ext = extentText(sheet.bounds, lang);
+  const seriesName = series500Name(sheet.series, lang);
+  const title = tr("sheet500Title", lang, { id: sheet.displayId });
+  const desc = tr("sheet500Desc", lang, { id: sheet.displayId, series: seriesName, ext: ext.replace(/\.$/, "") });
+  const credit = sheets500.attribution || "";
+  const [w, s, e, n] = sheet.bounds;
+  const deep = `${prefix(lang)}/#${viewHash(sheet.bounds)}&l=geo500&ov=`;
+  const near = sheets500.list
+    .filter((o) => o.slug !== sheet.slug && o.bounds[0] <= e + 0.02 && o.bounds[2] >= w - 0.02 && o.bounds[1] <= n + 0.02 && o.bounds[3] >= s - 0.02)
+    .slice(0, 12);
+  const cr = crumbs(lang, [
+    { name: "kzgeology", rest: "/", url: absUrl(lang, "/") },
+    { name: tr("maps", lang), rest: "/maps", url: absUrl(lang, "/maps") },
+    { name: sheet.displayId, rest },
+  ]);
+  const body =
+    cr.html +
+    `<h1>${esc(title)}</h1>` +
+    `<p class="sp-lede">${esc(desc)}</p>` +
+    facts([
+      [tr("scale", lang), "1:500,000"],
+      [tr("series", lang), esc(seriesName)],
+      [tr("extent", lang), esc(ext)],
+      [tr("source", lang), esc(credit)],
+    ]) +
+    `<p><a class="sp-cta" href="${esc(deep)}">${esc(tr("openOnMap", lang))}</a></p>` +
+    (near.length
+      ? `<h2>${esc(tr("adjacent", lang))}</h2><ul class="sp-chips">` + near.map((o) => `<li><a href="${esc(prefix(lang) + "/sheets500/" + o.slug)}">${esc(o.displayId)}</a></li>`).join("") + "</ul>"
+      : "");
+  const sheetLd = {
+    "@context": "https://schema.org",
+    "@type": "Map",
+    name: title,
+    description: desc,
+    url: absUrl(lang, rest),
+    inLanguage: lang,
+    spatialCoverage: { "@type": "Place", geo: { "@type": "GeoShape", box: `${s} ${w} ${n} ${e}` } },
+    isPartOf: { "@type": "CollectionPage", name: tr("mapsTitle", lang), url: absUrl(lang, "/maps") },
+    publisher: PUBLISHER,
+    isAccessibleForFree: true,
+  };
+  if (credit) sheetLd.citation = credit;
+  return page({ lang, rest, title: title + " · kzgeology", desc, ld: [sheetLd, cr.ld], body });
+}
+
+function observationsIndex(lang, obs) {
+  const rest = "/observations";
+  const title = tr("observationsH", lang);
+  const desc = tr("observationsDesc", lang);
+  const cr = crumbs(lang, [
+    { name: "kzgeology", rest: "/", url: absUrl(lang, "/") },
+    { name: title, rest },
+  ]);
+  let items = "";
+  for (const o of obs.list) {
+    const name = obsField(o.p, "n", lang);
+    const photo = firstPhoto(o.p);
+    const thumb = photo
+      ? `<img class="sp-thumb" src="${esc(photo.src)}"${photo.w && photo.h ? ` width="${Number(photo.w)}" height="${Number(photo.h)}"` : ""} loading="lazy" alt="">`
+      : "";
+    items += `<li><a class="sp-obs" href="${esc(prefix(lang) + "/observations/" + o.id)}">${thumb}<span><span class="sp-obs-name">${esc(name)}</span><span class="sp-obs-type">${esc(typeLabel(o.p.typ, lang))}</span></span></a></li>`;
+  }
+  const body = cr.html + `<h1>${esc(title)}</h1><p class="sp-lede">${esc(desc)}</p><ul class="sp-obs-list">${items}</ul>`;
+  const ld = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: title,
+    description: desc,
+    url: absUrl(lang, rest),
+    inLanguage: lang,
+    isPartOf: { "@type": "WebSite", name: "kzgeology", url: SITE + "/" },
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: obs.list.length,
+      itemListElement: obs.list.map((o, i) => ({ "@type": "ListItem", position: i + 1, name: obsField(o.p, "n", lang), url: absUrl(lang, "/observations/" + o.id) })),
+    },
+  };
+  return page({ lang, rest, title: title + " · kzgeology", desc, ld: [ld, cr.ld], body });
+}
+
+function observationPage(o, lang, obs) {
+  const rest = "/observations/" + o.id;
+  const p = o.p;
+  const name = obsField(p, "n", lang);
+  const obsText = obsField(p, "obs", lang);
+  const interp = obsField(p, "interp", lang);
+  const desc = trim(obsText, 155) || name;
+  const dateStr = String(p.at || "").slice(0, 10);
+  const coords = `${o.lat.toFixed(4)}, ${o.lng.toFixed(4)}`;
+  const deep = `${prefix(lang)}/#map=13/${o.lat.toFixed(4)}/${o.lng.toFixed(4)}&obs=${encodeURIComponent(o.id)}`;
+  const cr = crumbs(lang, [
+    { name: "kzgeology", rest: "/", url: absUrl(lang, "/") },
+    { name: tr("observationsH", lang), rest: "/observations", url: absUrl(lang, "/observations") },
+    { name, rest },
+  ]);
+  let body =
+    cr.html +
+    `<h1>${esc(name)}</h1>` +
+    facts([
+      [tr("type", lang), esc(typeLabel(p.typ, lang))],
+      [tr("observer", lang), esc(String(p.by || ""))],
+      [tr("date", lang), esc(dateStr)],
+      [tr("coordinates", lang), esc(coords)],
+    ]) +
+    `<p><a class="sp-cta" href="${esc(deep)}">${esc(tr("openOnMap", lang))}</a></p>`;
+  if (obsText) body += `<div class="sp-article"><p>${esc(obsText).replace(/\n/g, "<br>")}</p></div>`;
+  if (interp) body += `<h2>${esc(tr("interpretation", lang))}</h2><div class="sp-article"><p>${esc(interp).replace(/\n/g, "<br>")}</p></div>`;
+  const photos = (Array.isArray(p.photos) ? p.photos : []).filter((ph) => ph && typeof ph.src === "string" && /^\/data\/observations\//.test(ph.src));
+  if (photos.length) {
+    body += `<h2>${esc(tr("photos", lang))}</h2><div class="sp-photos">` + photos.map((ph) => {
+      const w = Number(ph.w) || 0;
+      const h = Number(ph.h) || 0;
+      return `<img src="${esc(ph.src)}"${w && h ? ` width="${w}" height="${h}"` : ""} loading="lazy" alt="${esc(name)}">`;
+    }).join("") + "</div>";
+  }
+  const videos = (Array.isArray(p.videos) ? p.videos : []).filter((v) => v && typeof v.src === "string" && /^\/data\/observations\//.test(v.src));
+  if (videos.length) {
+    body += `<h2>${esc(tr("videos", lang))}</h2><div class="sp-videos">` + videos.map((v) => `<video controls preload="metadata" src="${esc(v.src)}"></video>`).join("") + "</div>";
+  }
+  const idx = obs.list.findIndex((x) => x.id === o.id);
+  const prev = idx > 0 ? obs.list[idx - 1] : null;
+  const next = idx >= 0 && idx < obs.list.length - 1 ? obs.list[idx + 1] : null;
+  body += `<nav class="sp-pager">` +
+    `<span>${prev ? `<a href="${esc(prefix(lang) + "/observations/" + prev.id)}">&lsaquo; ${esc(obsField(prev.p, "n", lang))}</a>` : ""}</span>` +
+    `<span>${next ? `<a href="${esc(prefix(lang) + "/observations/" + next.id)}">${esc(obsField(next.p, "n", lang))} &rsaquo;</a>` : ""}</span>` +
+    `</nav>`;
+  body += `<p><a href="${esc(prefix(lang) + "/observations")}">${esc(tr("observationsH", lang))}</a></p>`;
+  const photo = firstPhoto(p);
+  const ld = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    name: name,
+    headline: name,
+    description: desc,
+    url: absUrl(lang, rest),
+    inLanguage: lang,
+    isPartOf: { "@type": "WebSite", name: "kzgeology", url: SITE + "/" },
+    about: { "@type": "Place", name, geo: { "@type": "GeoCoordinates", latitude: o.lat, longitude: o.lng } },
+    publisher: PUBLISHER,
+  };
+  if (dateStr) ld.datePublished = dateStr;
+  if (p.by) ld.author = { "@type": "Person", name: String(p.by) };
+  if (photo) ld.image = [SITE + photo.src];
+  return page({ lang, rest, title: name + " · kzgeology", desc, ld: [ld, cr.ld], body });
+}
+
 const BESPALOV = {
   name: "Geological map of the Kazakh Soviet Socialist Republic and adjacent territories of the union republics",
   editor: "V. F. Bespalov",
@@ -569,17 +865,38 @@ const BESPALOV = {
   scale: "1:1,500,000",
 };
 
+const SED_BASINS = {
+  title: {
+    en: "Sedimentary basins of Kazakhstan",
+    ru: "Осадочные бассейны Казахстана",
+    kk: "Қазақстанның шөгінді бассейндері",
+  },
+  desc: {
+    en: "Sedimentary basins of Kazakhstan on the map: Precaspian, Ustyurt, Mangyshlak, Chu-Sarysu, Tengiz, South Turgay and more. Free, no login.",
+    ru: "Осадочные бассейны Казахстана на карте: Прикаспийский, Устюртский, Мангышлакский, Чу-Сарысуйский, Тенизский, Южно-Тургайский и другие. Бесплатно, без входа.",
+    kk: "Қазақстанның шөгінді бассейндері картада: Каспий маңы, Үстірт, Маңғышлақ, Шу-Сарысу, Теңіз, Оңтүстік Торғай және басқалары. Тегін, кірусіз.",
+  },
+  names: {
+    en: ["Precaspian", "Ustyurt", "Mangyshlak", "Aral", "North Turgay", "South Turgay", "North Kazakhstan", "Tengiz", "Chu-Sarysu", "Syrdarya", "Balkhash", "Ili", "Alakol", "Zaysan", "Pre-Irtysh"],
+    ru: ["Прикаспийский", "Устюртский", "Мангышлакский", "Аральский", "Северо-Тургайский", "Южно-Тургайский", "Северо-Казахстанский", "Тенизский", "Чу-Сарысуйский", "Сырдарьинский", "Балхашский", "Илийский", "Алакольский", "Зайсанский", "Прииртышский"],
+    kk: ["Каспий маңы", "Үстірт", "Маңғышлақ", "Арал", "Солтүстік Торғай", "Оңтүстік Торғай", "Солтүстік Қазақстан", "Теңіз", "Шу-Сарысу", "Сырдария", "Балқаш", "Іле", "Алакөл", "Зайсан", "Ертіс маңы"],
+  },
+};
+
 function layerPage(m, lang, S) {
   const rest = "/maps/" + String(m.id).toLowerCase();
   const gname = pick(m._group, "name", lang);
-  const title = pick(m, "title", lang) || m.id;
+  const sedBasins = String(m.id).toLowerCase() === "sedimentary-basins";
+  const title = sedBasins ? SED_BASINS.title[lang] : (pick(m, "title", lang) || m.id);
   const bespalov = m.cite === "Prof. Bespalov";
   const citeText = bespalov
     ? `${tr("digitized", lang)}: ${sv(S, "about.cap1967", lang) || BESPALOV.name + ", " + BESPALOV.scale + ". " + BESPALOV.publisher + ", " + BESPALOV.year + "."} ${tr("editor", lang)}: ${tr("editorName", lang)}.`
     : m.cite || "";
   const citeShort = bespalov ? tr("bespalovShort", lang) : String(m.cite || "").replace(/[ .]+$/, "");
   const ext = extentText(m.bbox, lang);
-  const desc = trim((citeShort ? tr("layerDesc", lang, { title, group: gname, cite: citeShort }) : tr("layerDescNoCite", lang, { title, group: gname })) + (ext ? tr("extentPart", lang, { ext: ext.replace(/\.$/, "") }) : ""), 260);
+  const desc = sedBasins
+    ? SED_BASINS.desc[lang]
+    : trim((citeShort ? tr("layerDesc", lang, { title, group: gname, cite: citeShort }) : tr("layerDescNoCite", lang, { title, group: gname })) + (ext ? tr("extentPart", lang, { ext: ext.replace(/\.$/, "") }) : ""), 260);
   const hash = viewHash(m.bbox) + (m.overlay ? "&ov=" + encodeURIComponent(m.id) : "&m=" + encodeURIComponent(m.id) + "&ov=");
   const deep = `${prefix(lang)}/#${hash}`;
   const legend = (m.legend || []).filter((x) => x && (x.l || x.l_ru || x.l_kk));
@@ -621,7 +938,7 @@ function layerPage(m, lang, S) {
     publisher: PUBLISHER,
     includedInDataCatalog: { "@type": "DataCatalog", name: "kzgeology", url: absUrl(lang, "/maps") },
     isPartOf: { "@type": "DataCatalog", name: "kzgeology", url: absUrl(lang, "/maps") },
-    keywords: ["geology", "Kazakhstan", gname].filter(Boolean),
+    keywords: ["geology", "Kazakhstan", gname, ...(sedBasins ? SED_BASINS.names[lang] : [])].filter(Boolean),
   };
   if (m.cite) ld.citation = bespalov ? `${BESPALOV.publisher}, ${BESPALOV.year}. ${BESPALOV.name}. Scale ${BESPALOV.scale}. Editor: ${BESPALOV.editor}.` : m.cite;
   if (bespalov) {
@@ -645,10 +962,10 @@ function zoneOf(id) {
   return String(id).split("_")[0].split("-").slice(0, 2).join("-");
 }
 
-function mapsBody(lang, cat, sheets) {
+function mapsBody(lang, cat, sheets, sheets500, obs) {
   const p = prefix(lang);
   const title = tr("mapsTitle", lang);
-  const desc = tr("mapsDesc", lang, { l: cat.maps.length, n: sheets.list.length });
+  const desc = tr("mapsDesc", lang, { l: cat.maps.length, n: SHEET_COUNT_200K });
   let body = `<h1>${esc(title)}</h1><p class="sp-lede">${esc(desc)}</p>`;
   body += `<h2>${esc(tr("layers", lang))}</h2>`;
   for (const g of cat.groups) {
@@ -669,18 +986,34 @@ function mapsBody(lang, cat, sheets) {
   for (const [z, list] of zones) {
     body += `<h3>${esc(z)}</h3><ul class="sp-chips">` + list.map((s) => `<li><a href="${esc(p + "/sheets/" + s.slug)}">${esc(s.id)}</a></li>`).join("") + "</ul>";
   }
+  body += `<h2>${esc(tr("sheets500H", lang))}</h2>`;
+  if (sheets500 && sheets500.list.length) {
+    const seriesGroups = new Map();
+    for (const s of sheets500.list) {
+      const name = series500Name(s.series, lang);
+      if (!seriesGroups.has(name)) seriesGroups.set(name, []);
+      seriesGroups.get(name).push(s);
+    }
+    for (const [name, list] of seriesGroups) {
+      body += `<h3>${esc(name)}</h3><ul class="sp-chips">` + list.map((s) => `<li><a href="${esc(p + "/sheets500/" + s.slug)}">${esc(s.displayId)}</a></li>`).join("") + "</ul>";
+    }
+  }
+  body += `<h2>${esc(tr("observationsH", lang))}</h2>`;
+  if (obs && obs.list.length) {
+    body += `<ul class="sp-list">` + obs.list.map((o) => `<li><a href="${esc(p + "/observations/" + o.id)}">${esc(obsField(o.p, "n", lang))}</a></li>`).join("") + "</ul>";
+  }
   return body;
 }
 
-function indexPage(lang, cat, sheets) {
+function indexPage(lang, cat, sheets, sheets500, obs) {
   const rest = "/maps";
   const title = tr("mapsTitle", lang);
-  const desc = tr("mapsDesc", lang, { l: cat.maps.length, n: sheets.list.length });
+  const desc = tr("mapsDesc", lang, { l: cat.maps.length, n: SHEET_COUNT_200K });
   const cr = crumbs(lang, [
     { name: "kzgeology", rest: "/", url: absUrl(lang, "/") },
     { name: tr("maps", lang), rest },
   ]);
-  const body = cr.html + mapsBody(lang, cat, sheets);
+  const body = cr.html + mapsBody(lang, cat, sheets, sheets500, obs);
   const ld = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
@@ -743,14 +1076,19 @@ function sitemapAll(rest, lastmod) {
 async function buildSitemap(env) {
   const cat = await loadCatalog(env);
   const sheets = await loadSheets(env);
+  const sheets500 = await loadSheets500(env);
+  const obs = await loadObservations(env);
   let x = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">';
   for (const rest of SITEMAP_SPA_PATHS) x += sitemapAll(rest, null);
   x += sitemapAll(GEOLOGY_PATH, null);
   x += sitemapAll("/maps", cat.uploaded);
   for (const m of cat.maps) x += sitemapAll("/maps/" + String(m.id).toLowerCase(), cat.uploaded);
   for (const s of sheets.list) x += sitemapAll("/sheets/" + s.slug, sheets.uploaded);
+  for (const s of sheets500.list) x += sitemapAll("/sheets500/" + s.slug, sheets500.uploaded);
+  x += sitemapAll("/observations", obs.uploaded);
+  for (const o of obs.list) x += sitemapAll("/observations/" + o.id, obs.uploaded);
   x += "</urlset>\n";
-  return { xml: x, urls: (SITEMAP_SPA_PATHS.length + 2 + cat.maps.length + sheets.list.length) * LANGS.length };
+  return { xml: x, urls: (SITEMAP_SPA_PATHS.length + 2 + cat.maps.length + sheets.list.length + sheets500.list.length + 1 + obs.list.length) * LANGS.length };
 }
 
 export function robotsBody(indexable) {
@@ -854,7 +1192,7 @@ export async function seoRoute(request, env, ctx, path) {
   // trailing slash on our own pages
   if (rest.length > 1 && rest.endsWith("/")) {
     const bare = rest.replace(/\/+$/, "");
-    if (SPA_PATHS.includes(bare) || /^\/(maps|sheets)(\/|$)/.test(bare)) return redirect((prefixed ? "/" + lang : "") + bare + url.search);
+    if (SPA_PATHS.includes(bare) || /^\/(maps|sheets|sheets500|observations)(\/|$)/.test(bare)) return redirect((prefixed ? "/" + lang : "") + bare + url.search);
   }
 
   if (SPA_PATHS.includes(rest)) {
@@ -871,7 +1209,7 @@ export async function seoRoute(request, env, ctx, path) {
   }
 
   if (rest === "/maps") {
-    return cachedHtml(request, ctx, `${lang}/maps`, async () => indexPage(lang, await loadCatalog(env), await loadSheets(env)));
+    return cachedHtml(request, ctx, `${lang}/maps`, async () => indexPage(lang, await loadCatalog(env), await loadSheets(env), await loadSheets500(env), await loadObservations(env)));
   }
 
   const mm = /^\/maps\/([^/]+)$/.exec(rest);
@@ -893,6 +1231,32 @@ export async function seoRoute(request, env, ctx, path) {
     const s = sheets.bySlug[id];
     if (!s) return new Response(request.method === "HEAD" ? null : notFoundPage(lang), { status: 404, headers: htmlHeaders({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }) });
     return cachedHtml(request, ctx, `${lang}/sheets/${id}`, async () => sheetPage(s, lang, sheets));
+  }
+
+  const sm500 = /^\/sheets500\/([^/]+)$/.exec(rest);
+  if (sm500) {
+    let raw = sm500[1];
+    try { raw = decodeURIComponent(raw); } catch (e) {}
+    const slug = sheet500Slug(raw);
+    if (raw !== slug) return redirect((prefixed ? "/" + lang : "") + "/sheets500/" + slug);
+    const sheets500 = await loadSheets500(env);
+    const s = sheets500.bySlug[slug];
+    if (!s) return new Response(request.method === "HEAD" ? null : notFoundPage(lang), { status: 404, headers: htmlHeaders({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }) });
+    return cachedHtml(request, ctx, `${lang}/sheets500/${slug}`, async () => sheet500Page(s, lang, sheets500));
+  }
+
+  if (rest === "/observations") {
+    return cachedHtml(request, ctx, `${lang}/observations`, async () => observationsIndex(lang, await loadObservations(env)));
+  }
+
+  const om = /^\/observations\/([^/]+)$/.exec(rest);
+  if (om) {
+    const id = om[1];
+    if (id !== id.toLowerCase()) return redirect((prefixed ? "/" + lang : "") + "/observations/" + id.toLowerCase());
+    const obs = await loadObservations(env);
+    const o = obs.byId[id];
+    if (!o) return new Response(request.method === "HEAD" ? null : notFoundPage(lang), { status: 404, headers: htmlHeaders({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }) });
+    return cachedHtml(request, ctx, `${lang}/observations/${id}`, async () => observationPage(o, lang, obs));
   }
 
   if (prefixed) {

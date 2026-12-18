@@ -1,6 +1,6 @@
 # geologykz
 
-Open geological maps of Kazakhstan. Live public site: [kzgeology.com](https://kzgeology.com). Password-gated atlas: [atlas.kzgeology.com](https://atlas.kzgeology.com). Code is this GitHub repo. Map data is not.
+Open geological maps of Kazakhstan. Live public site: [kzgeology.com](https://kzgeology.com). Account-gated atlas: [atlas.kzgeology.com](https://atlas.kzgeology.com). Code is this GitHub repo. Map data is not.
 
 This file is for editors working from GitHub (for example OpenCode on a laptop) who do not have Cloudflare access. You can change the site shell and Worker code; a push to `main` deploys it. You cannot upload tiles, edit the live catalog, or touch secrets.
 
@@ -9,7 +9,7 @@ This file is for editors working from GitHub (for example OpenCode on a laptop) 
 The production app is **`cloudflare-atlas/`**. One codebase, two Workers, switched by the Wrangler var `SITE_MODE`:
 
 - `public` (`kzgeology-public`) serves kzgeology.com and www.kzgeology.com. No login. Paleogeographic and palinspastic maps are stripped from the catalog.
-- `atlas` (`kzgeology-atlas-app`) serves atlas.kzgeology.com. Same UI, behind a PBKDF2 password cookie, including those paleo maps.
+- `atlas` (`kzgeology-atlas-app`) serves atlas.kzgeology.com. Same UI, behind per-person accounts, including those paleo maps.
 
 Work in `cloudflare-atlas/` unless you have a specific reason not to.
 
@@ -62,7 +62,7 @@ cloudflare-atlas/
 
 - **`/maps.json`**, **`/data/*`**, **`/tiles/*`**: proxied from the private R2 bucket `kzgeology-atlas-tiles` (binding `TILES`). Rate-limited per IP: 2,000 requests per minute for `/tiles/*` (PMTiles range requests included) and 300 per minute for `/maps.json` and `/data/*`. `Origin` / `Referer` must be a host in `ALLOWED_HOSTS`. Atlas requires a valid session, except the public site catalog is already filtered. Paleo keys (`data/paleo-maps-*`) are atlas-only (403 otherwise). Raw `.tif`, `.tiff`, `.kmz`, `.kml`, and `.pdf` are 404, as is `/docs/*`, except four allowlisted 1967 explanatory-note PDFs: `/docs/Notes_engl.pdf`, `/docs/Notes_rus.pdf`, `/docs/TITLE.pdf`, and `/docs/CONTENT.pdf`, served from the same R2 bucket under `docs/`. Those PDFs are not in git. PMTiles are only served under `/tiles/200k/`, `/tiles/usgs/`, or `/tiles/geo/`, with a `.pmtiles` or `.json` file name.
 - **`/config.js`**: public, tiny, sets `window.ATLAS_SITE.mode` and the Turnstile site key.
-- **Atlas login**: `ATLAS_PASSWORD_HASH` is a dashboard secret (format `pbkdf2$iterations$salt$hash`). Cookie `atlas_session` is an HMAC of the expiry. `POST /__auth/login` and `/__auth/logout`. Unauthenticated HTML gets the login page (401). Unauthenticated data and tile requests get 401.
+- **Atlas login**: per-person accounts in `src/users.js`, stored in R2 at `users/store.json`. Login page at `/login`; account and admin panel at `/account` (`/__admin` redirects there). Roles `admin`, `moderator`, `downloader`: admins manage users (any admin can manage admins, with a last-admin guard), moderators approve, reject and translate observations, and observation editing and downloads are admin-only. Accounts can have an expiry date. The `atlas_session` cookie is a signed per-user token. The shared password is disabled (`ATLAS_PASSWORD_HASH` is still referenced but no longer used for it).
 - **`POST /__donate`**: map upload. Referer check, size cap (95 MB), rate limit (4 per hour per IP), Turnstile (`TURNSTILE_SECRET`), rights checkbox, then the file and `metadata.json` go to R2 under `inbox/`. Email notification uses the `SEND_EMAIL` binding. Donated files are not public; `/inbox` is 404. On atlas, donate still requires a session.
 
 Do not rename Wrangler bindings or secret names (`TILES`, `ASSETS`, `SEND_EMAIL`, `SITE_MODE`, `ALLOWED_HOSTS`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET`, `ATLAS_PASSWORD_HASH`, `DONATE_NOTIFY`) without the owner.

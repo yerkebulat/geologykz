@@ -864,3 +864,12 @@ body.sketch-panning #mapview .maplibregl-canvas,body.nav-panning #mapview .mapli
 .nav3d-group button svg{width:18px;height:18px;display:block}
 /* Room above the zoom buttons for the 3D tilt and rotate group, so the legend does not sit on it */
 body.mode-3d{--map-tools-reserve:calc(68px + env(safe-area-inset-bottom, 0px) + 4 * 40px + 3 * 6px)}
+
+/* Offline area cache panel */
+#offline-btn{animation-delay:360ms}
+.offline-card{width:min(340px,100%)}
+.offline-body{display:flex;flex-direction:column;gap:8px}
+.offline-wide{width:100%}
+.offline-progress{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.offline-progress[hidden]{display:none}
+.offline-status{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;min-height:1.2em}

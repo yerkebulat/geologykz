@@ -23,6 +23,8 @@ const NOINDEX = {
   "X-Robots-Tag": "noindex, nofollow, noarchive",
 };
 
+const GAME_PAGES = new Set(["/game", "/game.html", "/strata", "/strata.html", "/driller", "/driller.html"]);
+
 function isSitePage(path) {
   return path !== "/" && SPA_PATHS.includes(path);
 }
@@ -930,6 +932,7 @@ export default {
     const headers = new Headers(asset.headers);
     for (const [k, v] of Object.entries(headersOut)) headers.set(k, v);
     if (indexable) headers.delete("X-Robots-Tag");
+    if (indexable && GAME_PAGES.has(path)) headers.set("X-Robots-Tag", "noindex, follow");
     const typeKey = path === "/" || isSitePage(path) ? "index.html" : path;
     const mapped = contentType(typeKey);
     if (mapped) headers.set("Content-Type", mapped);

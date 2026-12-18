@@ -522,7 +522,11 @@
     "sketch.onlyVisible": { en: "Only visible layers", kk: "Тек көрінетін қабаттар", ru: "Только видимые слои" },
     "sketch.importCount": { en: "Imported {n} features", kk: "{n} нысан импортталды", ru: "Импортировано объектов: {n}" },
     "sketch.importError": { en: "Could not import file", kk: "Файлды импорттау мүмкін болмады", ru: "Не удалось импортировать файл" },
-    "sketch.exportEmpty": { en: "Nothing to export", kk: "Экспорттауға ештеңе жоқ", ru: "Нечего экспортировать" }
+    "sketch.exportEmpty": { en: "Nothing to export", kk: "Экспорттауға ештеңе жоқ", ru: "Нечего экспортировать" },
+    "tool.offline": { en: "Offline", kk: "Офлайн", ru: "Офлайн" },
+    "offline.title": { en: "Offline", kk: "Офлайн", ru: "Офлайн" },
+    "offline.save": { en: "Save this area", kk: "Осы аймақты сақтау", ru: "Сохранить эту область" },
+    "offline.clear": { en: "Clear offline data", kk: "Офлайн деректерді өшіру", ru: "Удалить офлайн-данные" }
   };
 
   var current = 'en';
