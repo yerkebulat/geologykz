@@ -6,7 +6,7 @@
 
   var CACHE = 'kzg-offline-v1';
   var PAGE_KEY = 'kzg-offline-page';
-  var MAX_TOTAL = 300 * 1024 * 1024;
+  var MAX_TOTAL = 600 * 1024 * 1024;
   var MAX_FILE = 40 * 1024 * 1024;
   var CONCURRENCY = 4;
   var STYLE_URL = '/basemap/styles/positron?v=2';
@@ -207,7 +207,13 @@
     }).then(function () {
       return caches.open(CACHE);
     }).then(function (cache) {
-      var list = Object.keys(urls);
+      // Small files first (shell, basemap, layers), full sheet scans last, so the size
+      // cap never drops the basemap or scripts in favour of scans.
+      var list = Object.keys(urls).sort(function (a, b) {
+        var pa = /\.pmtiles(\?|$)/i.test(a) ? 1 : 0;
+        var pb = /\.pmtiles(\?|$)/i.test(b) ? 1 : 0;
+        return pa - pb;
+      });
       var total = list.length;
       var done = 0;
       var bytes = 0;
