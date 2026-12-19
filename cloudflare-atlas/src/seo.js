@@ -8,7 +8,7 @@ import { GEOLOGY_PATH, geologyBody, geologyCopy } from "./geology.js";
 export const SITE = "https://kzgeology.com";
 const LANGS = ["en", "ru", "kk"];
 const OG_IMAGE = SITE + "/og.png";
-const SEO_V = "30"; // bump to drop cached pages after a template change
+const SEO_V = "31"; // bump to drop cached pages after a template change
 const SPA_PATHS = ["/", "/about", "/about/made", "/about/geology", "/about/maps", "/sources", "/contribute", "/open-source", "/authors"];
 const SITEMAP_SPA_PATHS = SPA_PATHS.filter((p) => p !== "/about/geology" && p !== "/about/maps");
 const LOCALE = { en: "en_US", ru: "ru_RU", kk: "kk_KZ" };
@@ -241,6 +241,99 @@ function firstPhoto(p) {
   return null;
 }
 
+// Latin URL slug for an observation, from its English name (RU, KK, then base name if EN is missing).
+const TRANSLIT = {
+  а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "e", ж: "zh", з: "z", и: "i", й: "y", к: "k", л: "l", м: "m",
+  н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "kh", ц: "ts", ч: "ch", ш: "sh", щ: "shch",
+  ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya",
+  ә: "a", ғ: "g", қ: "q", ң: "ng", ө: "o", ұ: "u", ү: "u", һ: "h", і: "i",
+  є: "ye", ї: "yi", ґ: "g",
+};
+
+function obsSlugSource(o) {
+  const p = o.p || {};
+  const i18n = p.n_i18n && typeof p.n_i18n === "object" ? p.n_i18n : {};
+  for (const v of [i18n.en, p.n, i18n.ru, i18n.kk]) {
+    if (typeof v === "string" && v.trim()) return v.trim();
+  }
+  return "";
+}
+
+function obsSlugify(name) {
+  let s = String(name || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  s = s.replace(/['’‘ʼ`´′]/g, "");
+  s = Array.from(s).map((c) => (TRANSLIT[c] !== undefined ? TRANSLIT[c] : c)).join("");
+  return s.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80).replace(/-+$/g, "");
+}
+
+// Base slugs stay as they are unless two observations share one; then each gets its own id suffix,
+// so adding new observations never moves an existing slug unless there is an exact collision.
+function assignObsSlugs(list) {
+  const ids = new Set(list.map((o) => o.id.toLowerCase()));
+  const groups = new Map();
+  for (const o of list) {
+    let base = obsSlugify(obsSlugSource(o));
+    if (!base) base = o.id.toLowerCase();
+    o._base = base;
+    if (!groups.has(base)) groups.set(base, []);
+    groups.get(base).push(o);
+  }
+  const taken = new Set();
+  const bySlug = {};
+  const order = list.slice().sort((a, b) => (a.id.toLowerCase() < b.id.toLowerCase() ? -1 : 1));
+  const pending = [];
+  for (const o of order) {
+    const clash = groups.get(o._base).length > 1 || (ids.has(o._base) && o._base !== o.id.toLowerCase());
+    if (clash) pending.push(o);
+    else { o.slug = o._base; taken.add(o.slug); }
+  }
+  for (const o of pending) {
+    const id = o.id.toLowerCase();
+    let slug = o._base + "-" + id.slice(0, 4);
+    if (taken.has(slug) || (ids.has(slug) && slug !== id)) slug = o._base + "-" + id;
+    let n = 2;
+    while (taken.has(slug) || (ids.has(slug) && slug !== id)) slug = o._base + "-" + id + "-" + n++;
+    o.slug = slug;
+    taken.add(slug);
+  }
+  for (const o of list) { delete o._base; bySlug[o.slug] = o; }
+  return bySlug;
+}
+
+function obsRest(o) {
+  return "/observations/" + (o.slug || o.id);
+}
+
+function obsTitle(name, lang) {
+  const n = String(name || "").trim();
+  const low = n.toLowerCase();
+  if (lang === "ru") {
+    const geo = /геолог/.test(low);
+    const kz = /казахстан/.test(low);
+    let mid = "";
+    if (!geo && !kz) mid = ", геология Казахстана";
+    else if (!geo && kz) mid = ", геология";
+    else if (geo && !kz) mid = ", Казахстан";
+    return n + mid + " · kzgeology";
+  }
+  if (lang === "kk") {
+    const geo = /геолог/.test(low);
+    const kz = /қазақстан/.test(low);
+    let mid = "";
+    if (!geo && !kz) mid = ", Қазақстан геологиясы";
+    else if (!geo && kz) mid = ", геологиясы";
+    else if (geo && !kz) mid = ", Қазақстан";
+    return n + mid + " · kzgeology";
+  }
+  const geo = /geolog/.test(low);
+  const kz = /kazakh/.test(low);
+  let mid = "";
+  if (!geo && !kz) mid = " geology, Kazakhstan";
+  else if (!geo && kz) mid = " geology";
+  else if (geo && !kz) mid = ", Kazakhstan";
+  return n + mid + " · kzgeology";
+}
+
 // 1:200,000 sheet count shown across the site (About, Sources, legend): 502 sheets covering
 // Kazakhstan. sheets.json has 498 files because some scans combine several sheets.
 const SHEET_COUNT_200K = 502;
@@ -360,12 +453,12 @@ let OBS = null;
 async function loadObservations(env) {
   if (OBS && Date.now() - OBS.at < CATALOG_TTL) return OBS;
   const obj = await env.TILES.get("public/data/observations.json");
-  if (!obj) return OBS || { at: Date.now(), list: [], byId: {}, uploaded: null };
+  if (!obj) return OBS || { at: Date.now(), list: [], byId: {}, bySlug: {}, uploaded: null };
   let d;
   try {
     d = JSON.parse(await obj.text());
   } catch (e) {
-    return OBS || { at: Date.now(), list: [], byId: {}, uploaded: null };
+    return OBS || { at: Date.now(), list: [], byId: {}, bySlug: {}, uploaded: null };
   }
   const list = [];
   const byId = {};
@@ -385,13 +478,14 @@ async function loadObservations(env) {
     byId[id.toLowerCase()] = list[list.length - 1];
   }
   list.sort((a, b) => (obsField(a.p, "n", "en") < obsField(b.p, "n", "en") ? -1 : 1));
-  OBS = { at: Date.now(), list, byId, uploaded: obj.uploaded ? new Date(obj.uploaded).toISOString().slice(0, 10) : null };
+  const bySlug = assignObsSlugs(list);
+  OBS = { at: Date.now(), list, byId, bySlug, uploaded: obj.uploaded ? new Date(obj.uploaded).toISOString().slice(0, 10) : null };
   return OBS;
 }
 
 /* ---------- shared head tags ---------- */
 
-function headTags({ lang, title, desc, rest, ogType, extra, url, altRest }) {
+function headTags({ lang, title, desc, rest, ogType, extra, url, altRest, image }) {
   url = url || absUrl(lang, rest);
   const alt = altRest || rest;
   let h = "";
@@ -404,14 +498,15 @@ function headTags({ lang, title, desc, rest, ogType, extra, url, altRest }) {
   h += `<meta property="og:title" content="${esc(title)}">`;
   h += `<meta property="og:description" content="${esc(desc)}">`;
   h += `<meta property="og:url" content="${esc(url)}">`;
-  h += `<meta property="og:image" content="${OG_IMAGE}">`;
-  h += `<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">`;
+  const img = image && image.url ? image : { url: OG_IMAGE, w: 1200, h: 630 };
+  h += `<meta property="og:image" content="${esc(img.url)}">`;
+  if (img.w && img.h) h += `<meta property="og:image:width" content="${Number(img.w)}"><meta property="og:image:height" content="${Number(img.h)}">`;
   h += `<meta property="og:locale" content="${LOCALE[lang]}">`;
   for (const l of LANGS) if (l !== lang) h += `<meta property="og:locale:alternate" content="${LOCALE[l]}">`;
   h += `<meta name="twitter:card" content="summary_large_image">`;
   h += `<meta name="twitter:title" content="${esc(title)}">`;
   h += `<meta name="twitter:description" content="${esc(desc)}">`;
-  h += `<meta name="twitter:image" content="${OG_IMAGE}">`;
+  h += `<meta name="twitter:image" content="${esc(img.url)}">`;
   h += extra || "";
   return h;
 }
@@ -590,8 +685,8 @@ async function renderSpa(env, request, rest, lang, ctxInfo) {
 
 /* ---------- landing pages ---------- */
 
-function page({ lang, rest, title, desc, ld, body, noindex }) {
-  const head = headTags({ lang, title, desc, rest, ogType: "website", extra: (ld || []).map(ldJson).join("") });
+function page({ lang, rest, title, desc, ld, body, noindex, image }) {
+  const head = headTags({ lang, title, desc, rest, ogType: "website", extra: (ld || []).map(ldJson).join(""), image });
   const switcher = LANGS.map((l) => {
     const label = { en: "EN", kk: "ҚАЗ", ru: "РУ" }[l];
     return l === lang
@@ -771,7 +866,7 @@ function observationsIndex(lang, obs) {
     const thumb = photo
       ? `<img class="sp-thumb" src="${esc(photo.src)}"${photo.w && photo.h ? ` width="${Number(photo.w)}" height="${Number(photo.h)}"` : ""} loading="lazy" alt="">`
       : "";
-    items += `<li><a class="sp-obs" href="${esc(prefix(lang) + "/observations/" + o.id)}">${thumb}<span><span class="sp-obs-name">${esc(name)}</span><span class="sp-obs-type">${esc(typeLabel(o.p.typ, lang))}</span></span></a></li>`;
+    items += `<li><a class="sp-obs" href="${esc(prefix(lang) + obsRest(o))}">${thumb}<span><span class="sp-obs-name">${esc(name)}</span><span class="sp-obs-type">${esc(typeLabel(o.p.typ, lang))}</span></span></a></li>`;
   }
   const body = cr.html + `<h1>${esc(title)}</h1><p class="sp-lede">${esc(desc)}</p><ul class="sp-obs-list">${items}</ul>`;
   const ld = {
@@ -785,14 +880,14 @@ function observationsIndex(lang, obs) {
     mainEntity: {
       "@type": "ItemList",
       numberOfItems: obs.list.length,
-      itemListElement: obs.list.map((o, i) => ({ "@type": "ListItem", position: i + 1, name: obsField(o.p, "n", lang), url: absUrl(lang, "/observations/" + o.id) })),
+      itemListElement: obs.list.map((o, i) => ({ "@type": "ListItem", position: i + 1, name: obsField(o.p, "n", lang), url: absUrl(lang, obsRest(o)) })),
     },
   };
   return page({ lang, rest, title: title + " · kzgeology", desc, ld: [ld, cr.ld], body });
 }
 
 function observationPage(o, lang, obs) {
-  const rest = "/observations/" + o.id;
+  const rest = obsRest(o);
   const p = o.p;
   const name = obsField(p, "n", lang);
   const obsText = obsField(p, "obs", lang);
@@ -834,8 +929,8 @@ function observationPage(o, lang, obs) {
   const prev = idx > 0 ? obs.list[idx - 1] : null;
   const next = idx >= 0 && idx < obs.list.length - 1 ? obs.list[idx + 1] : null;
   body += `<nav class="sp-pager">` +
-    `<span>${prev ? `<a href="${esc(prefix(lang) + "/observations/" + prev.id)}">&lsaquo; ${esc(obsField(prev.p, "n", lang))}</a>` : ""}</span>` +
-    `<span>${next ? `<a href="${esc(prefix(lang) + "/observations/" + next.id)}">${esc(obsField(next.p, "n", lang))} &rsaquo;</a>` : ""}</span>` +
+    `<span>${prev ? `<a href="${esc(prefix(lang) + obsRest(prev))}">&lsaquo; ${esc(obsField(prev.p, "n", lang))}</a>` : ""}</span>` +
+    `<span>${next ? `<a href="${esc(prefix(lang) + obsRest(next))}">${esc(obsField(next.p, "n", lang))} &rsaquo;</a>` : ""}</span>` +
     `</nav>`;
   body += `<p><a href="${esc(prefix(lang) + "/observations")}">${esc(tr("observationsH", lang))}</a></p>`;
   const photo = firstPhoto(p);
@@ -854,7 +949,10 @@ function observationPage(o, lang, obs) {
   if (dateStr) ld.datePublished = dateStr;
   if (p.by) ld.author = { "@type": "Person", name: String(p.by) };
   if (photo) ld.image = [SITE + photo.src];
-  return page({ lang, rest, title: name + " · kzgeology", desc, ld: [ld, cr.ld], body });
+  const pw = photo ? Number(photo.w) || 0 : 0;
+  const phh = photo ? Number(photo.h) || 0 : 0;
+  const image = photo ? { url: SITE + photo.src, w: pw, h: phh } : null;
+  return page({ lang, rest, title: obsTitle(name, lang), desc, ld: [ld, cr.ld], body, image });
 }
 
 const BESPALOV = {
@@ -1000,7 +1098,7 @@ function mapsBody(lang, cat, sheets, sheets500, obs) {
   }
   body += `<h2>${esc(tr("observationsH", lang))}</h2>`;
   if (obs && obs.list.length) {
-    body += `<ul class="sp-list">` + obs.list.map((o) => `<li><a href="${esc(p + "/observations/" + o.id)}">${esc(obsField(o.p, "n", lang))}</a></li>`).join("") + "</ul>";
+    body += `<ul class="sp-list">` + obs.list.map((o) => `<li><a href="${esc(p + obsRest(o))}">${esc(obsField(o.p, "n", lang))}</a></li>`).join("") + "</ul>";
   }
   return body;
 }
@@ -1086,7 +1184,7 @@ async function buildSitemap(env) {
   for (const s of sheets.list) x += sitemapAll("/sheets/" + s.slug, sheets.uploaded);
   for (const s of sheets500.list) x += sitemapAll("/sheets500/" + s.slug, sheets500.uploaded);
   x += sitemapAll("/observations", obs.uploaded);
-  for (const o of obs.list) x += sitemapAll("/observations/" + o.id, obs.uploaded);
+  for (const o of obs.list) x += sitemapAll(obsRest(o), obs.uploaded);
   x += "</urlset>\n";
   return { xml: x, urls: (SITEMAP_SPA_PATHS.length + 2 + cat.maps.length + sheets.list.length + sheets500.list.length + 1 + obs.list.length) * LANGS.length };
 }
@@ -1251,12 +1349,24 @@ export async function seoRoute(request, env, ctx, path) {
 
   const om = /^\/observations\/([^/]+)$/.exec(rest);
   if (om) {
-    const id = om[1];
-    if (id !== id.toLowerCase()) return redirect((prefixed ? "/" + lang : "") + "/observations/" + id.toLowerCase());
+    let key = om[1];
+    try { key = decodeURIComponent(key); } catch (e) {}
+    const base = (prefixed ? "/" + lang : "") + "/observations/";
     const obs = await loadObservations(env);
-    const o = obs.byId[id];
-    if (!o) return new Response(request.method === "HEAD" ? null : notFoundPage(lang), { status: 404, headers: htmlHeaders({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }) });
-    return cachedHtml(request, ctx, `${lang}/observations/${id}`, async () => observationPage(o, lang, obs));
+    const lower = key.toLowerCase();
+    let o = obs.bySlug[lower] || null;
+    if (o) {
+      if (key !== o.slug) return redirect(base + o.slug + url.search);
+      return cachedHtml(request, ctx, `${lang}/observations/${o.slug}`, async () => observationPage(o, lang, obs));
+    }
+    // old hex-id URLs move permanently to the readable slug
+    o = obs.byId[lower] || null;
+    if (!o) {
+      const messy = obsSlugify(key);
+      if (messy && messy !== key && obs.bySlug[messy]) return redirect(base + obs.bySlug[messy].slug + url.search);
+    }
+    if (o) return redirect(base + o.slug + url.search);
+    return new Response(request.method === "HEAD" ? null : notFoundPage(lang), { status: 404, headers: htmlHeaders({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }) });
   }
 
   if (prefixed) {
