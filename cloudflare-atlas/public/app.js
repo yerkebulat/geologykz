@@ -2951,7 +2951,7 @@
         closePanel();
       }
     }
-    const Z = 11;
+    const Z = 12;
     const demCache = new Map();
     function tileOf(lng, lat) {
       const n = 1 << Z;
@@ -2996,7 +2996,7 @@
     function loadTile(x, y) {
       const key = Z + '/' + x + '/' + y;
       if (demCache.has(key)) return demCache.get(key);
-      const url = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/' + Z + '/' + x + '/' + y + '.png';
+      const url = '/tiles/dem/' + Z + '/' + x + '/' + y + '.png';
       const p = fetch(url, { signal: abortAfter(5000) })
         .then(r => { if (!r.ok) throw new Error('tile ' + r.status); return r.blob(); })
         .then(b => (typeof createImageBitmap === 'function' ? createImageBitmap(b) : Promise.reject(new Error('no bitmap'))))
@@ -3076,7 +3076,7 @@
       return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
     }
     function profileCredit() {
-      return 'kzgeology.com \u00B7 elevation: Mapzen / AWS Terrain Tiles';
+      return 'kzgeology.com \u00B7 elevation: Google GEM-15, Copernicus DEM, AWS Terrain';
     }
     function profileEnds() {
       const a = verts && verts.length ? verts[0] : (lastData && lastData.samples && lastData.samples[0]);
@@ -4429,11 +4429,11 @@
     const TERRAIN_MIN_ZOOM = 3;
     const DEM = {
       type: 'raster-dem',
-      tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+      tiles: ['/tiles/dem/{z}/{x}/{y}.png'],
       tileSize: 256,
-      maxzoom: 15,
+      maxzoom: 13,
       encoding: 'terrarium',
-      attribution: 'Terrain: Mapzen/Tilezen via AWS Open Data; USGS (SRTM, GMTED2010), NOAA (ETOPO1)'
+      attribution: 'Terrain: GEM-15 v1.1 (This dataset is produced by Google, CC BY 4.0); Copernicus DEM GLO-30; Mapzen/AWS Open Data'
     };
     let on = false;
     try { if (localStorage.getItem(STORE) === '1') on = true; } catch (e) {}

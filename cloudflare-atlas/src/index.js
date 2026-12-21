@@ -3,6 +3,7 @@ import { isPaleoPath, filterMaps } from "./catalog.js";
 import { seoRoute, renderSpa, robotsBody, SPA_PATHS } from "./seo.js";
 import { handleObs, adminPage } from "./observations.js";
 import { extraKey } from "./downloads.js";
+import { handleDemTile } from "./dem.js";
 import { emailRaw } from "./email.js";
 import { getSession, attemptLogin, loadStore, COOKIE as SESSION_COOKIE, MAX_AGE as SESSION_MAX_AGE } from "./users.js";
 
@@ -40,6 +41,7 @@ function baseHeaders(indexable) {
 }
 
 const TILE_RE = /^(200k|usgs|geo)\/[A-Za-z0-9][A-Za-z0-9._-]*\.(pmtiles|json)$/;
+const DEM_TILE_RE = /^dem\/(\d{1,2})\/(\d{1,6})\/(\d{1,6})\.png$/;
 const DATA_RE = /^data\/[A-Za-z0-9._/-]+$/;
 const RAW_RE = /\.(tiff?|kmz|kml|pdf)$/i;
 /* Public 1967 map notes only. All other PDFs and /docs/* stay 404. Not in git. */
@@ -832,6 +834,10 @@ export default {
       if (path.startsWith("/tiles/")) {
         if (isAtlas && !session) return deny(401, "Unauthorized");
         const key = path.slice("/tiles/".length).replace(/^\/+/, "");
+        const demMatch = DEM_TILE_RE.exec(key);
+        if (demMatch) {
+          return handleDemTile(request, env, Number(demMatch[1]), Number(demMatch[2]), Number(demMatch[3]), headersOut, ctx);
+        }
         if (!TILE_RE.test(key)) return deny(404, "Not found");
         return serveR2(env, key, request, indexable);
       }
