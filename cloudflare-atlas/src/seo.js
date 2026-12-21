@@ -8,7 +8,7 @@ import { GEOLOGY_PATH, geologyBody, geologyCopy } from "./geology.js";
 export const SITE = "https://kzgeology.com";
 const LANGS = ["en", "ru", "kk"];
 const OG_IMAGE = SITE + "/og.png";
-const SEO_V = "31"; // bump to drop cached pages after a template change
+const SEO_V = "32"; // bump to drop cached pages after a template change
 const SPA_PATHS = ["/", "/about", "/about/made", "/about/geology", "/about/maps", "/sources", "/contribute", "/open-source", "/authors"];
 const SITEMAP_SPA_PATHS = SPA_PATHS.filter((p) => p !== "/about/geology" && p !== "/about/maps");
 const LOCALE = { en: "en_US", ru: "ru_RU", kk: "kk_KZ" };
@@ -1035,7 +1035,12 @@ function layerPage(m, lang, S) {
     isAccessibleForFree: true,
     publisher: PUBLISHER,
     includedInDataCatalog: { "@type": "DataCatalog", name: "kzgeology", url: absUrl(lang, "/maps") },
-    isPartOf: { "@type": "DataCatalog", name: "kzgeology", url: absUrl(lang, "/maps") },
+    creator: [
+      { "@type": "Person", name: "Aknur Zhakanova" },
+      { "@type": "Person", name: "Yerkebulan Tazabek" },
+    ],
+    // Each layer keeps the terms of its original source, listed on /sources (see LICENSE).
+    license: absUrl(lang, "/sources"),
     keywords: ["geology", "Kazakhstan", gname, ...(sedBasins ? SED_BASINS.names[lang] : [])].filter(Boolean),
   };
   if (m.cite) ld.citation = bespalov ? `${BESPALOV.publisher}, ${BESPALOV.year}. ${BESPALOV.name}. Scale ${BESPALOV.scale}. Editor: ${BESPALOV.editor}.` : m.cite;
