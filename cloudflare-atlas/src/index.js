@@ -4,6 +4,7 @@ import { seoRoute, renderSpa, robotsBody, SPA_PATHS } from "./seo.js";
 import { handleObs, adminPage } from "./observations.js";
 import { extraKey } from "./downloads.js";
 import { handleDemTile } from "./dem.js";
+import { checkPublicPmtiles } from "./pmtiles-guard.js";
 import { emailRaw } from "./email.js";
 import { getSession, attemptLogin, loadStore, COOKIE as SESSION_COOKIE, MAX_AGE as SESSION_MAX_AGE } from "./users.js";
 
@@ -51,7 +52,7 @@ const PUBLIC_DOCS = new Set([
   "docs/TITLE.pdf",
   "docs/CONTENT.pdf",
 ]);
-const TILE_RATE_LIMIT = 2000; // /tiles/* including PMTiles Range requests, per IP per minute
+const TILE_RATE_LIMIT = 1500; // /tiles/* including PMTiles Range requests, per IP per minute (heavy browsing with 3D terrain peaks around 620/min)
 const DATA_RATE_LIMIT = 300;  // /maps.json and /data/*, per IP per minute
 const LOGIN_FAIL_LIMIT = 10;  // failed password attempts per IP per window
 const LOGIN_FAIL_WINDOW = 15 * 60; // seconds
@@ -839,6 +840,10 @@ export default {
           return handleDemTile(request, env, Number(demMatch[1]), Number(demMatch[2]), Number(demMatch[3]), headersOut, ctx);
         }
         if (!TILE_RE.test(key)) return deny(404, "Not found");
+        if (!isAtlas && key.endsWith(".pmtiles")) {
+          const blocked = checkPublicPmtiles(request);
+          if (blocked) return blocked;
+        }
         return serveR2(env, key, request, indexable);
       }
 

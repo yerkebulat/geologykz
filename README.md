@@ -72,4 +72,4 @@ The map is built with [MapLibre GL JS](https://maplibre.org/) and [PMTiles](http
 
 The live app is in `cloudflare-atlas/`. A push to `main` deploys the public site at [kzgeology.com](https://kzgeology.com). The old GitHub Pages tree has been removed from this repository, and Pages is disabled.
 
-The code that runs the site is public in this repository. The map data are hosted separately. The code is © Yerkebulan Tazabek and Aknur Zhakanova, all rights reserved; see LICENSE. Map layers follow the terms of their original sources, listed at [kzgeology.com/sources](https://kzgeology.com/sources).
+The code that runs the site is public in this repository. The code is open and the maps are free to view and print in the browser, but bulk downloading of the map archives is not permitted. The map data are hosted separately. The code is © Yerkebulan Tazabek and Aknur Zhakanova, all rights reserved; see LICENSE. Map layers follow the terms of their original sources, listed at [kzgeology.com/sources](https://kzgeology.com/sources).

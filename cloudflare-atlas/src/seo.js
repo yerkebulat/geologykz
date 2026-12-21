@@ -1197,6 +1197,8 @@ async function buildSitemap(env) {
 export function robotsBody(indexable) {
   if (!indexable) return "User-agent: *\nDisallow: /\n";
   return [
+    "# The maps on kzgeology.com are open to view and print in the browser.",
+    "# Automated scraping or bulk downloading of map archives and tiles is not permitted.",
     "User-agent: *",
     "Allow: /",
     "Disallow: /data/",

@@ -4,7 +4,7 @@
   "main": "src/index.js",
   "compatibility_date": "2026-11-26",
   "account_id": "7f7782b70fdf15f64ae8b7f9bf46b9af",
-  "workers_dev": true,
+  "workers_dev": false,
   "preview_urls": false,
   "observability": {
     "enabled": true,
@@ -74,7 +74,7 @@
   "env": {
     "atlas": {
       "name": "kzgeology-atlas-app",
-      "workers_dev": true,
+      "workers_dev": false,
       "preview_urls": false,
       "observability": {
         "enabled": true,
