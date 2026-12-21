@@ -1,5 +1,5 @@
-/* Public relay URL only. No secrets. */
+/* Same-origin relay path (kzgeology.com/eqazyna/*). No secrets. */
 window.EQAZYNA_CONFIG = {
-  workerUrl: "https://kzgeology-eqazyna.yerkebulantazabek.workers.dev",
+  workerUrl: "/eqazyna",
   officialMap: "https://minerals.e-qazyna.kz/ru/contracts-map"
 };

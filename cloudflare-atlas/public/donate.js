@@ -64,6 +64,23 @@
     el.className = "donate-msg" + (kind ? " " + kind : "");
   }
 
+  // Cloudflare Turnstile is loaded only when a form that needs it is opened,
+  // so normal map visits make no request to challenges.cloudflare.com.
+  function loadTurnstile() {
+    if (window.turnstile && typeof window.turnstile.render === "function") return Promise.resolve(true);
+    if (window.__kzgTurnstileLoad) return window.__kzgTurnstileLoad;
+    window.__kzgTurnstileLoad = new Promise(function (resolve) {
+      var s = document.createElement("script");
+      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      s.async = true;
+      s.defer = true;
+      s.onload = function () { resolve(true); };
+      s.onerror = function () { window.__kzgTurnstileLoad = null; resolve(false); };
+      document.head.appendChild(s);
+    });
+    return window.__kzgTurnstileLoad;
+  }
+
   function renderWidget() {
     var box = $("donate-turnstile");
     if (!box) return;
@@ -72,6 +89,14 @@
     var key = siteKey();
     if (!key) {
       setMsg(t("donate.errUnavailable"), "err");
+      return;
+    }
+    if (!(window.turnstile && typeof window.turnstile.render === "function")) {
+      loadTurnstile().then(function (ok) {
+        if ($("donate-turnstile") !== box) return;
+        if (ok && window.turnstile && typeof window.turnstile.render === "function") renderWidget();
+        else setMsg(t("donate.errTurnstile"), "err");
+      });
       return;
     }
     if (window.turnstile && typeof window.turnstile.render === "function") {

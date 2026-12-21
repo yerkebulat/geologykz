@@ -4,7 +4,7 @@ import { seoRoute, renderSpa, robotsBody, SPA_PATHS } from "./seo.js";
 import { handleObs, adminPage } from "./observations.js";
 import { extraKey } from "./downloads.js";
 import { handleDemTile } from "./dem.js";
-import { checkPublicPmtiles } from "./pmtiles-guard.js";
+import { checkPublicPmtiles, issueTileToken } from "./pmtiles-guard.js";
 import { emailRaw } from "./email.js";
 import { getSession, attemptLogin, loadStore, COOKIE as SESSION_COOKIE, MAX_AGE as SESSION_MAX_AGE } from "./users.js";
 
@@ -639,7 +639,65 @@ async function handleDonate(request, env, isAtlas, headersOut) {
 }
 
 
-export default {
+/* Active licenses relay (kzgeology-eqazyna Worker) on kzgeology.com/eqazyna/*,
+   so corporate networks that block workers.dev still load the default layer.
+   Uses the EQAZYNA service binding when present, otherwise the relay URL. */
+const EQAZYNA_FALLBACK = "https://kzgeology-eqazyna.yerkebulantazabek.workers.dev";
+
+async function handleEqazyna(request, env, url, headersOut) {
+  if (request.method !== "GET" && request.method !== "HEAD") return deny(405, "Method not allowed");
+  let sub = url.pathname.slice("/eqazyna".length) || "/";
+  if (!/^\/(layers|click)?$/.test(sub)) return deny(404, "Not found");
+  const target = new URL(sub + url.search, EQAZYNA_FALLBACK);
+  const fwd = new Headers();
+  for (const k of ["accept", "accept-language", "if-none-match"]) {
+    const v = request.headers.get(k);
+    if (v) fwd.set(k, v);
+  }
+  fwd.set("origin", "https://kzgeology.com");
+  const upstream = new Request(target.toString(), { method: request.method, headers: fwd });
+  let res;
+  try {
+    res = env.EQAZYNA ? await env.EQAZYNA.fetch(upstream) : await fetch(upstream);
+  } catch (e) {
+    return deny(502, "Relay unavailable");
+  }
+  const h = new Headers(res.headers);
+  for (const k of ["access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "vary", "set-cookie"]) h.delete(k);
+  for (const [k, v] of Object.entries(headersOut)) if (!h.has(k)) h.set(k, v);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+}
+
+/* Short-lived signed tile token in the page HTML (meta tag + fetch wrapper),
+   so .pmtiles range requests still work when a proxy strips Referer,
+   Origin and Sec-Fetch-Site. No cookie is set. */
+async function withTileToken(response, env) {
+  const ct = response.headers.get("content-type") || "";
+  if (!response.body || !ct.includes("text/html")) return response;
+  let token = "";
+  try {
+    token = await issueTileToken(env);
+  } catch (e) {}
+  if (!token) return response;
+  const snippet =
+    '<meta name="kzg-tile-token" content="' + token + '">' +
+    "<script>(function(){try{var m=document.querySelector('meta[name=\"kzg-tile-token\"]');var t=m&&m.getAttribute('content');" +
+    "if(!t||typeof window.fetch!=='function')return;var f=window.fetch;" +
+    "window.fetch=function(input,init){try{var raw=typeof input==='string'?input:(input&&input.url)||String(input);" +
+    "var u=new URL(raw,location.href);if(u.origin===location.origin&&/\\.pmtiles$/i.test(u.pathname)){" +
+    "var base=(init&&init.headers)||(typeof Request!=='undefined'&&input instanceof Request?input.headers:undefined);" +
+    "var h=new Headers(base||undefined);h.set('X-KZG-Token',t);init=Object.assign({},init||{});init.headers=h;}}" +
+    "catch(e){}return f.call(this,input,init);};}catch(e){}})();</script>";
+  const out = new HTMLRewriter()
+    .on("head", { element(el) { el.append(snippet, { html: true }); } })
+    .transform(response);
+  const h = new Headers(out.headers);
+  h.delete("Content-Length");
+  h.delete("ETag");
+  return new Response(out.body, { status: out.status, statusText: out.statusText, headers: h });
+}
+
+const app = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -819,6 +877,10 @@ export default {
       return deny(404, "Not found");
     }
 
+    if (path === "/eqazyna" || path.startsWith("/eqazyna/")) {
+      return handleEqazyna(request, env, url, headersOut);
+    }
+
     if (path === "/basemap" || path.startsWith("/basemap/")) {
       return handleBasemap(request, env, headersOut);
     }
@@ -841,7 +903,7 @@ export default {
         }
         if (!TILE_RE.test(key)) return deny(404, "Not found");
         if (!isAtlas && key.endsWith(".pmtiles")) {
-          const blocked = checkPublicPmtiles(request);
+          const blocked = await checkPublicPmtiles(request, env);
           if (blocked) return blocked;
         }
         return serveR2(env, key, request, indexable);
@@ -952,5 +1014,13 @@ export default {
     }
     const status = isSitePage(path) ? 200 : asset.status;
     return new Response(asset.body, { status, headers });
+  },
+};
+
+export default {
+  async fetch(request, env, ctx) {
+    const res = await app.fetch(request, env, ctx);
+    if (request.method !== "GET") return res;
+    return withTileToken(res, env);
   },
 };

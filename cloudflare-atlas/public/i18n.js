@@ -24,6 +24,8 @@
     "nav.menu": { en: "Menu", kk: "Мәзір", ru: "Меню" },
     "nav.lang": { en: "Language", kk: "Тіл", ru: "Язык" },
     "sub.maps": { en: "Geological maps of Kazakhstan", kk: "Қазақстанның геологиялық карталары", ru: "Геологические карты Казахстана" },
+    "webgl.title": { en: "The map cannot start because WebGL is disabled in this browser", kk: "Бұл браузерде WebGL өшірулі болғандықтан карта іске қосылмайды", ru: "Карта не может запуститься: в этом браузере отключён WebGL" },
+    "webgl.body": { en: "This often happens on corporate laptops where IT policy or a virtual desktop turns off WebGL or hardware acceleration. Turn on hardware acceleration in the browser settings, or ask your IT team to allow WebGL.", kk: "Бұл көбіне IT саясаты немесе виртуалды жұмыс үстелі WebGL немесе аппараттық жеделдетуді өшіретін корпоративтік ноутбуктарда болады. Браузер баптауларында аппараттық жеделдетуді қосыңыз немесе IT бөлімінен WebGL-ге рұқсат беруді сұраңыз.", ru: "Так часто бывает на корпоративных ноутбуках, где политика IT или виртуальный рабочий стол отключает WebGL или аппаратное ускорение. Включите аппаратное ускорение в настройках браузера или попросите IT-отдел разрешить WebGL." },
     "panel.maps": { en: "Maps", kk: "Карталар", ru: "Карты" },
     "panel.hideMaps": { en: "Hide maps", kk: "Жасыру", ru: "Скрыть" },
     "panel.basemap": { en: "Basemap", kk: "Негізгі карта", ru: "Подложка" },

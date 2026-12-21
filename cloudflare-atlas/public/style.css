@@ -897,3 +897,8 @@ body.mode-3d{--map-tools-reserve:calc(196px + env(safe-area-inset-bottom, 0px) +
 .offline-progress{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .offline-progress[hidden]{display:none}
 .offline-status{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;min-height:1.2em}
+
+/* WebGL disabled fallback */
+#mapview .webgl-error{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;max-width:min(440px,86%);padding:18px 20px;background:#fff;border:1px solid #d6d3d1;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.08);color:#1c1917;font-size:15px;line-height:1.45;text-align:left}
+#mapview .webgl-error strong{display:block;margin-bottom:8px;font-size:16px}
+#mapview .webgl-error p{margin:0;color:#44403c}

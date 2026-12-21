@@ -47,6 +47,8 @@
       "/basemap",
       "/basemap/*",
       "/config.js",
+      "/eqazyna",
+      "/eqazyna/*",
       "/__donate",
       "/__obs",
       "/__obs/*",
@@ -64,6 +66,9 @@
       "/authors"
     ]
   },
+  "services": [
+    { "binding": "EQAZYNA", "service": "kzgeology-eqazyna" }
+  ],
   "ai": { "binding": "AI" },
   "r2_buckets": [
     { "binding": "TILES", "bucket_name": "kzgeology-atlas-tiles" }
@@ -117,6 +122,8 @@
           "/basemap",
           "/basemap/*",
           "/config.js",
+      "/eqazyna",
+      "/eqazyna/*",
           "/__donate",
            "/__obs",
            "/__obs/*",
@@ -134,7 +141,10 @@
           "/authors"
         ]
       },
-      "ai": { "binding": "AI" },
+      "services": [
+    { "binding": "EQAZYNA", "service": "kzgeology-eqazyna" }
+  ],
+  "ai": { "binding": "AI" },
       "r2_buckets": [
         { "binding": "TILES", "bucket_name": "kzgeology-atlas-tiles" }
       ],

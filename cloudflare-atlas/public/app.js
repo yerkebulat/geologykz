@@ -176,6 +176,34 @@
     if (ovs['observations']) ovOn.add('observations');
   }
 
+  function webglText(key, fallback) {
+    try { const v = I18N.t ? I18N.t(key) : ''; if (v && v !== key) return v; } catch (e) {}
+    return fallback;
+  }
+  function showWebglError(err) {
+    window.atlasWebglFailed = true;
+    try { console.warn('kzgeology: WebGL unavailable', err); } catch (e) {}
+    const box = $('mapview');
+    if (!box) return;
+    const render = () => {
+      box.innerHTML = '';
+      const card = document.createElement('div');
+      card.className = 'webgl-error';
+      card.setAttribute('role', 'alert');
+      const h = document.createElement('strong');
+      h.textContent = webglText('webgl.title', 'The map cannot start because WebGL is disabled in this browser');
+      const p = document.createElement('p');
+      p.textContent = webglText('webgl.body', 'This often happens on corporate laptops where IT policy or a virtual desktop turns off WebGL or hardware acceleration. Turn on hardware acceleration in the browser settings, or ask your IT team to allow WebGL.');
+      card.appendChild(h);
+      card.appendChild(p);
+      box.appendChild(card);
+    };
+    render();
+    if (I18N.onChange) I18N.onChange(render);
+    const panel = $('groups');
+    if (panel) panel.innerHTML = '';
+  }
+
   const OFM_HOST = 'https://tiles.openfreemap.org';
   const BASEMAP_STYLE = '/basemap/styles/positron?v=2';
   function basemapRequest(url) {
@@ -183,7 +211,12 @@
     return { url };
   }
 
-  const map = window.atlasMap = new maplibregl.Map({
+  // Corporate policies and VDI/Citrix sessions sometimes disable WebGL. MapLibre
+  // then throws "Failed to initialize WebGL" and the map stays blank, so show
+  // a clear message instead.
+  let map;
+  try {
+    map = window.atlasMap = new maplibregl.Map({
     container: 'mapview',
     style: BASEMAP_STYLE,
     transformRequest: basemapRequest,
@@ -192,7 +225,11 @@
     bearing: START ? (START.bearing || 0) : 0,
     pitch: START ? (START.pitch || 0) : 0,
     attributionControl: false, maxZoom: 19, maxPitch: 0
-  });
+    });
+  } catch (err) {
+    showWebglError(err);
+    return;
+  }
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
   // Zoom moves into the bottom-left column, above location, 3D, Top view and the north arrow.
   {
