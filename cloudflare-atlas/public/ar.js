@@ -6,6 +6,7 @@
   "use strict";
 
   var DEM_SRC = "atlas-dem";
+  var GEO_ID = "mineral-kz-lithology";
   var DEM = {
     type: "raster-dem",
     tiles: ["/tiles/dem/{z}/{x}/{y}.png"],
@@ -39,6 +40,9 @@
   var fadeValEl = null;
   var nudgeInput = null;
   var nudgeValEl = null;
+  var dragAlign = null;
+  var dragAlignBound = null;
+  var suppressClickUntil = 0;
 
   var mediaStream = null;
   var geoWatchId = null;
@@ -57,7 +61,12 @@
   var smoothPitch = 82;
   var hasOrient = false;
   var nudgeDeg = 0;
-  var overlayOpacity = 0.65;
+  var AR_DEFAULT_OPACITY = 0.88;
+  var overlayOpacity = AR_DEFAULT_OPACITY; // camera view default: geology clearly visible, camera still shows through
+  var savedPaint = [];
+  var tempGeoAdded = false;
+  var boostToken = 0;
+  var fadePanelOpen = false;
   var cameraError = "";
   var gpsError = "";
   var orientError = "";
@@ -135,6 +144,69 @@
     return { heading: heading, pitch: pitch };
   }
 
+  // Camera view only: make unit fills solid, and contacts and fault lines darker and thicker.
+  var AR_BOOST_PROPS = ["fill-opacity", "raster-opacity", "line-opacity", "line-width", "line-color"];
+  function boostLayer(id, prop, value) {
+    if (!map.getLayer(id)) return;
+    var cur;
+    try { cur = map.getPaintProperty(id, prop); } catch (e) { return; }
+    if (savedPaint.some(function (s) { return s.id === id && s.prop === prop; })) return;
+    savedPaint.push({ id: id, prop: prop, value: cur === undefined ? undefined : cur });
+    try { map.setPaintProperty(id, prop, value); } catch (e) {}
+  }
+  // Zoom expressions must stay at the top level, so scale their stop outputs instead of wrapping them.
+  function scaleWidth(w, k, add) {
+    var f = function (x) { return ["+", ["*", k, x], add]; };
+    if (typeof w === "number") return w * k + add;
+    if (w == null) return 1 * k + add;
+    if (Array.isArray(w) && w[0] === "interpolate" && typeof w[2] === "string" && w[2] === "zoom" ||
+        Array.isArray(w) && w[0] === "interpolate" && Array.isArray(w[2]) && w[2][0] === "zoom") {
+      var out = w.slice(0, 3);
+      for (var i = 3; i < w.length; i += 2) { out.push(w[i]); out.push(f(w[i + 1])); }
+      return out;
+    }
+    if (Array.isArray(w) && w[0] === "step" && Array.isArray(w[1]) && w[1][0] === "zoom") {
+      var o2 = [w[0], w[1], f(w[2])];
+      for (var j = 3; j < w.length; j += 2) { o2.push(w[j]); o2.push(f(w[j + 1])); }
+      return o2;
+    }
+    return f(w);
+  }
+  function boostForAr() {
+    if (!map || !map.getStyle()) return;
+    (map.getStyle().layers || []).forEach(function (l) {
+      var id = l.id;
+      if (id.indexOf("atlas-sel-") === 0) return;
+      if (map.getLayoutProperty(id, "visibility") === "none") return;
+      var isOv = id.indexOf("atlas-ov-") === 0 || /^geo\d+-/.test(id);
+      if (!isOv) return;
+      if (l.type === "fill") {
+        if (/^geo\d+-fill$/.test(id)) boostLayer(id, "fill-opacity", 0.85);
+        else boostLayer(id, "fill-opacity", 0.96);
+      } else if (l.type === "raster") {
+        boostLayer(id, "raster-opacity", 1);
+      } else if (l.type === "line") {
+        var w = null;
+        try { w = map.getPaintProperty(id, "line-width"); } catch (e) {}
+        var isContact = /-ol$/.test(id);
+        boostLayer(id, "line-opacity", 1);
+        if (isContact) {
+          boostLayer(id, "line-color", "rgba(28, 25, 23, 0.95)");
+          boostLayer(id, "line-width", scaleWidth(w, 1.6, 0.7));
+        } else {
+          boostLayer(id, "line-width", scaleWidth(w, 1.5, 0.8));
+        }
+      }
+    });
+  }
+  function restoreBoost() {
+    savedPaint.forEach(function (s) {
+      if (!map.getLayer(s.id)) return;
+      try { map.setPaintProperty(s.id, s.prop, s.value === undefined ? null : s.value); } catch (e) {}
+    });
+    savedPaint = [];
+  }
+
   function setCanvasOpacity(v) {
     overlayOpacity = clamp(v, 0, 1);
     document.documentElement.style.setProperty("--ar-opacity", String(overlayOpacity));
@@ -143,8 +215,14 @@
 
   function setNudge(deg) {
     nudgeDeg = clamp(Math.round(deg), -180, 180);
-    if (nudgeInput) nudgeInput.value = String(nudgeDeg);
-    if (nudgeValEl) nudgeValEl.textContent = (nudgeDeg > 0 ? "+" : "") + nudgeDeg + "\u00b0";
+    // Positive nudge turns the view right, so the overlay moves left on screen.
+    // The slider runs the other way: right means the overlay moves right.
+    if (nudgeInput) nudgeInput.value = String(-nudgeDeg);
+    if (nudgeValEl) {
+      if (nudgeDeg > 0) nudgeValEl.textContent = "\u2190 " + nudgeDeg + "\u00b0";
+      else if (nudgeDeg < 0) nudgeValEl.textContent = (-nudgeDeg) + "\u00b0 \u2192";
+      else nudgeValEl.textContent = "0\u00b0";
+    }
     updateHudReadout();
     scheduleCameraUpdate();
   }
@@ -453,7 +531,7 @@
           hiddenLayers.push({ id: id, vis: vis });
           try { map.setLayoutProperty(id, "visibility", "none"); } catch (e) {}
         }
-      } else if (isVis && id !== "kz-border" && id.indexOf("atlas-sel-") !== 0) {
+      } else if (isVis && id !== "kz-border" && !/^(atlas-sel-|atlas-measure-|atlas-gps-|atlas-sketch-|atlas-profile-|atlas-compare-|eqazyna-|process-)/.test(id) && l.type !== "symbol") {
         hasSurfaceLayers = true;
       }
     });
@@ -528,6 +606,117 @@
     try { map.resize(); } catch (e) {}
   }
 
+  var ARROW_L = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var ARROW_R = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  // Drag sideways on the camera view to align: the overlay follows the finger.
+  function horizDegPerPx() {
+    var w = window.innerWidth || 390;
+    var h = window.innerHeight || 844;
+    var vfov = 60;
+    try {
+      if (map && typeof map.getVerticalFieldOfView === "function") vfov = map.getVerticalFieldOfView() || vfov;
+    } catch (e) {}
+    var hfov = 2 * Math.atan(Math.tan(vfov * Math.PI / 360) * (w / h)) * 180 / Math.PI;
+    return hfov / w;
+  }
+
+  function prepareGeologyForAr() {
+    var token = ++boostToken;
+    var temp = hooks && hooks.tempOverlay;
+    var done = function () {
+      if (!isActive || token !== boostToken) return;
+      // Layers added after entry (temporary geology) must not cover the camera: hide basemaps again.
+      hideBasemapsForAr();
+      boostForAr();
+      updateHudReadout();
+    };
+    if (!hasSurfaceLayers && temp && !temp.isOn(GEO_ID)) {
+      tempGeoAdded = true;
+      Promise.resolve(temp.show(GEO_ID)).then(function () {
+        if (!isActive || token !== boostToken) {
+          if (tempGeoAdded && !isActive) { temp.hide(GEO_ID); tempGeoAdded = false; }
+          return;
+        }
+        hasSurfaceLayers = true;
+        done();
+      }, function () { tempGeoAdded = false; done(); });
+    } else {
+      done();
+    }
+    // Late-loading tiles or layers: boost again once the map settles.
+    try { map.once("idle", done); } catch (e) {}
+  }
+
+  function hideBasemapsForAr() {
+    if (!map || !map.getStyle()) return;
+    (map.getStyle().layers || []).forEach(function (l) {
+      var id = l.id;
+      var isBm = id === "sat" || id === "atlas-hillshade" || l.type === "background" || (hooks && hooks.isBasemapLayer && hooks.isBasemapLayer(id));
+      if (!isBm) return;
+      var vis = map.getLayoutProperty(id, "visibility");
+      if (vis === "none") return;
+      if (hiddenLayers.some(function (h) { return h.id === id; })) return;
+      hiddenLayers.push({ id: id, vis: vis });
+      try { map.setLayoutProperty(id, "visibility", "none"); } catch (e) {}
+    });
+  }
+
+  function bindDragAlign() {
+    var el = document.getElementById("mapview");
+    if (!el || dragAlignBound) return;
+    var onDown = function (ev) {
+      if (!isActive || dragAlign) return;
+      if (ev.pointerType === "mouse" && ev.button !== 0) return;
+      if (ev.target && ev.target.closest && ev.target.closest(".maplibregl-popup")) return;
+      dragAlign = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, start: nudgeDeg, active: false };
+    };
+    var onMove = function (ev) {
+      if (!dragAlign || ev.pointerId !== dragAlign.id) return;
+      var dx = ev.clientX - dragAlign.x;
+      var dy = ev.clientY - dragAlign.y;
+      if (!dragAlign.active) {
+        if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) return;
+        dragAlign.active = true;
+        try { el.setPointerCapture(ev.pointerId); } catch (e) {}
+      }
+      // Finger right moves the overlay right, which lowers the nudge.
+      setNudge(dragAlign.start - dx * horizDegPerPx());
+      ev.preventDefault();
+    };
+    var onUp = function (ev) {
+      if (!dragAlign || ev.pointerId !== dragAlign.id) return;
+      if (dragAlign.active) suppressClickUntil = Date.now() + 400;
+      else if (Date.now() >= suppressClickUntil) suppressClickUntil = 0;
+      dragAlign = null;
+    };
+    var onClick = function (ev) {
+      if (Date.now() < suppressClickUntil) {
+        suppressClickUntil = 0;
+        ev.stopPropagation();
+        ev.preventDefault();
+      }
+    };
+    el.addEventListener("pointerdown", onDown);
+    el.addEventListener("pointermove", onMove);
+    el.addEventListener("pointerup", onUp);
+    el.addEventListener("pointercancel", onUp);
+    el.addEventListener("click", onClick, true);
+    dragAlignBound = { el: el, onDown: onDown, onMove: onMove, onUp: onUp, onClick: onClick };
+  }
+
+  function unbindDragAlign() {
+    if (!dragAlignBound) return;
+    var b = dragAlignBound;
+    b.el.removeEventListener("pointerdown", b.onDown);
+    b.el.removeEventListener("pointermove", b.onMove);
+    b.el.removeEventListener("pointerup", b.onUp);
+    b.el.removeEventListener("pointercancel", b.onUp);
+    b.el.removeEventListener("click", b.onClick, true);
+    dragAlignBound = null;
+    dragAlign = null;
+  }
+
   function buildOverlayDom() {
     var wrap = document.querySelector(".wrap") || document.body;
 
@@ -558,21 +747,30 @@
         "</button>" +
       "</div>" +
       '<div class="ar-notice" id="ar-notice" hidden></div>' +
+      '<div class="ar-side" id="ar-side">' +
+        '<div class="ar-ov-pop" id="ar-ov-pop" hidden>' +
+          '<label class="ar-ov-lbl" id="ar-ov-lbl" for="ar-fade">' + t("ar.overlay") + "</label>" +
+          '<input id="ar-fade" class="ar-vrange" type="range" min="0" max="100" step="1" orient="vertical" value="' + Math.round(overlayOpacity * 100) + '" aria-labelledby="ar-ov-lbl">' +
+          '<span class="ar-val ar-ov-val" id="ar-fade-val">' + Math.round(overlayOpacity * 100) + "%</span>" +
+        "</div>" +
+        '<button type="button" class="ar-ov-btn" id="ar-ov-btn" aria-expanded="false" aria-controls="ar-ov-pop" aria-label="' + t("ar.overlay") + '" title="' + t("ar.overlay") + '">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 3.5 8 12 12.5 20.5 8 12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+        "</button>" +
+      "</div>" +
       '<div class="ar-dock">' +
-        '<div class="ar-row">' +
-          '<label class="ar-lbl" for="ar-fade">' + t("ar.overlay") + "</label>" +
-          '<input id="ar-fade" class="ar-range" type="range" min="0" max="100" step="1" value="' + Math.round(overlayOpacity * 100) + '">' +
-          '<span class="ar-val" id="ar-fade-val">' + Math.round(overlayOpacity * 100) + "%</span>" +
+        '<div class="ar-align-head">' +
+          '<span class="ar-lbl" id="ar-align-lbl">' + t("ar.align") + "</span>" +
+          '<span class="ar-val ar-align-val" id="ar-nudge-val" aria-live="polite">0\u00b0</span>' +
+          '<button type="button" class="ar-reset" id="ar-nudge-reset">' + t("ar.reset") + "</button>" +
         "</div>" +
-        '<div class="ar-row ar-nudge-row">' +
-          '<label class="ar-lbl" for="ar-nudge">' + t("ar.nudge") + "</label>" +
-          '<button type="button" class="ar-step" data-step="-5" aria-label="-5 deg">-5</button>' +
-          '<button type="button" class="ar-step" data-step="-1" aria-label="-1 deg">-1</button>' +
-          '<input id="ar-nudge" class="ar-range" type="range" min="-180" max="180" step="1" value="0">' +
-          '<button type="button" class="ar-step" data-step="1" aria-label="+1 deg">+1</button>' +
-          '<button type="button" class="ar-step" data-step="5" aria-label="+5 deg">+5</button>' +
-          '<button type="button" class="ar-val ar-nudge-reset" id="ar-nudge-val" title="' + t("ar.resetNudge") + '">0\u00b0</button>' +
+        '<div class="ar-row ar-nudge-row" role="group" aria-labelledby="ar-align-lbl">' +
+          '<button type="button" class="ar-step" data-step="5" aria-label="' + t("ar.moveLeft") + ' 5\u00b0">' + ARROW_L + "<span>5\u00b0</span></button>" +
+          '<button type="button" class="ar-step" data-step="1" aria-label="' + t("ar.moveLeft") + ' 1\u00b0">' + ARROW_L + "<span>1\u00b0</span></button>" +
+          '<input id="ar-nudge" class="ar-range" type="range" min="-180" max="180" step="1" value="0" aria-labelledby="ar-align-lbl">' +
+          '<button type="button" class="ar-step" data-step="-1" aria-label="' + t("ar.moveRight") + ' 1\u00b0"><span>1\u00b0</span>' + ARROW_R + "</button>" +
+          '<button type="button" class="ar-step" data-step="-5" aria-label="' + t("ar.moveRight") + ' 5\u00b0"><span>5\u00b0</span>' + ARROW_R + "</button>" +
         "</div>" +
+        '<div class="ar-hint">' + t("ar.alignHint") + "</div>" +
       "</div>";
 
     wrap.appendChild(hudEl);
@@ -589,10 +787,25 @@
     fadeInput.addEventListener("input", function () {
       setCanvasOpacity(Number(fadeInput.value) / 100);
     });
-    nudgeInput.addEventListener("input", function () {
-      setNudge(Number(nudgeInput.value));
+    var ovBtn = hudEl.querySelector("#ar-ov-btn");
+    ovBtn.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      setFadePanel(!fadePanelOpen);
     });
-    nudgeValEl.addEventListener("click", function () { setNudge(0); });
+    hudEl.querySelector("#ar-ov-pop").addEventListener("pointerdown", function (ev) { ev.stopPropagation(); });
+    fadeOutsideBound = function (ev) {
+      if (!fadePanelOpen) return;
+      var side = hudEl && hudEl.querySelector("#ar-side");
+      if (side && ev.target && side.contains(ev.target)) return;
+      setFadePanel(false);
+      // The tap that closes the Overlay panel should not also open an identify popup.
+      suppressClickUntil = Date.now() + 500;
+    };
+    document.addEventListener("pointerdown", fadeOutsideBound, true);
+    nudgeInput.addEventListener("input", function () {
+      setNudge(-Number(nudgeInput.value));
+    });
+    hudEl.querySelector("#ar-nudge-reset").addEventListener("click", function () { setNudge(0); });
     hudEl.querySelectorAll(".ar-step").forEach(function (b) {
       b.addEventListener("click", function () {
         setNudge(nudgeDeg + Number(b.getAttribute("data-step")));
@@ -600,7 +813,22 @@
     });
   }
 
+  var fadeOutsideBound = null;
+  function setFadePanel(open) {
+    fadePanelOpen = !!open;
+    if (!hudEl) return;
+    var pop = hudEl.querySelector("#ar-ov-pop");
+    var btn = hudEl.querySelector("#ar-ov-btn");
+    if (pop) pop.hidden = !fadePanelOpen;
+    if (btn) {
+      btn.setAttribute("aria-expanded", String(fadePanelOpen));
+      btn.classList.toggle("on", fadePanelOpen);
+    }
+  }
+
   function destroyOverlayDom() {
+    if (fadeOutsideBound) { document.removeEventListener("pointerdown", fadeOutsideBound, true); fadeOutsideBound = null; }
+    fadePanelOpen = false;
     if (videoEl) { videoEl.remove(); videoEl = null; }
     if (hudEl) { hudEl.remove(); hudEl = null; }
     headingEl = statusEl = noticeEl = fadeInput = fadeValEl = nudgeInput = nudgeValEl = null;
@@ -632,6 +860,7 @@
     hasHeading = false;
     hasOrient = false;
     nudgeDeg = 0;
+    overlayOpacity = AR_DEFAULT_OPACITY;
 
     // Seed position from current map center until GPS lock arrives.
     var c = map.getCenter();
@@ -646,7 +875,9 @@
     setCanvasOpacity(overlayOpacity);
 
     buildOverlayDom();
+    bindDragAlign();
     configureMapForAr();
+    prepareGeologyForAr();
     try { map.resize(); } catch (e) {}
 
     updateHudReadout();
@@ -677,9 +908,16 @@
     if (!isActive) return;
     isActive = false;
     stopCameraAndSensors();
+    unbindDragAlign();
     if (hooks && hooks.closeFeaturePopup) hooks.closeFeaturePopup();
     if (hooks && hooks.clearSel) hooks.clearSel();
     destroyOverlayDom();
+    boostToken++;
+    restoreBoost();
+    if (tempGeoAdded && hooks && hooks.tempOverlay) {
+      try { hooks.tempOverlay.hide(GEO_ID); } catch (e) {}
+    }
+    tempGeoAdded = false;
     document.body.classList.remove("ar-on");
     document.documentElement.style.removeProperty("--ar-opacity");
     if (btn) btn.setAttribute("aria-pressed", "false");

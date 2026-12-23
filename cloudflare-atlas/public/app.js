@@ -4771,7 +4771,25 @@
   initMeasure();
   window.atlasInitSketch({ map, t, $, phone, placeToolBtn, orderLayers, closeFeaturePopup, clearSel });
   initGlobeMode();
-  if (window.atlasAr && window.atlasAr.init) window.atlasAr.init({ map, t, $, isBasemapLayer, closeFeaturePopup, clearSel, setPanel, setLegend });
+  if (window.atlasAr && window.atlasAr.init) window.atlasAr.init({ map, t, $, isBasemapLayer, closeFeaturePopup, clearSel, setPanel, setLegend,
+      // Temporary overlay for the camera view: not saved, and removed again on exit.
+      tempOverlay: {
+        isOn: id => ovOn.has(id),
+        async show(id) {
+          if (ovOn.has(id) || !ovs[id]) return false;
+          ovOn.add(id);
+          await addOverlay(id);
+          syncButtons(); syncList(); renderLegend();
+          return true;
+        },
+        hide(id) {
+          if (!ovOn.has(id)) return;
+          ovOn.delete(id);
+          removeOverlay(id);
+          syncButtons(); syncList(); renderLegend();
+        }
+      }
+    });
   initNav();
   initGrid();
   initProfile();
