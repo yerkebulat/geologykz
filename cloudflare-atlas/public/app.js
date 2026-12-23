@@ -1016,7 +1016,8 @@
     const groups = infoGroups(e.point);
     const lhits = licenseHits(e.point);
     const phits = (window.atlasProcess && window.atlasProcess.hits) ? window.atlasProcess.hits(e.point) : [];
-    if (!groups.length && !lhits.length && !phits.length) return false;
+    const crustHtml = (window.atlasCrust && window.atlasCrust.popupHtml) ? window.atlasCrust.popupHtml(e.lngLat) : '';
+    if (!groups.length && !lhits.length && !phits.length && !crustHtml) return false;
     closeFeaturePopup();
     if (window.atlasEqazyna && window.atlasEqazyna.closePopup) window.atlasEqazyna.closePopup();
     const hl = [];
@@ -1039,6 +1040,7 @@
       const html = (window.atlasEqazyna && window.atlasEqazyna.popupHtml) ? window.atlasEqazyna.popupHtml(seed, true, null) : '';
       h += '<div class="pp"><div class="pp-theme">' + esc(t('layer.licenses')) + '</div>' + html + '</div>';
     }
+    if (crustHtml) h += crustHtml;
     h += '</div>';
     const box = document.createElement('div');
     box.innerHTML = h;
@@ -1296,7 +1298,7 @@
   }
   function syncButtons() {
     document.querySelectorAll('.map-btn').forEach(b => {
-      if (b.id === 'eqazyna-toggle' || /^geo\d+-toggle$/.test(b.id) || b.id === 'fig1b-toggle' || b.id === 'itm-toggle' || (b.id && b.id.startsWith('process-'))) return;
+      if (b.id === 'eqazyna-toggle' || /^geo\d+-toggle$/.test(b.id) || b.id === 'fig1b-toggle' || b.id === 'itm-toggle' || (b.id && (b.id.startsWith('process-') || b.id.startsWith('crust-')))) return;
       const on = b.dataset.ov ? ovOn.has(b.dataset.id) : mainsOn.has(b.dataset.id);
       b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
     });
@@ -1344,7 +1346,8 @@
   // Layer registry. Keys: 'm:<id>' main maps, 'ov:<id>' overlay layers, 'fig1b', sheet series, 'itm'.
   function styleLayers() { return (map.getStyle() && map.getStyle().layers) || []; }
   function allKeys() {
-    return Object.keys(all).map(id => 'm:' + id).concat(Object.keys(ovs).filter(id => id !== DEP).map(id => 'ov:' + id), ['fig1b'].concat(SHEET_KEYS, ['itm']));
+    const ck = (window.atlasCrust && window.atlasCrust.KEYS) ? window.atlasCrust.KEYS : [];
+    return Object.keys(all).map(id => 'm:' + id).concat(Object.keys(ovs).filter(id => id !== DEP).map(id => 'ov:' + id), ['fig1b'].concat(SHEET_KEYS, ['itm'], ck));
   }
   const KZ_BBOX = [46.5, 40.6, 87.4, 55.5];
   function dataBbox(data) {
@@ -1378,6 +1381,7 @@
     if (k.startsWith('ov:')) return ovOn.has(k.slice(3)) && k.slice(3) !== DEP;
     if (k === 'fig1b') return fig1bOn;
     if (k === 'itm') return itmOn;
+    if (k.startsWith('crust:')) return !!(window.atlasCrust && window.atlasCrust.isOn(k));
     if (isSheet(k)) { const g = sheetApi(k); return !!(g && (g.isWanted ? g.isWanted() : g.isOn())); }
     return false;
   }
@@ -1390,6 +1394,7 @@
     if (k.startsWith('ov:')) return pickName(ovs[k.slice(3)] || {}, 'title') || k;
     if (k === 'fig1b') return t('layer.orocline');
     if (k === 'itm') return t('layer.itm');
+    if (k.startsWith('crust:')) return window.atlasCrust ? window.atlasCrust.titleFor(k) : k;
     if (isSheet(k)) return t('layer.' + k);
     return k;
   }
@@ -1403,6 +1408,7 @@
     }
     if (k === 'fig1b') return map.getLayer(FIG1B.id) ? [FIG1B.id] : [];
     if (k === 'itm') return [ITM.id + '-img', ITM.id + '-pt'].filter(id => map.getLayer(id));
+    if (k.startsWith('crust:')) return window.atlasCrust ? window.atlasCrust.layersFor(k) : [];
     if (isSheet(k)) return styleLayers().map(l => l.id).filter(id => id === k + '-fill' || id === k + '-outline' || id.startsWith(k + '-scan-'));
     return [];
   }
@@ -1415,6 +1421,7 @@
     if (k.startsWith('ov:')) return (ovs[k.slice(3)] || {}).bbox;
     if (k === 'fig1b') return [59.459664, 38.774749, 93.065433, 54.730814];
     if (k === 'itm') return [ITM.coords[0][0], ITM.coords[2][1], ITM.coords[1][0], ITM.coords[0][1]];
+    if (k.startsWith('crust:')) return window.atlasCrust ? window.atlasCrust.BBOX : KZ_BBOX;
     if (isSheet(k)) { const g = sheetApi(k); return g && g.bbox ? g.bbox() : null; }
     return null;
   }
@@ -1425,6 +1432,7 @@
     if (k === 'pr:pugfn') return { c: '#d97706', g: '' };
     if (k === 'fig1b') return { c: '#a8cdf1', g: '' };
     if (k === 'itm') return { c: '#e11d2a', g: 'point' };
+    if (k.startsWith('crust:')) return window.atlasCrust ? window.atlasCrust.swatchFor(k) : { c: '#2a788e', g: '' };
     if (isSheet(k)) return { c: '#d6c09a', g: '' };
     const m = k.startsWith('m:') ? all[k.slice(2)] : k.startsWith('ov:') ? ovs[k.slice(3)] : null;
     const legend = m && Array.isArray(m.legend) ? m.legend : [];
@@ -1467,6 +1475,7 @@
     let ids = keyLayers(k);
     if (isSheet(k)) ids = ids.concat(styleLayers().map(l => l.id).filter(id => id.startsWith(k + '-label')));
     ids.forEach(id => { try { map.setLayoutProperty(id, 'visibility', vis); } catch (e) {} });
+    if (k.startsWith('crust:') && window.atlasCrust && window.atlasCrust.syncBar) window.atlasCrust.syncBar();
   }
   function applyAllVis() {
     pinnedKeys().concat(activeKeys()).forEach(applyKeyVis);
@@ -1571,6 +1580,7 @@
     else if (k.startsWith('ov:')) { if (ovOn.has(k.slice(3))) toggleOverlay(k.slice(3)); }
     else if (k === 'fig1b') setFig1b(false);
     else if (k === 'itm') setItm(false);
+    else if (k.startsWith('crust:') && window.atlasCrust) window.atlasCrust.setOn(k, false);
     else if (isSheet(k) && sheetApi(k) && sheetApi(k).setOn) sheetApi(k).setOn(false);
     else if (k === 'eq' && window.atlasEqazyna && window.atlasEqazyna.setOn) window.atlasEqazyna.setOn(false);
     else if (k.startsWith('pr:') && window.atlasProcess && window.atlasProcess.setOn) window.atlasProcess.setOn(k.slice(3), false);
@@ -2076,16 +2086,18 @@
     const sheetOn = SHEET_KEYS.filter(k => { const g = sheetApi(k); return !!(g && g.isOn && g.isOn()) && !layerHid.has(k); });
     const figShown = fig1bOn && !layerHid.has('fig1b');
     const itmShown = itmOn && !layerHid.has('itm');
-    if (!shown.length && !eqOn && !prOn && !sheetOn.length && !figShown && !itmShown) { $('legend').hidden = true; return; }
+    const crustShown = (window.atlasCrust && window.atlasCrust.KEYS) ? window.atlasCrust.KEYS.filter(k => window.atlasCrust.isOn(k) && !layerHid.has(k)) : [];
+    if (!shown.length && !eqOn && !prOn && !sheetOn.length && !figShown && !itmShown && !crustShown.length) { $('legend').hidden = true; return; }
     $('legend').hidden = false;
-    const extra = (eqOn ? 1 : 0) + (prOn ? 1 : 0) + sheetOn.length + (figShown ? 1 : 0) + (itmShown ? 1 : 0);
-    $('legend-title').textContent = (shown.length + extra) === 1 ? (shown[0] ? pickName(shown[0], 'title') : (sheetOn[0] ? t('layer.' + sheetOn[0]) : (figShown ? t('layer.orocline') : itmShown ? t('layer.itm') : t('layer.subsoil')))) : t('legend.title');
+    const extra = (eqOn ? 1 : 0) + (prOn ? 1 : 0) + sheetOn.length + (figShown ? 1 : 0) + (itmShown ? 1 : 0) + crustShown.length;
+    $('legend-title').textContent = (shown.length + extra) === 1 ? (shown[0] ? pickName(shown[0], 'title') : (sheetOn[0] ? t('layer.' + sheetOn[0]) : (figShown ? t('layer.orocline') : itmShown ? t('layer.itm') : crustShown.length === 1 ? window.atlasCrust.titleFor(crustShown[0]) : t('layer.subsoil')))) : t('legend.title');
     let h = '';
     sheetOn.forEach(k => { const g = sheetApi(k); if (g && g.legendHtml) h += g.legendHtml() || ''; });
     if (prOn && window.atlasProcess.legendHtml) h += window.atlasProcess.legendHtml() || '';
     if (eqOn) h += (window.atlasEqazyna.legendHtml() || '');
-    if (figShown) h += fig1bLegendHtml(!h && !shown.length);
-    if (itmShown) h += itmLegendHtml(!h && !shown.length);
+    if (figShown) h += fig1bLegendHtml(!h && !shown.length && !crustShown.length);
+    if (itmShown) h += itmLegendHtml(!h && !shown.length && !crustShown.length);
+    crustShown.forEach(k => { h += window.atlasCrust.legendHtml(k, (shown.length + extra) === 1); });
     shown.forEach(m => {
       if (m.id === 'observations') {
         if (shown.length > 1 || h) h += `<div class="lg-map">${esc(pickName(m, 'title'))}</div>`;
@@ -2227,6 +2239,25 @@
     layerBlock('<button type="button" class="map-btn ov-btn" id="process-pugfn-toggle" aria-pressed="false"><span class="ov-box"></span>' + esc(t('layer.pugfn')) + '</button>') +
     '<div id="process-status" class="eqazyna-status" hidden></div>';
   insertAfterHead(mining, Array.from(subWrap.childNodes).filter(n => n.nodeType === 1));
+  const structural = $('groups').querySelector('[data-gid="structural"]');
+  if (structural && window.atlasCrust) {
+    const crWrap = document.createElement('div');
+    crWrap.innerHTML =
+      layerBlock('<button type="button" class="map-btn ov-btn" id="crust-moho-toggle" aria-pressed="false"><span class="ov-box"></span>' + esc(t('layer.crustMoho')) + '</button>') +
+      layerBlock('<button type="button" class="map-btn ov-btn" id="crust-cov-toggle" aria-pressed="false"><span class="ov-box"></span>' + esc(t('layer.crustCov')) + '</button>') +
+      layerBlock('<button type="button" class="map-btn ov-btn" id="crust-sed-toggle" aria-pressed="false"><span class="ov-box"></span>' + esc(t('layer.crustSed')) + '</button>') +
+      layerBlock('<button type="button" class="map-btn ov-btn" id="crust-vs-toggle" aria-pressed="false"><span class="ov-box"></span>' + esc(t('layer.crustVs')) + '</button>');
+    Array.from(crWrap.children).forEach(n => structural.appendChild(n));
+    [
+      ['crust-moho-toggle', 'crust:moho'],
+      ['crust-cov-toggle', 'crust:cov'],
+      ['crust-sed-toggle', 'crust:sed'],
+      ['crust-vs-toggle', 'crust:vs']
+    ].forEach(pair => {
+      const el = $(pair[0]);
+      if (el) el.addEventListener('click', () => window.atlasCrust.toggle(pair[1]));
+    });
+  }
   const other = $('groups').querySelector('[data-gid="other"]');
   const ibWrap = document.createElement('div');
   ibWrap.innerHTML = layerBlock('<button type="button" class="map-btn ov-btn" id="itm-toggle" aria-pressed="false"><span class="ov-box"></span>' + esc(t('layer.itm')) + '</button>') +
@@ -2241,7 +2272,7 @@
   }
   $('groups').addEventListener('click', e => {
     const b = e.target.closest('.map-btn'); if (!b) return;
-    if (b.id === 'eqazyna-toggle' || /^geo\d+-toggle$/.test(b.id) || b.id === 'fig1b-toggle' || b.id === 'itm-toggle' || (b.id && b.id.startsWith('process-'))) return;
+    if (b.id === 'eqazyna-toggle' || /^geo\d+-toggle$/.test(b.id) || b.id === 'fig1b-toggle' || b.id === 'itm-toggle' || (b.id && (b.id.startsWith('process-') || b.id.startsWith('crust-')))) return;
     if (b.dataset.ov) { toggleOverlay(b.dataset.id); return; }
     toggleMain(b.dataset.id);
   });
@@ -2852,6 +2883,7 @@
     const sp = [];
     if (fig1bOn) sp.push('fig1b');
     if (itmOn) sp.push('itm');
+    if (window.atlasCrust) window.atlasCrust.activeShorts().forEach(s => sp.push(s));
     if (window.atlasEqazyna && window.atlasEqazyna.isOn && window.atlasEqazyna.isOn()) sp.push('eq');
     const pr = window.atlasProcess;
     if (pr && pr.isOn) ['open', 'auction', 'pugfn'].forEach(id => { if (pr.isOn(id)) sp.push('pr:' + id); });
@@ -2878,6 +2910,7 @@
     const sp = [];
     if (fig1bOn) sp.push('fig1b');
     if (itmOn) sp.push('itm');
+    if (window.atlasCrust) window.atlasCrust.activeShorts().forEach(s => sp.push(s));
     if (window.atlasEqazyna && window.atlasEqazyna.isOn && window.atlasEqazyna.isOn()) sp.push('eq');
     const pr = window.atlasProcess;
     if (pr && pr.isOn) ['open', 'auction', 'pugfn'].forEach(id => { if (pr.isOn(id)) sp.push('pr:' + id); });
@@ -4795,6 +4828,7 @@
   map.on('click', e => {
     if (window.atlasSketch && window.atlasSketch.active && window.atlasSketch.active()) return;
     if (window.atlasCompare && window.atlasCompare.active && window.atlasCompare.active()) return;
+    if (window.atlasCrust && window.atlasCrust.onMapClick && window.atlasCrust.onMapClick(e)) return;
     if (window.atlasProfile && window.atlasProfile.click && window.atlasProfile.click(e)) return;
     if (window.atlasMeasure && window.atlasMeasure.click && window.atlasMeasure.click(e)) return;
     if (window.atlasObs && window.atlasObs.click && window.atlasObs.click(e)) return;
@@ -4850,6 +4884,20 @@
     mainsOn.forEach(id => addMain(id));
     ovOn.forEach(id => addOverlay(id));
     if (HASH && HASH.obs && window.atlasObs && window.atlasObs.focus) window.atlasObs.focus(HASH.obs);
+    if (window.atlasCrust) {
+      window.atlasCrust.init(map, {
+        opOf: opOf,
+        isVisible: k => !layerHid.has(k),
+        applyKeyVis: applyKeyVis,
+        order: orderLayers,
+        renderLegend: renderLegend,
+        sync: () => { syncList(); renderLegend(); }
+      });
+      map.on('dblclick', e => { if (window.atlasCrust && window.atlasCrust.onMapDblClick) window.atlasCrust.onMapDblClick(e); });
+      map.on('style.load', () => { if (window.atlasCrust) window.atlasCrust.readdAll(); });
+      const spInit = (HASH && HASH.special) ? HASH.special : (SAVED_VIEW && Array.isArray(SAVED_VIEW.special) ? SAVED_VIEW.special : null);
+      if (spInit) window.atlasCrust.applyShorts(spInit);
+    }
     if (fig1bOn) setFig1b(true);
     if (itmOn) setItm(true);
     syncButtons(); syncList(); renderLegend();
@@ -4889,6 +4937,11 @@
     setMapBtnLabel($('process-pugfn-toggle'), t('layer.pugfn'));
     setMapBtnLabel($('itm-toggle'), t('layer.itm'));
     setMapBtnLabel($('fig1b-toggle'), t('layer.orocline'));
+    setMapBtnLabel($('crust-moho-toggle'), t('layer.crustMoho'));
+    setMapBtnLabel($('crust-cov-toggle'), t('layer.crustCov'));
+    setMapBtnLabel($('crust-sed-toggle'), t('layer.crustSed'));
+    setMapBtnLabel($('crust-vs-toggle'), t('layer.crustVs'));
+    if (window.atlasCrust && window.atlasCrust.refreshI18n) window.atlasCrust.refreshI18n();
     const panel = $('panel');
     const open = panel && !panel.classList.contains('closed');
     const lb = $('layers-btn');

@@ -1,0 +1,802 @@
+/* Kazakhstan crust-structure layers:
+   - Fused Moho depth (CRUST1.0 + SeisCRUST / EARS)
+   - Moho measurement coverage (distance to nearest seismic point)
+   - Sediment thickness / basement top (GST-1)
+   - Crustal Vs shear-wave velocity depth slices (CSEM Europe 2019, west of 85E)
+   Includes tap crust-column readout and interactive crustal cross-section. */
+(function () {
+  "use strict";
+
+  var COORDS = [[46.0, 56.0], [88.0, 56.0], [88.0, 40.0], [46.0, 40.0]];
+  var BBOX = [46.0, 40.0, 88.0, 56.0];
+  var KEYS = ["crust:moho", "crust:cov", "crust:sed", "crust:vs"];
+  var SHORT = { "crust:moho": "cmoho", "crust:cov": "ccov", "crust:sed": "csed", "crust:vs": "cvs" };
+  var SWATCH = {
+    "crust:moho": { c: "#2a788e", g: "" },
+    "crust:cov":  { c: "#0f766e", g: "" },
+    "crust:sed":  { c: "#b8502c", g: "" },
+    "crust:vs":   { c: "#3b82c4", g: "" }
+  };
+  var TITLE_KEY = {
+    "crust:moho": "layer.crustMoho",
+    "crust:cov":  "layer.crustCov",
+    "crust:sed":  "layer.crustSed",
+    "crust:vs":   "layer.crustVs"
+  };
+  var IMG_SRC = {
+    "crust:moho": "atlas-crust-moho",
+    "crust:cov":  "atlas-crust-cov",
+    "crust:sed":  "atlas-crust-sed",
+    "crust:vs":   "atlas-crust-vs"
+  };
+  var PTS_SRC = "atlas-crust-seis-pts";
+  var XSEC_SRC = "atlas-crust-xsec";
+  var DEPTHS = [0, 10, 20, 30, 40, 50, 60, 70, 80];
+
+  var map = null;
+  var hooks = null;
+  var onSet = new Set();
+  var vsDepth = 40;
+  var gridData = null;
+  var gridPromise = null;
+  var ptsData = null;
+  var ptsPromise = null;
+
+  // UI elements
+  var barEl = null;
+  var depthWrapEl = null;
+  var depthInp = null;
+  var depthValEl = null;
+  var xsecBtn = null;
+  var xsecHintEl = null;
+  var xsecFinishBtn = null;
+  var xsecPanelEl = null;
+
+  // Cross-section drawing state
+  var xsecMode = false;
+  var xsecVerts = [];
+  var xsecSamples = [];
+
+  function t(k, vars) {
+    if (window.atlasI18n && window.atlasI18n.t) return window.atlasI18n.t(k, vars);
+    return k;
+  }
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function ensureGrid() {
+    if (gridData) return Promise.resolve(gridData);
+    if (!gridPromise) {
+      gridPromise = fetch("/crust/crust-grid.json?v=1")
+        .then(function (r) { if (!r.ok) throw new Error("grid " + r.status); return r.json(); })
+        .then(function (d) { gridData = d; return d; })
+        .catch(function () { gridPromise = null; return null; });
+    }
+    return gridPromise;
+  }
+
+  function ensurePts() {
+    if (ptsData) return Promise.resolve(ptsData);
+    if (!ptsPromise) {
+      ptsPromise = fetch("/crust/seismic-points.json?v=1")
+        .then(function (r) { if (!r.ok) throw new Error("pts " + r.status); return r.json(); })
+        .then(function (d) { ptsData = d; return d; })
+        .catch(function () { ptsPromise = null; return null; });
+    }
+    return ptsPromise;
+  }
+
+  function haversineKm(lon1, lat1, lon2, lat2) {
+    var R = 6371.0;
+    var p1 = lat1 * Math.PI / 180, p2 = lat2 * Math.PI / 180;
+    var dp = (lat2 - lat1) * Math.PI / 180, dl = (lon2 - lon1) * Math.PI / 180;
+    var a = Math.sin(dp / 2) * Math.sin(dp / 2) +
+            Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+  }
+
+  function bilinear(arr, nx, ny, lon0, lat0, step, scale, lon, lat) {
+    var fx = (lon - lon0) / step;
+    var fy = (lat - lat0) / step;
+    if (fx < 0 || fy < 0 || fx > nx - 1 || fy > ny - 1) return null;
+    var ix = Math.min(Math.floor(fx), nx - 2);
+    var iy = Math.min(Math.floor(fy), ny - 2);
+    var tx = fx - ix, ty = fy - iy;
+    var v00 = arr[iy * nx + ix];
+    var v10 = arr[iy * nx + ix + 1];
+    var v01 = arr[(iy + 1) * nx + ix];
+    var v11 = arr[(iy + 1) * nx + ix + 1];
+    var vals = [v00, v10, v01, v11];
+    var wts  = [(1 - tx) * (1 - ty), tx * (1 - ty), (1 - tx) * ty, tx * ty];
+    var sum = 0, wsum = 0;
+    for (var i = 0; i < 4; i++) {
+      if (vals[i] != null && vals[i] >= 0) {
+        sum += vals[i] * wts[i];
+        wsum += wts[i];
+      }
+    }
+    if (wsum < 0.25) return null;
+    return (sum / wsum) / scale;
+  }
+
+  function samplePoint(lon, lat, depthKm) {
+    if (!gridData) return null;
+    var g = gridData;
+    var lon0 = g.bbox[0], lat0 = g.bbox[1];
+    var moho = bilinear(g.moho, g.nx, g.ny, lon0, lat0, g.step, g.scale, lon, lat);
+    if (moho == null) return null;
+    var crust1 = bilinear(g.crust1, g.nx, g.ny, lon0, lat0, g.step, g.scale, lon, lat);
+    var sed = bilinear(g.sed, g.nx, g.ny, lon0, lat0, g.step, g.scale, lon, lat);
+    var dmin = bilinear(g.dmin, g.nx, g.ny, lon0, lat0, g.step, 1, lon, lat);
+    var vs = null;
+    var dep = depthKm != null ? depthKm : vsDepth;
+    if (g.csem && lon <= g.csem.lonMax + 1e-6 && lon >= g.csem.lon0 - 1e-6) {
+      var vsArr = g.csem.vs[String(dep)];
+      if (vsArr) {
+        vs = bilinear(vsArr, g.csem.nx, g.csem.ny, g.csem.lon0, g.csem.lat0, g.csem.step, g.csem.scale, lon, lat);
+      }
+    }
+    return { moho: moho, crust1: crust1, sed: sed, dmin: dmin, vs: vs, depth: dep, eastOfCsem: lon > 85.0 };
+  }
+
+  function nearestSeismic(lon, lat) {
+    if (!ptsData || !ptsData.features) return null;
+    var best = null, bestD = 1e9;
+    var fs = ptsData.features;
+    for (var i = 0; i < fs.length; i++) {
+      var c = fs[i].geometry.coordinates;
+      var d = haversineKm(lon, lat, c[0], c[1]);
+      if (d < bestD) { bestD = d; best = fs[i]; }
+    }
+    return best ? { dist: bestD, props: best.properties, coords: best.geometry.coordinates } : null;
+  }
+
+  function imageUrlFor(k) {
+    if (k === "crust:moho") return "/crust/moho-fused.png?v=1";
+    if (k === "crust:cov")  return "/crust/moho-coverage.png?v=1";
+    if (k === "crust:sed")  return "/crust/sediment-gst1.png?v=1";
+    if (k === "crust:vs")   return "/crust/csem-vs-" + vsDepth + ".png?v=1";
+    return "";
+  }
+
+  function opOf(k) {
+    return (hooks && hooks.opOf) ? hooks.opOf(k) : 0.85;
+  }
+
+  function isVisibleKey(k) {
+    if (!onSet.has(k)) return false;
+    if (hooks && hooks.isVisible) return hooks.isVisible(k);
+    return true;
+  }
+
+  function ensureSeismicPointsLayer(k) {
+    var lid = IMG_SRC[k] + "-pts";
+    ensurePts().then(function (data) {
+      if (!data || !onSet.has(k) || !map) return;
+      if (!map.getSource(PTS_SRC)) {
+        map.addSource(PTS_SRC, { type: "geojson", data: data });
+      }
+      if (!map.getLayer(lid)) {
+        map.addLayer({
+          id: lid,
+          type: "circle",
+          source: PTS_SRC,
+          paint: {
+            "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 2.5, 7, 4.5],
+            "circle-color": ["match", ["get", "s"], "EARS", "#dc2626", "#111827"],
+            "circle-stroke-color": "#ffffff",
+            "circle-stroke-width": 1.1,
+            "circle-opacity": opOf(k),
+            "circle-stroke-opacity": opOf(k)
+          }
+        });
+      }
+      if (hooks && hooks.applyKeyVis) hooks.applyKeyVis(k);
+      if (hooks && hooks.order) hooks.order();
+    });
+  }
+
+  function addLayerToMap(k) {
+    if (!map) return;
+    ensureGrid();
+    var id = IMG_SRC[k];
+    var url = imageUrlFor(k);
+    if (!map.getSource(id)) {
+      map.addSource(id, { type: "image", url: url, coordinates: COORDS });
+    }
+    if (!map.getLayer(id)) {
+      map.addLayer({
+        id: id,
+        type: "raster",
+        source: id,
+        paint: { "raster-opacity": opOf(k), "raster-fade-duration": 0 }
+      });
+    }
+    if (k === "crust:moho" || k === "crust:cov") {
+      ensureSeismicPointsLayer(k);
+    }
+    if (hooks && hooks.applyKeyVis) hooks.applyKeyVis(k);
+    if (hooks && hooks.order) hooks.order();
+  }
+
+  function removeLayerFromMap(k) {
+    if (!map) return;
+    var id = IMG_SRC[k];
+    if (map.getLayer(id + "-pts")) map.removeLayer(id + "-pts");
+    if (map.getLayer(id)) map.removeLayer(id);
+    if (map.getSource(id)) map.removeSource(id);
+    // Remove shared seismic source if neither moho nor cov is on
+    if (!onSet.has("crust:moho") && !onSet.has("crust:cov") && map.getSource(PTS_SRC)) {
+      map.removeSource(PTS_SRC);
+    }
+  }
+
+  function setDepth(dep) {
+    var d = Math.max(0, Math.min(80, Math.round(Number(dep) / 10) * 10));
+    if (!isFinite(d)) d = 40;
+    vsDepth = d;
+    if (depthInp) depthInp.value = String(d);
+    if (depthValEl) depthValEl.textContent = d + " " + t("unit.km");
+    if (map && onSet.has("crust:vs")) {
+      var id = IMG_SRC["crust:vs"];
+      var src = map.getSource(id);
+      var url = imageUrlFor("crust:vs");
+      if (src && typeof src.updateImage === "function") {
+        src.updateImage({ url: url, coordinates: COORDS });
+      } else if (src) {
+        removeLayerFromMap("crust:vs");
+        addLayerToMap("crust:vs");
+      }
+    }
+    if (hooks && hooks.renderLegend) hooks.renderLegend();
+  }
+
+  function syncBar() {
+    if (!barEl) return;
+    var anyOn = onSet.size > 0;
+    var vsVisible = isVisibleKey("crust:vs");
+    barEl.hidden = !anyOn && !xsecMode;
+    if (depthWrapEl) depthWrapEl.hidden = !vsVisible;
+    if (xsecBtn) {
+      xsecBtn.classList.toggle("on", xsecMode);
+      xsecBtn.setAttribute("aria-pressed", String(xsecMode));
+    }
+    if (xsecHintEl) xsecHintEl.hidden = !xsecMode;
+    if (xsecFinishBtn) xsecFinishBtn.hidden = !(xsecMode && xsecVerts.length >= 2);
+  }
+
+  function setOn(k, on) {
+    if (KEYS.indexOf(k) < 0) return;
+    if (on) {
+      onSet.add(k);
+      addLayerToMap(k);
+    } else {
+      onSet.delete(k);
+      removeLayerFromMap(k);
+    }
+    var btn = document.getElementById(k.replace(":", "-") + "-toggle");
+    if (btn) {
+      btn.classList.toggle("on", on);
+      btn.setAttribute("aria-pressed", String(on));
+    }
+    if (!onSet.size && xsecMode) stopXsec(true);
+    syncBar();
+    if (hooks && hooks.sync) hooks.sync();
+  }
+
+  function toggle(k) { setOn(k, !onSet.has(k)); }
+
+  function readdAll() {
+    onSet.forEach(function (k) { addLayerToMap(k); });
+    if (xsecVerts.length) updateXsecGeo();
+  }
+
+  function layersFor(k) {
+    if (!map) return [];
+    var id = IMG_SRC[k];
+    if (!id) return [];
+    var out = [];
+    if (map.getLayer(id)) out.push(id);
+    if (map.getLayer(id + "-pts")) out.push(id + "-pts");
+    return out;
+  }
+
+  // ---- Legend HTML ----
+  function gradBar(colors, ticks, unit, cite, extra) {
+    var grad = "linear-gradient(90deg," + colors.join(",") + ")";
+    var h = '<div class="crust-lg-bar" style="background:' + grad + '"></div>';
+    h += '<div class="crust-lg-ticks">';
+    ticks.forEach(function (tk) { h += '<span>' + esc(tk) + '</span>'; });
+    h += '</div>';
+    if (extra) h += extra;
+    h += '<div class="crust-lg-cite">' + esc(unit ? unit + " · " : "") + esc(cite) + '</div>';
+    return h;
+  }
+
+  function legendHtml(k, solo) {
+    var h = solo ? "" : '<div class="lg-map">' + esc(t(TITLE_KEY[k])) + '</div>';
+    if (k === "crust:moho") {
+      var ptsNote = '<div class="lg-row"><span class="sw point" style="background:#111827"></span><span>' + esc(t("crust.seiscrustPts")) + '</span></div>' +
+                    '<div class="lg-row"><span class="sw point" style="background:#dc2626"></span><span>' + esc(t("crust.earsPts")) + '</span></div>';
+      h += gradBar(
+        ["#fde725", "#5ec962", "#21918c", "#3b528b", "#440154"],
+        ["30", "40", "50", "60 km"],
+        t("crust.mohoDepth"),
+        "CRUST1.0; SeisCRUST; EARS",
+        ptsNote
+      );
+    } else if (k === "crust:cov") {
+      h += gradBar(
+        ["#0f766e", "#2dd4bf", "#fde68a", "#f59e0b", "#dc2626"],
+        ["0", "100", "200", "350+ km"],
+        t("crust.distToSeis"),
+        "SeisCRUST; EARS"
+      );
+    } else if (k === "crust:sed") {
+      h += gradBar(
+        ["#f5f0e1", "#e8cf96", "#d9954e", "#b8502c", "#6e1d1b"],
+        ["0", "5", "10", "15", "20 km"],
+        t("crust.sedThick"),
+        "GST-1 (0.125 deg)"
+      );
+    } else if (k === "crust:vs") {
+      h += gradBar(
+        ["#a50026", "#f46d43", "#fee090", "#abd9e9", "#313695"],
+        ["3.0", "3.6", "4.2", "4.75 km/s"],
+        t("crust.vsAtDepth", { d: vsDepth }),
+        "CSEM Europe 2019 (west of 85E)"
+      );
+    }
+    return h;
+  }
+
+  // ---- Tap Crust Column Popup ----
+  function anyVisible() {
+    for (var i = 0; i < KEYS.length; i++) {
+      if (isVisibleKey(KEYS[i])) return true;
+    }
+    return false;
+  }
+
+  function popupHtml(lngLat) {
+    if (!anyVisible() || !gridData) return "";
+    var s = samplePoint(lngLat.lng, lngLat.lat, vsDepth);
+    if (!s) return "";
+    var near = nearestSeismic(lngLat.lng, lngLat.lat);
+    var maxDepth = Math.max(60, Math.ceil(s.moho / 5) * 5 + 5);
+    var sedPct = Math.max(0, Math.min(100, (s.sed / maxDepth) * 100));
+    var crustPct = Math.max(0, Math.min(100 - sedPct, ((s.moho - s.sed) / maxDepth) * 100));
+    var mantlePct = Math.max(0, 100 - sedPct - crustPct);
+
+    var h = '<div class="pp crust-pp">';
+    h += '<div class="pp-theme">' + esc(t("crust.columnTitle")) + '</div>';
+    // Mini 1D depth column bar
+    h += '<div class="crust-col-bar" title="0 to ' + maxDepth + ' km">' +
+         '<span class="crust-seg-sed" style="width:' + sedPct.toFixed(1) + '%"></span>' +
+         '<span class="crust-seg-cr" style="width:' + crustPct.toFixed(1) + '%"></span>' +
+         '<span class="crust-seg-mn" style="width:' + mantlePct.toFixed(1) + '%"></span>' +
+         '</div>';
+    h += '<div class="crust-col-scale"><span>0 km</span><span>' + esc(t("crust.sedLabel")) + '</span><span>Moho ' + s.moho.toFixed(1) + ' km</span><span>' + maxDepth + ' km</span></div>';
+
+    h += '<div class="pp-kv"><span>' + esc(t("crust.sedRow")) + '</span><b>' + s.sed.toFixed(1) + ' km <small>(GST-1)</small></b></div>';
+    h += '<div class="pp-kv"><span>' + esc(t("crust.mohoRow")) + '</span><b>' + s.moho.toFixed(1) + ' km <small>(CRUST1.0 + SeisCRUST/EARS)</small></b></div>';
+    if (s.crust1 != null) {
+      h += '<div class="pp-kv"><span>' + esc(t("crust.c1Row")) + '</span><b>' + s.crust1.toFixed(1) + ' km <small>(CRUST1.0)</small></b></div>';
+    }
+    if (s.dmin != null) {
+      var nearTxt = Math.round(s.dmin) + " km";
+      if (near && near.dist <= 200) {
+        nearTxt += " (" + near.props.m.toFixed(1) + " km, " + near.props.s + ")";
+      }
+      h += '<div class="pp-kv"><span>' + esc(t("crust.nearRow")) + '</span><b>' + esc(nearTxt) + '</b></div>';
+    }
+    if (s.eastOfCsem) {
+      h += '<div class="pp-kv"><span>' + esc(t("crust.vsRow", { d: s.depth })) + '</span><b>' + esc(t("crust.noCsemEast")) + '</b></div>';
+    } else if (s.vs != null) {
+      h += '<div class="pp-kv"><span>' + esc(t("crust.vsRow", { d: s.depth })) + '</span><b>' + s.vs.toFixed(2) + ' km/s <small>(CSEM 2019)</small></b></div>';
+    }
+    h += '</div>';
+    return h;
+  }
+
+  // ---- Interactive Cross-Section Tool ----
+  function ensureXsecLayers() {
+    if (!map) return;
+    if (!map.getSource(XSEC_SRC)) {
+      map.addSource(XSEC_SRC, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    }
+    if (!map.getSource(XSEC_SRC + "-pts")) {
+      map.addSource(XSEC_SRC + "-pts", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    }
+    if (!map.getSource(XSEC_SRC + "-hover")) {
+      map.addSource(XSEC_SRC + "-hover", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    }
+    if (!map.getLayer(XSEC_SRC + "-line")) {
+      map.addLayer({
+        id: XSEC_SRC + "-line",
+        type: "line",
+        source: XSEC_SRC,
+        metadata: { "atlas:band": "tool" },
+        paint: { "line-color": "#1c1917", "line-width": 2.6, "line-dasharray": [3, 2] }
+      });
+    }
+    if (!map.getLayer(XSEC_SRC + "-pts")) {
+      map.addLayer({
+        id: XSEC_SRC + "-pts",
+        type: "circle",
+        source: XSEC_SRC + "-pts",
+        metadata: { "atlas:band": "tool" },
+        paint: { "circle-radius": 4.5, "circle-color": "#ffffff", "circle-stroke-color": "#1c1917", "circle-stroke-width": 2 }
+      });
+    }
+    if (!map.getLayer(XSEC_SRC + "-hover")) {
+      map.addLayer({
+        id: XSEC_SRC + "-hover",
+        type: "circle",
+        source: XSEC_SRC + "-hover",
+        metadata: { "atlas:band": "tool" },
+        paint: { "circle-radius": 6, "circle-color": "#dc2626", "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 }
+      });
+    }
+  }
+
+  function updateXsecGeo() {
+    if (!map) return;
+    ensureXsecLayers();
+    var lineFeat = xsecVerts.length >= 2 ? [{
+      type: "Feature",
+      geometry: { type: "LineString", coordinates: xsecVerts },
+      properties: {}
+    }] : [];
+    var ptFeats = xsecVerts.map(function (c, i) {
+      return { type: "Feature", geometry: { type: "Point", coordinates: c }, properties: { i: i } };
+    });
+    map.getSource(XSEC_SRC).setData({ type: "FeatureCollection", features: lineFeat });
+    map.getSource(XSEC_SRC + "-pts").setData({ type: "FeatureCollection", features: ptFeats });
+  }
+
+  function setHoverPt(coord) {
+    if (!map || !map.getSource(XSEC_SRC + "-hover")) return;
+    var feats = coord ? [{ type: "Feature", geometry: { type: "Point", coordinates: coord }, properties: {} }] : [];
+    map.getSource(XSEC_SRC + "-hover").setData({ type: "FeatureCollection", features: feats });
+  }
+
+  function startXsec() {
+    ensureGrid();
+    ensurePts();
+    xsecMode = true;
+    xsecVerts = [];
+    if (xsecPanelEl) xsecPanelEl.hidden = true;
+    updateXsecGeo();
+    setHoverPt(null);
+    if (map && map.getCanvas) map.getCanvas().style.cursor = "crosshair";
+    syncBar();
+  }
+
+  function stopXsec(clearLine) {
+    xsecMode = false;
+    if (map && map.getCanvas) map.getCanvas().style.cursor = "";
+    if (clearLine) {
+      xsecVerts = [];
+      xsecSamples = [];
+      if (map && map.getSource(XSEC_SRC)) {
+        map.getSource(XSEC_SRC).setData({ type: "FeatureCollection", features: [] });
+        map.getSource(XSEC_SRC + "-pts").setData({ type: "FeatureCollection", features: [] });
+      }
+      setHoverPt(null);
+      if (xsecPanelEl) xsecPanelEl.hidden = true;
+    }
+    syncBar();
+  }
+
+  function samplePolyline(verts, nSamples) {
+    var cum = [0];
+    for (var i = 1; i < verts.length; i++) {
+      cum.push(cum[i - 1] + haversineKm(verts[i - 1][0], verts[i - 1][1], verts[i][0], verts[i][1]));
+    }
+    var total = cum[cum.length - 1];
+    if (total <= 0) return { total: 0, samples: [] };
+    var out = [];
+    for (var k = 0; k <= nSamples; k++) {
+      var target = (k / nSamples) * total;
+      var seg = 0;
+      while (seg < cum.length - 2 && cum[seg + 1] < target) seg++;
+      var segLen = cum[seg + 1] - cum[seg];
+      var frac = segLen > 0 ? (target - cum[seg]) / segLen : 0;
+      var lon = verts[seg][0] + frac * (verts[seg + 1][0] - verts[seg][0]);
+      var lat = verts[seg][1] + frac * (verts[seg + 1][1] - verts[seg][1]);
+      var s = samplePoint(lon, lat, vsDepth);
+      out.push({ dist: target, lon: lon, lat: lat, s: s });
+    }
+    return { total: total, samples: out };
+  }
+
+  function projectSeismicOnLine(verts, totalKm) {
+    if (!ptsData || !ptsData.features || verts.length < 2) return [];
+    var projected = [];
+    var cum = [0];
+    for (var i = 1; i < verts.length; i++) {
+      cum.push(cum[i - 1] + haversineKm(verts[i - 1][0], verts[i - 1][1], verts[i][0], verts[i][1]));
+    }
+    ptsData.features.forEach(function (f) {
+      var p = f.geometry.coordinates;
+      var bestPerp = 1e9, bestAlong = 0;
+      for (var i = 0; i < verts.length - 1; i++) {
+        var a = verts[i], b = verts[i + 1];
+        var abx = b[0] - a[0], aby = b[1] - a[1];
+        var ab2 = abx * abx + aby * aby;
+        var tProj = ab2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * abx + (p[1] - a[1]) * aby) / ab2)) : 0;
+        var qx = a[0] + tProj * abx, qy = a[1] + tProj * aby;
+        var perp = haversineKm(p[0], p[1], qx, qy);
+        if (perp < bestPerp) {
+          bestPerp = perp;
+          bestAlong = cum[i] + tProj * (cum[i + 1] - cum[i]);
+        }
+      }
+      if (bestPerp <= 60 && bestAlong >= 0 && bestAlong <= totalKm) {
+        projected.push({ dist: bestAlong, moho: f.properties.m, src: f.properties.s, perp: bestPerp });
+      }
+    });
+    return projected;
+  }
+
+  function renderXsecPanel() {
+    if (!xsecPanelEl || xsecVerts.length < 2 || !gridData) return;
+    var res = samplePolyline(xsecVerts, 120);
+    xsecSamples = res.samples;
+    var total = res.total;
+    var valid = xsecSamples.filter(function (x) { return x.s != null; });
+    if (!valid.length) {
+      xsecPanelEl.hidden = false;
+      xsecPanelEl.querySelector(".crust-xsec-body").innerHTML = '<div class="crust-xsec-empty">' + esc(t("crust.xsecNoData")) + '</div>';
+      return;
+    }
+
+    var W = 680, H = 190, padL = 42, padR = 16, padT = 14, padB = 26;
+    var pw = W - padL - padR, ph = H - padT - padB;
+    var maxZ = 65;
+    function xOf(d) { return padL + (d / total) * pw; }
+    function yOf(z) { return padT + (Math.min(maxZ, Math.max(0, z)) / maxZ) * ph; }
+
+    // Build contiguous segments where sample is inside KZ
+    var segs = [], cur = [];
+    xsecSamples.forEach(function (pt) {
+      if (pt.s) cur.push(pt);
+      else if (cur.length) { segs.push(cur); cur = []; }
+    });
+    if (cur.length) segs.push(cur);
+
+    var svgParts = [];
+    svgParts.push('<svg viewBox="0 0 ' + W + ' ' + H + '" class="crust-xsec-svg" preserveAspectRatio="none">');
+    // Depth grid lines
+    [0, 10, 20, 30, 40, 50, 60].forEach(function (z) {
+      var y = yOf(z).toFixed(1);
+      svgParts.push('<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="#e7e5e4" stroke-width="1"/>');
+      svgParts.push('<text x="' + (padL - 5) + '" y="' + (Number(y) + 3.5) + '" text-anchor="end" font-size="9.5" fill="#78716c">' + z + '</text>');
+    });
+    // Distance ticks
+    for (var ti = 0; ti <= 4; ti++) {
+      var dk = (ti / 4) * total;
+      var tx = xOf(dk).toFixed(1);
+      svgParts.push('<text x="' + tx + '" y="' + (H - 6) + '" text-anchor="' + (ti === 0 ? "start" : ti === 4 ? "end" : "middle") + '" font-size="9.5" fill="#78716c">' + Math.round(dk) + ' km</text>');
+    }
+
+    segs.forEach(function (seg) {
+      if (seg.length < 2) return;
+      // Mantle fill (Moho to maxZ)
+      var mTop = seg.map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(p.s.moho).toFixed(1); });
+      var mBot = seg.slice().reverse().map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(maxZ).toFixed(1); });
+      svgParts.push('<polygon points="' + mTop.concat(mBot).join(" ") + '" fill="#cbd5e1" fill-opacity="0.65"/>');
+
+      // Crystalline crust fill (sediment base to Moho)
+      var cTop = seg.map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(p.s.sed).toFixed(1); });
+      var cBot = seg.slice().reverse().map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(p.s.moho).toFixed(1); });
+      svgParts.push('<polygon points="' + cTop.concat(cBot).join(" ") + '" fill="#94a3b8" fill-opacity="0.55"/>');
+
+      // Sediment fill (0 to sed)
+      var sTop = seg.map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(0).toFixed(1); });
+      var sBot = seg.slice().reverse().map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(p.s.sed).toFixed(1); });
+      svgParts.push('<polygon points="' + sTop.concat(sBot).join(" ") + '" fill="#d9954e" fill-opacity="0.82"/>');
+
+      // CRUST1.0 dashed Moho
+      var c1Pts = seg.map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(p.s.crust1).toFixed(1); }).join(" ");
+      svgParts.push('<polyline points="' + c1Pts + '" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="4,3"/>');
+
+      // Fused Moho solid line
+      svgParts.push('<polyline points="' + mTop.join(" ") + '" fill="none" stroke="#0f172a" stroke-width="2.2"/>');
+
+      // Basement top line
+      svgParts.push('<polyline points="' + cTop.join(" ") + '" fill="none" stroke="#9a3412" stroke-width="1.3"/>');
+    });
+
+    // Projected seismic points within 60 km
+    var proj = projectSeismicOnLine(xsecVerts, total);
+    proj.forEach(function (pp) {
+      var px = xOf(pp.dist).toFixed(1), py = yOf(pp.moho).toFixed(1);
+      svgParts.push('<circle cx="' + px + '" cy="' + py + '" r="3" fill="' + (pp.src === "EARS" ? "#dc2626" : "#111827") + '" stroke="#fff" stroke-width="0.9"/>');
+    });
+
+    // Hover crosshair line
+    svgParts.push('<line class="crust-xsec-cursor" x1="0" y1="' + padT + '" x2="0" y2="' + (H - padB) + '" stroke="#dc2626" stroke-width="1.2" style="display:none"/>');
+    svgParts.push('</svg>');
+
+    var body = xsecPanelEl.querySelector(".crust-xsec-body");
+    body.innerHTML = svgParts.join("");
+    xsecPanelEl.querySelector(".crust-xsec-meta").textContent =
+      Math.round(total) + " km · " + t("crust.xsecLegend");
+    xsecPanelEl.querySelector(".crust-xsec-readout").textContent = t("crust.xsecHoverHint");
+    xsecPanelEl.hidden = false;
+
+    var svg = body.querySelector("svg");
+    var cursorLine = body.querySelector(".crust-xsec-cursor");
+    var readout = xsecPanelEl.querySelector(".crust-xsec-readout");
+    svg.addEventListener("mousemove", function (ev) {
+      var rect = svg.getBoundingClientRect();
+      var relX = ((ev.clientX - rect.left) / rect.width) * W;
+      var frac = Math.max(0, Math.min(1, (relX - padL) / pw));
+      var idx = Math.round(frac * (xsecSamples.length - 1));
+      var pt = xsecSamples[idx];
+      if (!pt) return;
+      var sx = xOf(pt.dist);
+      cursorLine.setAttribute("x1", sx.toFixed(1));
+      cursorLine.setAttribute("x2", sx.toFixed(1));
+      cursorLine.style.display = "";
+      setHoverPt([pt.lon, pt.lat]);
+      if (pt.s) {
+        var vsTxt = pt.s.eastOfCsem ? "no CSEM (>85E)" : (pt.s.vs != null ? "Vs(" + pt.s.depth + "km) " + pt.s.vs.toFixed(2) + " km/s" : "");
+        readout.textContent = Math.round(pt.dist) + " km · Sed " + pt.s.sed.toFixed(1) + " km · Moho " + pt.s.moho.toFixed(1) + " km (CRUST1.0 " + pt.s.crust1.toFixed(1) + " km)" + (vsTxt ? " · " + vsTxt : "");
+      } else {
+        readout.textContent = Math.round(pt.dist) + " km · " + t("crust.outsideKz");
+      }
+    });
+    svg.addEventListener("mouseleave", function () {
+      cursorLine.style.display = "none";
+      setHoverPt(null);
+    });
+  }
+
+  function finishXsec() {
+    if (xsecVerts.length < 2) { stopXsec(true); return; }
+    xsecMode = false;
+    if (map && map.getCanvas) map.getCanvas().style.cursor = "";
+    syncBar();
+    ensureGrid().then(function () { renderXsecPanel(); });
+  }
+
+  function onMapClick(e) {
+    if (!xsecMode) return false;
+    xsecVerts.push([e.lngLat.lng, e.lngLat.lat]);
+    updateXsecGeo();
+    syncBar();
+    return true;
+  }
+
+  function onMapDblClick(e) {
+    if (!xsecMode) return false;
+    if (e && e.preventDefault) e.preventDefault();
+    finishXsec();
+    return true;
+  }
+
+  // ---- Build floating UI inside .wrap ----
+  function buildUi() {
+    if (barEl) return;
+    var host = document.querySelector(".wrap") || document.body;
+
+    barEl = document.createElement("div");
+    barEl.id = "crust-bar";
+    barEl.className = "crust-bar";
+    barEl.hidden = true;
+    barEl.innerHTML =
+      '<div class="crust-depth-wrap" id="crust-depth-wrap" hidden>' +
+        '<div class="crust-depth-head">' +
+          '<span class="crust-depth-lbl" data-crust-i18n="crust.depthLabel">' + esc(t("crust.depthLabel")) + '</span>' +
+          '<strong class="crust-depth-val" id="crust-depth-val">' + vsDepth + ' ' + esc(t("unit.km")) + '</strong>' +
+        '</div>' +
+        '<input type="range" id="crust-depth-inp" class="crust-depth-inp" min="0" max="80" step="10" value="' + vsDepth + '" aria-label="Depth (km)">' +
+        '<div class="crust-depth-ticks"><span>0</span><span>20</span><span>40</span><span>60</span><span>80 km</span></div>' +
+        '<div class="crust-depth-note" data-crust-i18n="crust.csemNote">' + esc(t("crust.csemNote")) + '</div>' +
+      '</div>' +
+      '<div class="crust-bar-actions">' +
+        '<button type="button" id="crust-xsec-btn" class="crust-xsec-btn" aria-pressed="false" data-crust-i18n="crust.xsecBtn">' + esc(t("crust.xsecBtn")) + '</button>' +
+        '<button type="button" id="crust-xsec-finish" class="crust-xsec-finish" hidden data-crust-i18n="crust.xsecFinish">' + esc(t("crust.xsecFinish")) + '</button>' +
+        '<span id="crust-xsec-hint" class="crust-xsec-hint" hidden data-crust-i18n="crust.xsecHint">' + esc(t("crust.xsecHint")) + '</span>' +
+      '</div>';
+    host.appendChild(barEl);
+
+    depthWrapEl = document.getElementById("crust-depth-wrap");
+    depthInp = document.getElementById("crust-depth-inp");
+    depthValEl = document.getElementById("crust-depth-val");
+    xsecBtn = document.getElementById("crust-xsec-btn");
+    xsecFinishBtn = document.getElementById("crust-xsec-finish");
+    xsecHintEl = document.getElementById("crust-xsec-hint");
+
+    depthInp.addEventListener("input", function () { setDepth(depthInp.value); });
+    xsecBtn.addEventListener("click", function () {
+      if (xsecMode) stopXsec(true);
+      else startXsec();
+    });
+    xsecFinishBtn.addEventListener("click", function () { finishXsec(); });
+
+    // Cross-section result drawer
+    xsecPanelEl = document.createElement("div");
+    xsecPanelEl.id = "crust-xsec-panel";
+    xsecPanelEl.className = "crust-xsec-panel";
+    xsecPanelEl.hidden = true;
+    xsecPanelEl.innerHTML =
+      '<div class="crust-xsec-head">' +
+        '<strong data-crust-i18n="crust.xsecTitle">' + esc(t("crust.xsecTitle")) + '</strong>' +
+        '<span class="crust-xsec-meta"></span>' +
+        '<button type="button" class="crust-xsec-close" aria-label="Close">×</button>' +
+      '</div>' +
+      '<div class="crust-xsec-body"></div>' +
+      '<div class="crust-xsec-readout"></div>';
+    host.appendChild(xsecPanelEl);
+
+    xsecPanelEl.querySelector(".crust-xsec-close").addEventListener("click", function () {
+      stopXsec(true);
+    });
+
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && xsecMode) stopXsec(true);
+    });
+  }
+
+  function refreshI18n() {
+    if (!barEl) return;
+    barEl.querySelectorAll("[data-crust-i18n]").forEach(function (el) {
+      el.textContent = t(el.getAttribute("data-crust-i18n"));
+    });
+    if (xsecPanelEl) {
+      xsecPanelEl.querySelectorAll("[data-crust-i18n]").forEach(function (el) {
+        el.textContent = t(el.getAttribute("data-crust-i18n"));
+      });
+    }
+    if (depthValEl) depthValEl.textContent = vsDepth + " " + t("unit.km");
+  }
+
+  function init(m, h) {
+    map = m;
+    hooks = h || {};
+    buildUi();
+    syncBar();
+  }
+
+  window.atlasCrust = {
+    KEYS: KEYS,
+    SHORT: SHORT,
+    BBOX: BBOX,
+    init: init,
+    isKey: function (k) { return KEYS.indexOf(k) >= 0; },
+    isOn: function (k) { return onSet.has(k); },
+    setOn: setOn,
+    toggle: toggle,
+    readdAll: readdAll,
+    layersFor: layersFor,
+    titleFor: function (k) { return t(TITLE_KEY[k] || k); },
+    swatchFor: function (k) { return SWATCH[k] || { c: "#2a788e", g: "" }; },
+    legendHtml: legendHtml,
+    popupHtml: popupHtml,
+    syncBar: syncBar,
+    setDepth: setDepth,
+    getDepth: function () { return vsDepth; },
+    onMapClick: onMapClick,
+    onMapDblClick: onMapDblClick,
+    isDrawing: function () { return xsecMode; },
+    refreshI18n: refreshI18n,
+    activeShorts: function () {
+      var out = [];
+      KEYS.forEach(function (k) { if (onSet.has(k)) out.push(SHORT[k]); });
+      return out;
+    },
+    applyShorts: function (arr) {
+      if (!Array.isArray(arr)) return;
+      KEYS.forEach(function (k) {
+        if (arr.indexOf(SHORT[k]) >= 0) setOn(k, true);
+      });
+    }
+  };
+})();
