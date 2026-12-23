@@ -1065,7 +1065,58 @@ body.mode-3d{--map-tools-reserve:calc(196px + env(safe-area-inset-bottom, 0px) +
 }
 .crust-xsec-empty { padding: 18px 8px; text-align: center; color: #78716c; }
 @media (max-width: 700px) {
-  .crust-bar { bottom: 56px; padding: 8px 11px; }
-  .crust-xsec-panel { bottom: 56px; padding: 8px 10px; }
-  .crust-xsec-svg { height: 150px; }
+  /* Phones: compact crust controls that sit between the left and right tool columns,
+     above the scale bar, and never over the Maps bottom sheet. */
+  .crust-bar {
+    left: 64px;
+    right: 102px;
+    transform: none;
+    width: auto;
+    max-width: none;
+    bottom: calc(50px + env(safe-area-inset-bottom, 0px));
+    padding: 6px 9px 7px;
+    gap: 5px;
+    border-radius: 10px;
+  }
+  .crust-depth-wrap { min-width: 0; }
+  .crust-depth-head { gap: 6px; }
+  .crust-depth-lbl { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .crust-depth-val { font-size: 12px; white-space: nowrap; }
+  .crust-depth-inp { height: 22px; margin: 0; }
+  .crust-depth-ticks, .crust-depth-note { display: none; }
+  .crust-bar-actions { gap: 5px; }
+  .crust-xsec-btn, .crust-xsec-finish { padding: 4px 8px; font-size: 11.5px; border-radius: 7px; }
+  .crust-xsec-hint { flex-basis: 100%; font-size: 10.5px; line-height: 1.25; }
+  /* Maps sheet open: keep the depth control usable just above the sheet, right of the scale bar */
+  body:not(.panel-closed) .crust-bar {
+    left: auto;
+    right: 10px;
+    width: min(230px, calc(100vw - 186px));
+    bottom: calc(46% + 8px + env(safe-area-inset-bottom, 0px));
+  }
+  /* ...unless the legend is open, which fills that space: hide it while the sheet is open */
+  body:not(.panel-closed):has(.legend:not(.min):not([hidden])) .crust-bar { display: none !important; }
+  /* Cross-section result: dock under the Maps / Legend buttons at the top, clear of tools and the sheet */
+  .crust-xsec-panel {
+    top: 54px;
+    bottom: auto;
+    left: 8px;
+    right: 8px;
+    transform: none;
+    width: auto;
+    padding: 8px 10px;
+  }
+  .crust-xsec-head { gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+  .crust-xsec-head strong { white-space: nowrap; }
+  .crust-xsec-svg { height: 132px; }
+  /* Maps sheet open: the left tool column moves up beside the section, so start the section right of it */
+  body:not(.panel-closed) .crust-xsec-panel { left: 64px; }
+  /* Legend open on a phone: the legend fills the space under the top buttons, so the section steps aside until it is hidden */
+  body:has(.legend:not(.min):not([hidden])) .crust-xsec-panel { display: none !important; }
+  /* While the section result is shown, the depth control steps aside on phones */
+  body:has(#crust-xsec-panel:not([hidden])) .crust-bar { display: none !important; }
+}
+/* Short phones: keep the section result above the scale bar when the Maps sheet is open */
+@media (max-width: 700px) and (max-height: 700px) {
+  .crust-xsec-svg { height: 108px; }
 }
