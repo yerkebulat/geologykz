@@ -630,6 +630,7 @@
       hideBasemapsForAr();
       boostForAr();
       updateHudReadout();
+      if (legendOpen) fillLegend();
     };
     if (!hasSurfaceLayers && temp && !temp.isOn(GEO_ID)) {
       tempGeoAdded = true;
@@ -748,20 +749,29 @@
       "</div>" +
       '<div class="ar-notice" id="ar-notice" hidden></div>' +
       '<div class="ar-side" id="ar-side">' +
-        '<div class="ar-ov-pop" id="ar-ov-pop" hidden>' +
+        '<div class="ar-ov-pop" id="ar-ov-pop">' +
           '<label class="ar-ov-lbl" id="ar-ov-lbl" for="ar-fade">' + t("ar.overlay") + "</label>" +
           '<input id="ar-fade" class="ar-vrange" type="range" min="0" max="100" step="1" orient="vertical" value="' + Math.round(overlayOpacity * 100) + '" aria-labelledby="ar-ov-lbl">' +
           '<span class="ar-val ar-ov-val" id="ar-fade-val">' + Math.round(overlayOpacity * 100) + "%</span>" +
         "</div>" +
-        '<button type="button" class="ar-ov-btn" id="ar-ov-btn" aria-expanded="false" aria-controls="ar-ov-pop" aria-label="' + t("ar.overlay") + '" title="' + t("ar.overlay") + '">' +
-          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 3.5 8 12 12.5 20.5 8 12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+        '<button type="button" class="ar-side-btn" id="ar-align-btn" aria-expanded="false" aria-controls="ar-dock">' + t("ar.align") + "</button>" +
+        '<button type="button" class="ar-side-btn ar-legend-btn" id="ar-legend-btn" aria-expanded="false" aria-controls="ar-legend" aria-label="' + t("legend.title") + '" title="' + t("legend.title") + '">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="6" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3.5" y="10" width="6" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3.5" y="15.5" width="6" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12.5 6.5h8M12.5 12h8M12.5 17.5h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
+          "<span>" + t("legend.title") + "</span>" +
         "</button>" +
       "</div>" +
-      '<div class="ar-dock">' +
+      '<div class="ar-legend" id="ar-legend" hidden>' +
+        '<div class="legend-head"><strong id="ar-legend-title">' + t("legend.title") + '</strong><button type="button" id="ar-legend-close">' + t("legend.hide") + "</button></div>" +
+        '<div class="ar-legend-body" id="ar-legend-body"></div>' +
+      "</div>" +
+      '<div class="ar-dock" id="ar-dock" hidden>' +
         '<div class="ar-align-head">' +
           '<span class="ar-lbl" id="ar-align-lbl">' + t("ar.align") + "</span>" +
           '<span class="ar-val ar-align-val" id="ar-nudge-val" aria-live="polite">0\u00b0</span>' +
           '<button type="button" class="ar-reset" id="ar-nudge-reset">' + t("ar.reset") + "</button>" +
+          '<button type="button" class="ar-align-close" id="ar-align-close" aria-label="' + t("ar.closeAlign") + '" title="' + t("ar.closeAlign") + '">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
+          "</button>" +
         "</div>" +
         '<div class="ar-row ar-nudge-row" role="group" aria-labelledby="ar-align-lbl">' +
           '<button type="button" class="ar-step" data-step="5" aria-label="' + t("ar.moveLeft") + ' 5\u00b0">' + ARROW_L + "<span>5\u00b0</span></button>" +
@@ -783,25 +793,17 @@
     nudgeInput = hudEl.querySelector("#ar-nudge");
     nudgeValEl = hudEl.querySelector("#ar-nudge-val");
 
-    hudEl.querySelector("#ar-exit").addEventListener("click", function () { exit(); });
+    // Touch taps occasionally end without a click, so act on pointerup and ignore the click that follows.
+    bindTap(hudEl.querySelector("#ar-exit"), function () { exit(); });
     fadeInput.addEventListener("input", function () {
       setCanvasOpacity(Number(fadeInput.value) / 100);
     });
-    var ovBtn = hudEl.querySelector("#ar-ov-btn");
-    ovBtn.addEventListener("click", function (ev) {
-      ev.stopPropagation();
-      setFadePanel(!fadePanelOpen);
-    });
-    hudEl.querySelector("#ar-ov-pop").addEventListener("pointerdown", function (ev) { ev.stopPropagation(); });
-    fadeOutsideBound = function (ev) {
-      if (!fadePanelOpen) return;
-      var side = hudEl && hudEl.querySelector("#ar-side");
-      if (side && ev.target && side.contains(ev.target)) return;
-      setFadePanel(false);
-      // The tap that closes the Overlay panel should not also open an identify popup.
-      suppressClickUntil = Date.now() + 500;
-    };
-    document.addEventListener("pointerdown", fadeOutsideBound, true);
+    bindTap(hudEl.querySelector("#ar-align-btn"), function () { setAlignOpen(!alignOpen); });
+    bindTap(hudEl.querySelector("#ar-align-close"), function () { setAlignOpen(false); });
+    bindTap(hudEl.querySelector("#ar-legend-btn"), function () { setLegendOpen(!legendOpen); });
+    bindTap(hudEl.querySelector("#ar-legend-close"), function () { setLegendOpen(false); });
+    setAlignOpen(false);
+    setLegendOpen(false);
     nudgeInput.addEventListener("input", function () {
       setNudge(-Number(nudgeInput.value));
     });
@@ -813,22 +815,187 @@
     });
   }
 
-  var fadeOutsideBound = null;
-  function setFadePanel(open) {
-    fadePanelOpen = !!open;
+  var alignOpen = false;
+  var legendOpen = false;
+  function setAlignOpen(open) {
+    alignOpen = !!open;
     if (!hudEl) return;
-    var pop = hudEl.querySelector("#ar-ov-pop");
-    var btn = hudEl.querySelector("#ar-ov-btn");
-    if (pop) pop.hidden = !fadePanelOpen;
+    var dock = hudEl.querySelector("#ar-dock");
+    var btn = hudEl.querySelector("#ar-align-btn");
+    if (dock) dock.hidden = !alignOpen;
     if (btn) {
-      btn.setAttribute("aria-expanded", String(fadePanelOpen));
-      btn.classList.toggle("on", fadePanelOpen);
+      btn.setAttribute("aria-expanded", String(alignOpen));
+      btn.classList.toggle("on", alignOpen);
     }
+  }
+  function setLegendOpen(open) {
+    legendOpen = !!open;
+    if (!hudEl) return;
+    var panel = hudEl.querySelector("#ar-legend");
+    var btn = hudEl.querySelector("#ar-legend-btn");
+    if (legendOpen) fillLegend();
+    if (panel) panel.hidden = !legendOpen;
+    if (btn) {
+      btn.setAttribute("aria-expanded", String(legendOpen));
+      btn.classList.toggle("on", legendOpen);
+    }
+  }
+  // Copy the site legend of the layers that are on. Crust layers are hidden in camera view, so drop their sections.
+  function fillLegend() {
+    var body = hudEl && hudEl.querySelector("#ar-legend-body");
+    var src = document.getElementById("legend-body");
+    if (!body) return;
+    var tmp = document.createElement("div");
+    tmp.innerHTML = src ? src.innerHTML : "";
+    var crust = window.atlasCrust;
+    if (crust && crust.KEYS && crust.titleFor) {
+      var titles = crust.KEYS.map(function (k) { try { return crust.titleFor(k); } catch (e) { return null; } });
+      var kids = Array.prototype.slice.call(tmp.children);
+      var dropping = false;
+      var sawHeading = false;
+      kids.forEach(function (el) {
+        if (el.classList.contains("lg-map")) {
+          sawHeading = true;
+          dropping = titles.indexOf(el.textContent.trim()) >= 0;
+        }
+        if (dropping) el.remove();
+      });
+      if (!sawHeading && crustHiddenCount > 0 && !hasSurfaceLayers) tmp.innerHTML = "";
+    }
+    // Legend buttons (for example the 1:200k legend sheet) do nothing useful over the camera, so drop them.
+    tmp.querySelectorAll("button").forEach(function (b) { var row = b.closest(".lg-row") || b; row.remove(); });
+    addLegendToggles(tmp);
+    body.innerHTML = tmp.innerHTML.trim() ? tmp.innerHTML : '<div class="ar-legend-empty">' + t("ar.noSurface") + "</div>";
+    bindLegendToggles(body);
+    var title = document.getElementById("legend-title");
+    var tt = hudEl.querySelector("#ar-legend-title");
+    if (tt) tt.textContent = (title && title.textContent && tmp.innerHTML.trim()) ? title.textContent : t("legend.title");
+  }
+
+  // Camera-only hide/show of layers from the in-camera legend. Original visibility is restored on exit.
+  var camLayerState = {}; // key -> [{ id, vis }]
+  var legendToggleAt = 0;
+  var EYE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 5C7 5 2.8 8.2 1 12c1.8 3.8 6 7 11 7s9.2-3.2 11-7c-1.8-3.8-6-7-11-7zm0 11.2A4.2 4.2 0 1 1 12 7.8a4.2 4.2 0 0 1 0 8.4zm0-2.4a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z"/></svg>';
+  var EYE_OFF_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 5C7 5 2.8 8.2 1 12c1.8 3.8 6 7 11 7s9.2-3.2 11-7c-1.8-3.8-6-7-11-7zm0 11.2A4.2 4.2 0 1 1 12 7.8a4.2 4.2 0 0 1 0 8.4zm0-2.4a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M4.2 4.2l15.6 15.6"/></svg>';
+
+  function legendLayerList() {
+    var temp = hooks && hooks.tempOverlay;
+    var list = [];
+    try { if (temp && temp.list) list = temp.list() || []; } catch (e) { list = []; }
+    return list.filter(function (l) { return l.key.indexOf("crust:") !== 0; });
+  }
+  function keysForTag(tag, list) {
+    if (tag === "pr") return list.filter(function (l) { return l.key.indexOf("pr:") === 0; }).map(function (l) { return l.key; });
+    return list.some(function (l) { return l.key === tag; }) ? [tag] : [];
+  }
+  function isCamHidden(keys) {
+    return keys.length > 0 && keys.every(function (k) { return !!camLayerState[k]; });
+  }
+  function eyeButton(keys, title) {
+    var off = isCamHidden(keys);
+    var label = (off ? t("act.show") : t("act.hide")) + ": " + title;
+    return '<button type="button" class="ar-lg-eye" data-keys="' + keys.join(",") + '" aria-pressed="' + (off ? "true" : "false") + '" aria-label="' + escAttr(label) + '" title="' + escAttr(label) + '">' + (off ? EYE_OFF_SVG : EYE_SVG) + "</button>";
+  }
+  function escAttr(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  }
+  function addLegendToggles(tmp) {
+    var list = legendLayerList();
+    if (!list.length) return;
+    var heads = Array.prototype.slice.call(tmp.querySelectorAll(".lg-map"));
+    if (!heads.length) {
+      // Single layer: the legend has no heading, so add one with the layer name and its eye.
+      var only = list[0];
+      var head = document.createElement("div");
+      head.className = "lg-map";
+      head.setAttribute("data-layer", only.key);
+      head.textContent = only.title;
+      tmp.insertBefore(head, tmp.firstChild);
+      heads = [head];
+    }
+    heads.forEach(function (h) {
+      var tag = h.getAttribute("data-layer");
+      if (!tag) return;
+      var keys = keysForTag(tag, list);
+      if (!keys.length) return;
+      h.classList.add("ar-lg-head");
+      var span = document.createElement("span");
+      span.className = "ar-lg-name";
+      while (h.firstChild) span.appendChild(h.firstChild);
+      h.appendChild(span);
+      h.insertAdjacentHTML("beforeend", eyeButton(keys, span.textContent.trim()));
+      if (isCamHidden(keys)) {
+        h.classList.add("ar-lg-off");
+        var n = h.nextElementSibling;
+        while (n && !n.classList.contains("lg-map")) { n.classList.add("ar-lg-off"); n = n.nextElementSibling; }
+      }
+    });
+  }
+  function bindLegendToggles(body) {
+    body.querySelectorAll(".ar-lg-eye").forEach(function (b) {
+      bindTap(b, function () {
+        // Acting on pointerup re-renders the legend, so the click that follows can land on the new eye.
+        // Ignore any second activation that arrives right after the first.
+        if (Date.now() - legendToggleAt < 700) return;
+        legendToggleAt = Date.now();
+        var keys = (b.getAttribute("data-keys") || "").split(",").filter(Boolean);
+        var hide = !isCamHidden(keys);
+        keys.forEach(function (k) { setCamLayerHidden(k, hide); });
+        fillLegend();
+      });
+    });
+  }
+  function setCamLayerHidden(key, hide) {
+    var info = legendLayerList().filter(function (l) { return l.key === key; })[0];
+    if (!info || !map) return;
+    if (hide) {
+      if (camLayerState[key]) return;
+      var saved = [];
+      info.layers.forEach(function (id) {
+        if (!map.getLayer(id)) return;
+        var vis = map.getLayoutProperty(id, "visibility");
+        saved.push({ id: id, vis: vis === undefined ? "visible" : vis });
+        try { map.setLayoutProperty(id, "visibility", "none"); } catch (e) {}
+      });
+      camLayerState[key] = saved;
+    } else {
+      var prev = camLayerState[key];
+      if (!prev) return;
+      prev.forEach(function (s) {
+        if (!map.getLayer(s.id)) return;
+        try { map.setLayoutProperty(s.id, "visibility", s.vis || "visible"); } catch (e) {}
+      });
+      delete camLayerState[key];
+    }
+  }
+  function restoreCamLayers() {
+    Object.keys(camLayerState).forEach(function (k) {
+      (camLayerState[k] || []).forEach(function (s) {
+        if (!map.getLayer(s.id)) return;
+        try { map.setLayoutProperty(s.id, "visibility", s.vis || "visible"); } catch (e) {}
+      });
+    });
+    camLayerState = {};
+  }
+
+  function bindTap(el, fn) {
+    if (!el) return;
+    var handledAt = 0;
+    el.addEventListener("pointerup", function (ev) {
+      if (ev.pointerType === "mouse" && ev.button !== 0) return;
+      handledAt = Date.now();
+      fn();
+    });
+    el.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      if (Date.now() - handledAt < 700) return;
+      fn();
+    });
   }
 
   function destroyOverlayDom() {
-    if (fadeOutsideBound) { document.removeEventListener("pointerdown", fadeOutsideBound, true); fadeOutsideBound = null; }
-    fadePanelOpen = false;
+    alignOpen = false;
+    legendOpen = false;
     if (videoEl) { videoEl.remove(); videoEl = null; }
     if (hudEl) { hudEl.remove(); hudEl = null; }
     headingEl = statusEl = noticeEl = fadeInput = fadeValEl = nudgeInput = nudgeValEl = null;
@@ -912,6 +1079,7 @@
     if (hooks && hooks.closeFeaturePopup) hooks.closeFeaturePopup();
     if (hooks && hooks.clearSel) hooks.clearSel();
     destroyOverlayDom();
+    restoreCamLayers();
     boostToken++;
     restoreBoost();
     if (tempGeoAdded && hooks && hooks.tempOverlay) {

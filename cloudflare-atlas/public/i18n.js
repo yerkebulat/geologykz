@@ -425,6 +425,7 @@
     "ar.exit": { en: "Exit camera view", kk: "Камера көрінісінен шығу", ru: "Выйти из вида с камеры" },
     "ar.overlay": { en: "Overlay", kk: "Қабат", ru: "Слой" },
     "ar.align": { en: "Align", kk: "Туралау", ru: "Выравнивание" },
+    "ar.closeAlign": { en: "Close Align", kk: "Туралауды жабу", ru: "Закрыть выравнивание" },
     "ar.reset": { en: "Reset", kk: "Қалпына келтіру", ru: "Сбросить" },
     "ar.moveLeft": { en: "Move overlay left", kk: "Қабатты солға жылжыту", ru: "Сдвинуть слой влево" },
     "ar.moveRight": { en: "Move overlay right", kk: "Қабатты оңға жылжыту", ru: "Сдвинуть слой вправо" },

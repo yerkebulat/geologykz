@@ -1139,6 +1139,7 @@ body.ar-on .crust-bar,
 body.ar-on #crust-xsec-panel,
 body.ar-on .maplibregl-ctrl-bottom-left,
 body.ar-on .maplibregl-ctrl-bottom-right,
+body.ar-on .map-scale,
 body.ar-on .maplibregl-ctrl-scale {
   display: none !important;
 }
@@ -1464,3 +1465,101 @@ body.ar-on .maplibregl-popup {
 @media (max-height: 640px) {
   .ar-vrange { height: 130px; }
 }
+
+/* Camera view: Align and Legend buttons under the always-visible Overlay slider */
+.ar-ov-pop { pointer-events: auto; }
+.ar-side-btn {
+  pointer-events: auto;
+  min-width: 56px;
+  max-width: 84px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  font: 600 12px/1.15 var(--sans);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color .18s ease, color .18s ease, transform .16s ease;
+}
+.ar-side-btn svg { width: 18px; height: 18px; display: block; }
+.ar-side-btn:active { transform: scale(0.95); background: var(--soft); }
+.ar-side-btn.on, .ar-side-btn[aria-expanded="true"] { background: var(--text); color: #fff; border-color: var(--text); }
+.ar-side-btn:focus { outline: none; }
+.ar-side-btn:focus-visible, .ar-align-close:focus-visible, #ar-legend-close:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.ar-dock[hidden], .ar-legend[hidden] { display: none !important; }
+.ar-align-close {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ar-align-close svg { width: 18px; height: 18px; }
+.ar-align-close:active { background: var(--soft); }
+.ar-legend {
+  position: absolute;
+  left: 12px;
+  top: calc(env(safe-area-inset-top, 0px) + 104px);
+  width: min(250px, calc(100vw - 104px));
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 330px);
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+  background: rgba(250, 250, 249, 0.96);
+  color: var(--text);
+  border: 1px solid #d6d3d1;
+  border-radius: 12px;
+  box-shadow: 0 4px 18px rgba(28, 25, 23, 0.12);
+  padding: 10px 12px;
+  font: 12px/1.35 var(--sans);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 3;
+}
+.ar-legend .legend-head button { -webkit-tap-highlight-color: transparent; min-height: 32px; }
+.ar-legend-body { overflow: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; min-height: 0; }
+.ar-legend-empty { color: var(--muted); }
+
+/* Camera view legend: keep the notice under the top bar, eye toggles per layer */
+.ar-notice { margin-bottom: auto; }
+.ar-lg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ar-lg-name { min-width: 0; }
+.ar-lg-eye {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin: -6px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #44403c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ar-lg-eye svg { width: 20px; height: 20px; display: block; }
+.ar-lg-eye:active { background: var(--soft); }
+.ar-lg-eye[aria-pressed="true"] { color: #a8a29e; }
+.ar-lg-eye:focus { outline: none; }
+.ar-lg-eye:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.ar-lg-off { opacity: 0.45; }
+.ar-lg-head.ar-lg-off .ar-lg-eye { opacity: 1; }

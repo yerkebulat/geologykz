@@ -2101,11 +2101,11 @@
     crustShown.forEach(k => { h += window.atlasCrust.legendHtml(k, (shown.length + extra) === 1); });
     shown.forEach(m => {
       if (m.id === 'observations') {
-        if (shown.length > 1 || h) h += `<div class="lg-map">${esc(pickName(m, 'title'))}</div>`;
+        if (shown.length > 1 || h) h += `<div class="lg-map" data-layer="ov:${m.id}">${esc(pickName(m, 'title'))}</div>`;
         if (window.atlasObs && window.atlasObs.legendHtml) h += window.atlasObs.legendHtml() || '';
         return;
       }
-      if (shown.length > 1 || h) h += `<div class="lg-map">${esc(pickName(m, 'title'))}</div>`;
+      if (shown.length > 1 || h) h += `<div class="lg-map" data-layer="ov:${m.id}">${esc(pickName(m, 'title'))}</div>`;
       h += legendRows(m, m.legend);
       // Soviet/VSEGEI-system scans share one master legend; any catalog layer flagged legendSystem "vsegei" gets the button.
       if (m.legendSystem === 'vsegei' && h.indexOf('data-legend200') < 0) h += `<div class="lg-row"><button type="button" class="lg-open200" data-legend200>${esc(t('legend200.open'))}</button></div>`;
@@ -2132,7 +2132,7 @@
   };
   let fig1bOn = HASH && HASH.special ? HASH.special.includes('fig1b') : (SAVED_VIEW && Array.isArray(SAVED_VIEW.special) ? SAVED_VIEW.special.includes('fig1b') : !!LS.fig1b);
   function fig1bLegendHtml(solo) {
-    let h = solo ? '' : `<div class="lg-map">${esc(t('layer.orocline'))}</div>`;
+    let h = solo ? '' : `<div class="lg-map" data-layer="fig1b">${esc(t('layer.orocline'))}</div>`;
     FIG1B.legend.forEach(e => { h += `<div class="lg-row"><span class="sw ${e[2] || ''}" style="background:${esc(e[0])}"></span><span>${esc(e[1])}</span></div>`; });
     return h;
   }
@@ -2163,7 +2163,7 @@
   };
   let itmOn = HASH && HASH.special ? HASH.special.includes('itm') : (SAVED_VIEW && Array.isArray(SAVED_VIEW.special) ? SAVED_VIEW.special.includes('itm') : !!LS.itm);
   function itmLegendHtml(solo) {
-    let h = solo ? '' : `<div class="lg-map">${esc(t('layer.itm'))}</div>`;
+    let h = solo ? '' : `<div class="lg-map" data-layer="itm">${esc(t('layer.itm'))}</div>`;
     [['#e11d2a', t('leg.granitoids')], ['#facc15', t('leg.sandstones')], ['#111111', t('leg.microfossils')]]
       .forEach(e => { h += `<div class="lg-row"><span class="sw point" style="background:${e[0]}"></span><span>${e[1]}</span></div>`; });
     return h;
@@ -4787,6 +4787,19 @@
           ovOn.delete(id);
           removeOverlay(id);
           syncButtons(); syncList(); renderLegend();
+        },
+        // Layers listed in the legend, with their style layer ids and titles, for camera-only hide/show.
+        list() {
+          const out = [];
+          const add = (k, title) => { if (!out.some(o => o.key === k)) out.push({ key: k, title, layers: keyLayers(k).concat(isSheet(k) ? styleLayers().map(l => l.id).filter(id => id.startsWith(k + '-label')) : []) }); };
+          SHEET_KEYS.forEach(k => { const g = sheetApi(k); if (g && g.isOn && g.isOn() && !layerHid.has(k)) add(k, t('layer.' + k)); });
+          if (window.atlasProcess && window.atlasProcess.isOn) ['pr:open', 'pr:auction', 'pr:pugfn'].forEach(k => { if (window.atlasProcess.isOn(k.slice(3)) && !layerHid.has(k)) add(k, t('layer.subsoil')); });
+          if (window.atlasEqazyna && window.atlasEqazyna.isOn() && !layerHid.has('eq')) add('eq', t('layer.licenses'));
+          if (fig1bOn && !layerHid.has('fig1b')) add('fig1b', t('layer.orocline'));
+          if (itmOn && !layerHid.has('itm')) add('itm', t('layer.itm'));
+          Object.values(ovs).filter(m => ovOn.has(m.id) && !layerHid.has('ov:' + m.id)).sort((a, b) => OV_ORDER[b.kind] - OV_ORDER[a.kind]).forEach(m => add('ov:' + m.id, pickName(m, 'title')));
+          activeKeys().filter(k => k.startsWith('m:') && !layerHid.has(k)).forEach(k => { if (all[k.slice(2)]) add(k, pickName(all[k.slice(2)], 'title')); });
+          return out;
         }
       }
     });

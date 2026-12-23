@@ -274,7 +274,7 @@
       syncOrder,
       legendHtml: () => {
         if (!on || !meta) return "";
-        return '<div class="lg-map">' + t('layer.licenses') + '</div>' + legendRows(meta);
+        return '<div class="lg-map" data-layer="eq">' + t('layer.licenses') + '</div>' + legendRows(meta);
       },
       layers: () => (on ? LIC_IDS.filter((id) => map.getLayer(id)) : []),
       setOn: set,

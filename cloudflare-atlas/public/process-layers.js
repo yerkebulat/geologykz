@@ -551,7 +551,7 @@
     function legendHtml() {
       const parts = ["open", "auction", "pugfn"].map(legendRowsFor).filter(Boolean);
       if (!parts.length) return "";
-      return '<div class="lg-map">' + t('layer.subsoil') + '</div>' + parts.join("");
+      return '<div class="lg-map" data-layer="pr">' + t('layer.subsoil') + '</div>' + parts.join("");
     }
     function legendHtmlFor(id) { return legendRowsFor(id); }
 

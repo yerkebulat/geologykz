@@ -302,7 +302,7 @@
       legendHtml: function () {
         if (!on) return "";
         const n = cfg.sheetCount || (meta && meta.sheets ? meta.sheets.length : 0);
-        let h = '<div class="lg-map">' + t(cfg.titleKey) + '</div>' +
+        let h = '<div class="lg-map" data-layer="' + cfg.key + '">' + t(cfg.titleKey) + '</div>' +
           '<div class="lg-row"><span class="sw" style="background:#1e3a5f"></span><span>' +
           t("geo200.sheets", { n: n }) + "</span></div>";
         if (cfg.cite) h += '<div class="lg-note">' + cfg.cite + "</div>";
