@@ -1016,7 +1016,8 @@
     const groups = infoGroups(e.point);
     const lhits = licenseHits(e.point);
     const phits = (window.atlasProcess && window.atlasProcess.hits) ? window.atlasProcess.hits(e.point) : [];
-    const crustHtml = (window.atlasCrust && window.atlasCrust.popupHtml) ? window.atlasCrust.popupHtml(e.lngLat) : '';
+    const arOn = !!(window.atlasAr && window.atlasAr.active && window.atlasAr.active());
+    const crustHtml = (!arOn && window.atlasCrust && window.atlasCrust.popupHtml) ? window.atlasCrust.popupHtml(e.lngLat) : '';
     if (!groups.length && !lhits.length && !phits.length && !crustHtml) return false;
     closeFeaturePopup();
     if (window.atlasEqazyna && window.atlasEqazyna.closePopup) window.atlasEqazyna.closePopup();
@@ -4556,6 +4557,7 @@
     }
     function syncTerrain() {
       if (!map.getStyle()) return;
+      if (window.atlasAr && window.atlasAr.active && window.atlasAr.active()) return;
       if (wantTerrain()) {
         ensureDem();
         try {
@@ -4769,6 +4771,7 @@
   initMeasure();
   window.atlasInitSketch({ map, t, $, phone, placeToolBtn, orderLayers, closeFeaturePopup, clearSel });
   initGlobeMode();
+  if (window.atlasAr && window.atlasAr.init) window.atlasAr.init({ map, t, $, isBasemapLayer, closeFeaturePopup, clearSel, setPanel, setLegend });
   initNav();
   initGrid();
   initProfile();
@@ -4778,7 +4781,7 @@
   {
     const leftTools = document.querySelector('.north-tools');
     if (leftTools) {
-      const want = [leftTools.querySelector('.zoom-group'), $('gps-btn'), $('globe-toggle'), $('topview-btn'), $('map-north')];
+      const want = [leftTools.querySelector('.zoom-group'), $('gps-btn'), $('ar-btn'), $('globe-toggle'), $('topview-btn'), $('map-north')];
       want.forEach(el => { if (el && el.parentElement === leftTools) leftTools.appendChild(el); });
     }
   }
