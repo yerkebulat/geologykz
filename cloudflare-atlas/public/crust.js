@@ -57,6 +57,17 @@
   var xsecVerts = [];
   var xsecSamples = [];
 
+  // Faults on crust: major faults (Detailed faults) and named active faults, drawn over crust rasters
+  var faultsBtn = null;
+  var crustFaultsOn = false;
+  var faultData = null;
+  var faultPromise = null;
+  var xsecFaultHits = [];
+  var FAULT_MAJOR_SRC = "atlas-crust-faults-major";
+  var FAULT_NAMED_SRC = "atlas-crust-faults-named";
+  var FAULT_LAYERS = ["atlas-crust-faults-major-halo", "atlas-crust-faults-major", "atlas-crust-faults-major-cov", "atlas-crust-faults-named-halo", "atlas-crust-faults-named", "atlas-crust-faults-named-lb"];
+  var NAMED_COLOR = "#7e22ce";
+
   function t(k, vars) {
     if (window.atlasI18n && window.atlasI18n.t) return window.atlasI18n.t(k, vars);
     return k;
@@ -266,6 +277,7 @@
     }
     if (xsecHintEl) xsecHintEl.hidden = !xsecMode;
     if (xsecFinishBtn) xsecFinishBtn.hidden = !(xsecMode && xsecVerts.length >= 2);
+    syncCrustFaultVis();
   }
 
   function setOn(k, on) {
@@ -291,6 +303,8 @@
 
   function readdAll() {
     onSet.forEach(function (k) { addLayerToMap(k); });
+    if (crustFaultsOn && faultData) addCrustFaultLayers();
+
     if (xsecVerts.length) updateXsecGeo();
   }
 
@@ -350,7 +364,195 @@
         "CSEM Europe 2019 (west of 85E)"
       );
     }
+    if (crustFaultsOn && KEYS.filter(isVisibleKey)[0] === k) h += crustFaultsLegendHtml();
     return h;
+  }
+
+  function crustFaultsLegendHtml() {
+    return '<div class="lg-map">' + esc(t("crust.faultsBtn")) + '</div>' +
+      '<div class="lg-row"><span class="sw line" style="background:#1c1917"></span><span>' + esc(t("crust.faultsMajor")) + '</span></div>' +
+      '<div class="lg-row"><span class="sw line" style="background:' + NAMED_COLOR + '"></span><span>' + esc(t("crust.faultsNamed")) + '</span></div>';
+  }
+
+  // ---- Faults on crust ----
+  function loadGz(url) {
+    return fetch(url, { credentials: "same-origin" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      var ds = r.body.pipeThrough(new DecompressionStream("gzip"));
+      return new Response(ds).json();
+    });
+  }
+
+  function lineParts(g) {
+    if (!g) return [];
+    if (g.type === "LineString") return [g.coordinates];
+    if (g.type === "MultiLineString") return g.coordinates;
+    return [];
+  }
+
+  function cleanFaultName(n) {
+    n = String(n || "").replace(/\s*\([^)]*\)\s*/g, " ").trim();
+    if (!n || /^unnamed/i.test(n)) return "";
+    return n;
+  }
+
+  function ensureFaultData() {
+    if (faultData) return Promise.resolve(faultData);
+    if (!faultPromise) {
+      faultPromise = Promise.all([
+        loadGz("/data/mineral-kz-faults.json.gz").catch(function () { return null; }),
+        loadGz("/data/active-faults.json.gz").catch(function () { return null; })
+      ]).then(function (res) {
+        var major = [], named = [];
+        if (res[0] && res[0].features) {
+          res[0].features.forEach(function (f) {
+            var p = f.properties || {};
+            if (/^Major fault/.test(String(p.l || ""))) {
+              major.push({ type: "Feature", geometry: f.geometry, properties: { covered: /covered/.test(p.l) ? 1 : 0 } });
+            }
+          });
+        }
+        if (res[1] && res[1].features) {
+          res[1].features.forEach(function (f) {
+            var nm = cleanFaultName((f.properties || {}).n);
+            if (nm) named.push({ type: "Feature", geometry: f.geometry, properties: { name: nm, dash: (f.properties || {}).d === 1 ? 1 : 0 } });
+          });
+        }
+        if (!res[0] && !res[1]) { faultPromise = null; return null; }
+        faultData = { major: { type: "FeatureCollection", features: major }, named: { type: "FeatureCollection", features: named } };
+        return faultData;
+      });
+    }
+    return faultPromise;
+  }
+
+  function crustShown() {
+    return onSet.size > 0 && anyVisible();
+  }
+
+  function addCrustFaultLayers() {
+    if (!map || !faultData) return;
+    if (!map.getSource(FAULT_MAJOR_SRC)) map.addSource(FAULT_MAJOR_SRC, { type: "geojson", data: faultData.major });
+    if (!map.getSource(FAULT_NAMED_SRC)) map.addSource(FAULT_NAMED_SRC, { type: "geojson", data: faultData.named });
+    var cap = { "line-cap": "round", "line-join": "round" };
+    var band = { "atlas:band": "line" };
+    if (!map.getLayer("atlas-crust-faults-major-halo")) {
+      map.addLayer({ id: "atlas-crust-faults-major-halo", type: "line", source: FAULT_MAJOR_SRC, layout: cap, metadata: band,
+        paint: { "line-color": "#ffffff", "line-opacity": 0.85,
+          "line-width": ["interpolate", ["linear"], ["zoom"], 3, 3.2, 8, 5.2] } });
+    }
+    var majorW = ["interpolate", ["linear"], ["zoom"], 3, 1.5, 8, 3];
+    if (!map.getLayer("atlas-crust-faults-major")) {
+      map.addLayer({ id: "atlas-crust-faults-major", type: "line", source: FAULT_MAJOR_SRC, layout: cap, metadata: band,
+        filter: ["!=", ["get", "covered"], 1],
+        paint: { "line-color": "#1c1917", "line-width": majorW } });
+    }
+    if (!map.getLayer("atlas-crust-faults-major-cov")) {
+      map.addLayer({ id: "atlas-crust-faults-major-cov", type: "line", source: FAULT_MAJOR_SRC, layout: cap, metadata: band,
+        filter: ["==", ["get", "covered"], 1],
+        paint: { "line-color": "#1c1917", "line-width": majorW, "line-dasharray": [2.2, 1.6] } });
+    }
+    if (!map.getLayer("atlas-crust-faults-named-halo")) {
+      map.addLayer({ id: "atlas-crust-faults-named-halo", type: "line", source: FAULT_NAMED_SRC, layout: cap, metadata: band,
+        paint: { "line-color": "#ffffff", "line-opacity": 0.9,
+          "line-width": ["interpolate", ["linear"], ["zoom"], 3, 4, 8, 6.4] } });
+    }
+    if (!map.getLayer("atlas-crust-faults-named")) {
+      map.addLayer({ id: "atlas-crust-faults-named", type: "line", source: FAULT_NAMED_SRC, layout: cap, metadata: band,
+        paint: { "line-color": NAMED_COLOR,
+          "line-width": ["interpolate", ["linear"], ["zoom"], 3, 2.2, 8, 4] } });
+    }
+    if (!map.getLayer("atlas-crust-faults-named-lb")) {
+      map.addLayer({ id: "atlas-crust-faults-named-lb", type: "symbol", source: FAULT_NAMED_SRC,
+        layout: { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 3, 10.5, 8, 13], "text-max-angle": 40, "symbol-spacing": 320 },
+        paint: { "text-color": NAMED_COLOR, "text-halo-color": "rgba(255,255,255,0.95)", "text-halo-width": 1.6 } });
+    }
+    syncCrustFaultVis();
+    if (hooks && hooks.order) hooks.order();
+  }
+
+  function syncCrustFaultVis() {
+    if (!map) return;
+    var vis = crustFaultsOn && crustShown() ? "visible" : "none";
+    FAULT_LAYERS.forEach(function (id) {
+      if (map.getLayer(id)) { try { map.setLayoutProperty(id, "visibility", vis); } catch (e) {} }
+    });
+  }
+
+  function setCrustFaults(on) {
+    crustFaultsOn = !!on;
+    if (faultsBtn) {
+      faultsBtn.classList.toggle("on", crustFaultsOn);
+      faultsBtn.setAttribute("aria-pressed", String(crustFaultsOn));
+    }
+    if (crustFaultsOn) {
+      ensureFaultData().then(function (d) {
+        if (!d || !crustFaultsOn) return;
+        addCrustFaultLayers();
+        if (hooks && hooks.renderLegend) hooks.renderLegend();
+        if (xsecPanelEl && !xsecPanelEl.hidden && xsecVerts.length >= 2) renderXsecPanel();
+      });
+    } else {
+      syncCrustFaultVis();
+    }
+    if (hooks && hooks.renderLegend) hooks.renderLegend();
+    if (xsecPanelEl && !xsecPanelEl.hidden && xsecVerts.length >= 2 && gridData) renderXsecPanel();
+  }
+
+  // Crossings of the profile with major and named faults.
+  function faultCrossings(verts, totalKm) {
+    if (!faultData || verts.length < 2) return [];
+    var cum = [0];
+    for (var i = 1; i < verts.length; i++) cum.push(cum[i - 1] + haversineKm(verts[i - 1][0], verts[i - 1][1], verts[i][0], verts[i][1]));
+    var hits = [];
+    function scan(fc, named) {
+      fc.features.forEach(function (f) {
+        lineParts(f.geometry).forEach(function (cs) {
+          for (var j = 0; j < cs.length - 1; j++) {
+            var c = cs[j], d = cs[j + 1];
+            for (var s = 0; s < verts.length - 1; s++) {
+              var a = verts[s], b = verts[s + 1];
+              var k = Math.cos(((a[1] + b[1]) / 2) * Math.PI / 180);
+              var rx = (b[0] - a[0]) * k, ry = b[1] - a[1];
+              var sx = (d[0] - c[0]) * k, sy = d[1] - c[1];
+              var den = rx * sy - ry * sx;
+              if (Math.abs(den) < 1e-12) continue;
+              var qx = (c[0] - a[0]) * k, qy = c[1] - a[1];
+              var tt = (qx * sy - qy * sx) / den;
+              var uu = (qx * ry - qy * rx) / den;
+              if (tt < 0 || tt > 1 || uu < 0 || uu > 1) continue;
+              var rl = Math.hypot(rx, ry), sl = Math.hypot(sx, sy);
+              var sinA = rl > 0 && sl > 0 ? Math.abs(den) / (rl * sl) : 0;
+              if (sinA < 0.17) continue; // nearly parallel: crossing position is not reliable
+              hits.push({ dist: cum[s] + tt * (cum[s + 1] - cum[s]), name: named ? f.properties.name : "", named: named });
+            }
+          }
+        });
+      });
+    }
+    scan(faultData.major, false);
+    scan(faultData.named, true);
+    hits.sort(function (x, y) { return x.dist - y.dist; });
+    // Merge hits within 12 km along the profile (the same structure mapped in both sources,
+    // or several strands of one zone). A named hit gives the group its name and position.
+    var out = [], grp = [];
+    function flush() {
+      if (!grp.length) return;
+      var named = grp.filter(function (h) { return h.named; });
+      var names = [];
+      named.forEach(function (h) { if (names.indexOf(h.name) < 0) names.push(h.name); });
+      var pos = named.length ? named : grp;
+      var dist = pos.reduce(function (a, h) { return a + h.dist; }, 0) / pos.length;
+      out.push({ dist: dist, named: named.length > 0, name: names.join(" / ") });
+      grp = [];
+    }
+    hits.forEach(function (h) {
+      if (grp.length && h.dist - grp[grp.length - 1].dist > 12) flush();
+      grp.push(h);
+    });
+    flush();
+    return out;
   }
 
   // ---- Tap Crust Column Popup ----
@@ -613,6 +815,15 @@
     });
 
     // Projected seismic points within 60 km
+    // Fault crossings (only while "Faults on crust" is on and the fault data is loaded)
+    xsecFaultHits = crustFaultsOn && faultData ? faultCrossings(xsecVerts, total) : [];
+    padT = xsecFaultHits.length ? 20 : 14; ph = H - padT - padB;
+    xsecFaultHits.forEach(function (fh) {
+      var fx = xOf(fh.dist).toFixed(1);
+      svgParts.push('<line x1="' + fx + '" y1="' + padT + '" x2="' + fx + '" y2="' + (H - padB) + '" stroke="' + (fh.named ? NAMED_COLOR : "#1c1917") + '" stroke-width="' + (fh.named ? 1.4 : 1) + '" stroke-dasharray="3,2.5" stroke-opacity="0.9"/>');
+      svgParts.push('<path d="M' + (Number(fx) - 3.5).toFixed(1) + ' ' + (padT - 6) + ' L' + (Number(fx) + 3.5).toFixed(1) + ' ' + (padT - 6) + ' L' + fx + ' ' + (padT - 0.5) + ' Z" fill="' + (fh.named ? NAMED_COLOR : "#1c1917") + '"/>');
+    });
+
     var proj = projectSeismicOnLine(xsecVerts, total);
     proj.forEach(function (pp) {
       var px = xOf(pp.dist).toFixed(1), py = yOf(pp.moho).toFixed(1);
@@ -628,6 +839,7 @@
     xsecPanelEl.querySelector(".crust-xsec-meta").textContent =
       Math.round(total) + " km · " + t("crust.xsecLegend");
     xsecPanelEl.querySelector(".crust-xsec-readout").textContent = t("crust.xsecHoverHint");
+    renderXsecFaultList();
     xsecPanelEl.hidden = false;
 
     var svg = body.querySelector("svg");
@@ -658,12 +870,27 @@
     });
   }
 
+  function renderXsecFaultList() {
+    if (!xsecPanelEl) return;
+    var el = xsecPanelEl.querySelector(".crust-xsec-faults");
+    if (!el) return;
+    if (!crustFaultsOn || !faultData) { el.hidden = true; el.innerHTML = ""; return; }
+    var h = '<span class="crust-xsec-faults-lbl">' + esc(t("crust.xsecFaults")) + '</span> ';
+    if (!xsecFaultHits.length) h += '<span class="crust-xsec-fault-none">' + esc(t("crust.xsecNoFaults")) + '</span>';
+    xsecFaultHits.forEach(function (fh) {
+      h += '<span class="crust-xsec-fault' + (fh.named ? " named" : "") + '"><i></i>' +
+        esc(fh.named ? fh.name : t("crust.faultsMajorShort")) + ' <small>' + Math.round(fh.dist) + ' km</small></span>';
+    });
+    el.innerHTML = h;
+    el.hidden = false;
+  }
+
   function finishXsec() {
     if (xsecVerts.length < 2) { stopXsec(true); return; }
     xsecMode = false;
     if (map && map.getCanvas) map.getCanvas().style.cursor = "";
     syncBar();
-    ensureGrid().then(function () { renderXsecPanel(); });
+    Promise.all([ensureGrid(), crustFaultsOn ? ensureFaultData() : null]).then(function () { renderXsecPanel(); });
   }
 
   function onMapClick(e) {
@@ -701,6 +928,7 @@
         '<div class="crust-depth-note" data-crust-i18n="crust.csemNote">' + esc(t("crust.csemNote")) + '</div>' +
       '</div>' +
       '<div class="crust-bar-actions">' +
+        '<button type="button" id="crust-faults-btn" class="crust-xsec-btn crust-faults-btn" aria-pressed="false" data-crust-i18n="crust.faultsBtn">' + esc(t("crust.faultsBtn")) + '</button>' +
         '<button type="button" id="crust-xsec-btn" class="crust-xsec-btn" aria-pressed="false" data-crust-i18n="crust.xsecBtn">' + esc(t("crust.xsecBtn")) + '</button>' +
         '<button type="button" id="crust-xsec-finish" class="crust-xsec-finish" hidden data-crust-i18n="crust.xsecFinish">' + esc(t("crust.xsecFinish")) + '</button>' +
         '<span id="crust-xsec-hint" class="crust-xsec-hint" hidden data-crust-i18n="crust.xsecHint">' + esc(t("crust.xsecHint")) + '</span>' +
@@ -713,6 +941,8 @@
     xsecBtn = document.getElementById("crust-xsec-btn");
     xsecFinishBtn = document.getElementById("crust-xsec-finish");
     xsecHintEl = document.getElementById("crust-xsec-hint");
+    faultsBtn = document.getElementById("crust-faults-btn");
+    if (faultsBtn) faultsBtn.addEventListener("click", function () { setCrustFaults(!crustFaultsOn); });
 
     depthInp.addEventListener("input", function () { setDepth(depthInp.value); });
     xsecBtn.addEventListener("click", function () {
@@ -733,6 +963,7 @@
         '<button type="button" class="crust-xsec-close" aria-label="Close">×</button>' +
       '</div>' +
       '<div class="crust-xsec-body"></div>' +
+      '<div class="crust-xsec-faults" hidden></div>' +
       '<div class="crust-xsec-readout"></div>';
     host.appendChild(xsecPanelEl);
 
@@ -756,6 +987,8 @@
       });
     }
     if (depthValEl) depthValEl.textContent = vsDepth + " " + t("unit.km");
+    if (xsecPanelEl && !xsecPanelEl.hidden && xsecVerts.length >= 2 && gridData) renderXsecPanel();
+    else renderXsecFaultList();
   }
 
   function init(m, h) {
@@ -787,6 +1020,8 @@
     onMapDblClick: onMapDblClick,
     isDrawing: function () { return xsecMode; },
     refreshI18n: refreshI18n,
+    setFaultsOn: setCrustFaults,
+    faultsOn: function () { return crustFaultsOn; },
     activeShorts: function () {
       var out = [];
       KEYS.forEach(function (k) { if (onSet.has(k)) out.push(SHORT[k]); });
