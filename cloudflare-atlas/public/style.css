@@ -81,7 +81,7 @@ body.panel-closed .layers-btn{left:12px}
  .brand{flex:none;font-size:14px}
  .sub{display:none}
  #about-btn,#play-btn{font-size:12px;margin-left:0}
- .panel{top:auto;bottom:0;left:0;right:0;width:auto;max-height:46%;border-radius:var(--r) var(--r) 0 0}
+ .panel{top:auto;bottom:0;left:0;right:0;width:auto;max-height:var(--maps-sheet-h, 46%);border-radius:var(--r) var(--r) 0 0}
  .layers-btn{top:10px;left:10px}
  .legend{top:10px;right:10px;left:auto;width:min(220px, calc(100vw - 132px));min-width:168px;max-width:calc(100vw - 20px);max-height:38%}
  .legend.min{top:10px;right:10px;width:auto;min-width:0}
@@ -253,9 +253,9 @@ body.panel-closed .map-scale{left:max(12px, calc(env(safe-area-inset-left, 0px) 
 .scalebar-track i:nth-child(odd){background:#1c1917}
 @media (max-width:700px){
   .right-stack{top:10px;right:10px;bottom:var(--map-tools-reserve);max-height:none}
-  body:not(.panel-closed) .right-stack{bottom:calc(46% + 8px + env(safe-area-inset-bottom, 0px))}
+  body:not(.panel-closed) .right-stack{bottom:calc(var(--maps-sheet-h, 46%) + 8px + env(safe-area-inset-bottom, 0px))}
   .map-scale{left:max(10px, calc(env(safe-area-inset-left, 0px) + 10px));bottom:max(12px, calc(env(safe-area-inset-bottom, 0px) + 12px))}
-  body:not(.panel-closed) .map-scale{bottom:calc(46% + 8px + env(safe-area-inset-bottom, 0px))}
+  body:not(.panel-closed) .map-scale{bottom:calc(var(--maps-sheet-h, 46%) + 8px + env(safe-area-inset-bottom, 0px))}
   .north,.north-wrap,.north-svg{width:52px;height:52px}
   .scalebar{margin-bottom:6px}
   .scalebar-labels{font-size:9px}
@@ -1092,7 +1092,7 @@ body.mode-3d{--map-tools-reserve:calc(196px + env(safe-area-inset-bottom, 0px) +
     left: auto;
     right: 10px;
     width: min(230px, calc(100vw - 186px));
-    bottom: calc(46% + 8px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--maps-sheet-h, 46%) + 8px + env(safe-area-inset-bottom, 0px));
   }
   /* ...unless the legend is open, which fills that space: hide it while the sheet is open */
   body:not(.panel-closed):has(.legend:not(.min):not([hidden])) .crust-bar { display: none !important; }
@@ -1563,3 +1563,40 @@ body.ar-on .maplibregl-popup {
 .ar-lg-eye:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 .ar-lg-off { opacity: 0.45; }
 .ar-lg-head.ar-lg-off .ar-lg-eye { opacity: 1; }
+
+/* Phones: the left tool column is taller than the right one, so keep the Profile panel above it */
+@media (max-width: 700px) {
+  body.panel-closed .profile-panel {
+    bottom: calc(336px + env(safe-area-inset-bottom, 0px));
+    max-height: calc(100% - 336px - 64px - env(safe-area-inset-bottom, 0px));
+  }
+}
+/* Short phones with the Maps sheet open: shrink the sheet so the left tool column
+   (zoom, location, camera view, 3D, north) stays below the Hide maps button */
+@media (max-width: 700px) and (max-height: 740px) {
+  :root { --maps-sheet-h: min(46%, calc(100dvh - 432px)); }
+}
+
+/* Camera view: the tapped feature card sits along the bottom, fully on screen and clear of the right controls */
+body.ar-on #mapview .maplibregl-popup {
+  position: fixed !important;
+  left: 10px !important;
+  right: 76px !important;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  top: auto !important;
+  transform: none !important;
+  width: auto !important;
+  max-width: none !important;
+  margin: 0 !important;
+}
+body.ar-on #mapview .maplibregl-popup .maplibregl-popup-tip { display: none; }
+body.ar-on #mapview .maplibregl-popup .maplibregl-popup-content {
+  max-width: none;
+  max-height: 38vh;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+body.ar-on:has(#ar-dock:not([hidden])) #mapview .maplibregl-popup {
+  bottom: calc(var(--ar-dock-h, 150px) + 20px + env(safe-area-inset-bottom, 0px)) !important;
+}
