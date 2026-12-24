@@ -305,7 +305,7 @@
   }
 
   // ---- Legend HTML ----
-  function gradBar(colors, ticks, unit, cite, extra) {
+  function gradBar(colors, ticks, unit, cite, extra, explainKey) {
     var grad = "linear-gradient(90deg," + colors.join(",") + ")";
     var h = '<div class="crust-lg-bar" style="background:' + grad + '"></div>';
     h += '<div class="crust-lg-ticks">';
@@ -313,6 +313,7 @@
     h += '</div>';
     if (extra) h += extra;
     h += '<div class="crust-lg-cite">' + esc(unit ? unit + " · " : "") + esc(cite) + '</div>';
+    if (explainKey) h += explainHtml(explainKey);
     return h;
   }
 
@@ -326,28 +327,35 @@
         ["30", "40", "50", "60 km"],
         t("crust.mohoDepth"),
         "CRUST1.0; SeisCRUST; EARS",
-        ptsNote
+        ptsNote,
+        "crust.aboutMoho"
       );
     } else if (k === "crust:cov") {
       h += gradBar(
         ["#0f766e", "#2dd4bf", "#fde68a", "#f59e0b", "#dc2626"],
         ["0", "100", "200", "350+ km"],
         t("crust.distToSeis"),
-        "SeisCRUST; EARS"
+        "SeisCRUST; EARS",
+        undefined,
+        "crust.aboutCov"
       );
     } else if (k === "crust:sed") {
       h += gradBar(
         ["#f5f0e1", "#e8cf96", "#d9954e", "#b8502c", "#6e1d1b"],
         ["0", "5", "10", "15", "20 km"],
         t("crust.sedThick"),
-        "GST-1 (0.125 deg)"
+        "GST-1 (0.125 deg)",
+        undefined,
+        "crust.aboutSed"
       );
     } else if (k === "crust:vs") {
       h += gradBar(
         ["#a50026", "#f46d43", "#fee090", "#abd9e9", "#313695"],
         ["3.0", "3.6", "4.2", "4.75 km/s"],
         t("crust.vsAtDepth", { d: vsDepth }),
-        "CSEM Europe 2019 (west of 85E)"
+        "CSEM Europe 2019 (west of 85E)",
+        undefined,
+        "crust.aboutVs"
       );
     }
     return h;
@@ -745,7 +753,175 @@
     });
   }
 
+
+  // ---- Short explanations for crust layers and tools (info buttons) ----
+  var EXPLAIN_LAYER = {
+    "crust:moho": { btn: "crust-moho-toggle", key: "crust.aboutMoho" },
+    "crust:cov":  { btn: "crust-cov-toggle",  key: "crust.aboutCov" },
+    "crust:sed":  { btn: "crust-sed-toggle",  key: "crust.aboutSed" },
+    "crust:vs":   { btn: "crust-vs-toggle",   key: "crust.aboutVs" }
+  };
+  var explainOpen = {};
+  var explainSeq = 0;
+
+  function injectExplainCss() {
+    if (document.getElementById("crust-explain-css")) return;
+    var css =
+      ".crust-info-row{display:flex;align-items:center;gap:2px}" +
+      ".crust-info-row>.map-btn{flex:1;min-width:0;width:auto}" +
+      ".crust-info-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin:0;padding:0;border:1px solid var(--line,#e7e5e4);border-radius:8px;background:#fff;color:var(--muted,#78716c);font:inherit;font-family:var(--serif,Georgia,serif);font-style:italic;font-weight:700;font-size:13px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}" +
+      ".crust-info-btn:hover{background:var(--soft,#f5f5f4);color:var(--text,#1c1917)}" +
+      ".crust-info-btn[aria-expanded=\"true\"]{background:var(--soft,#f5f5f4);color:var(--text,#1c1917);border-color:#a8a29e}" +
+      ".crust-info-btn:focus{outline:none}" +
+      ".crust-info-btn:focus-visible{outline:2px solid var(--text,#1c1917);outline-offset:1px}" +
+      ".crust-explain{margin:1px 2px 6px 9px;padding:2px 0 2px 9px;border-left:2px solid var(--line,#e7e5e4);color:#57534e;font-size:12px;line-height:1.4}" +
+      ".crust-explain[hidden]{display:none}" +
+      ".crust-tools{margin:6px 0 2px;padding-top:6px;border-top:1px solid var(--line,#e7e5e4)}" +
+      ".crust-tools-head{padding:0 9px 2px;font-size:11px;font-weight:700;letter-spacing:.02em;color:var(--muted,#78716c)}" +
+      ".crust-tool-name{flex:1;min-width:0;padding:5px 9px;font-size:13px;color:#44403c}" +
+      ".crust-lg-info{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin:4px 0 0 6px;padding:0;border:1px solid var(--line,#e7e5e4);border-radius:6px;background:#fff;color:var(--muted,#78716c);font:inherit;font-family:var(--serif,Georgia,serif);font-style:italic;font-weight:700;font-size:11px;line-height:1;vertical-align:middle;cursor:pointer;-webkit-tap-highlight-color:transparent}" +
+      ".crust-lg-info[aria-expanded=\"true\"]{background:var(--soft,#f5f5f4);color:var(--text,#1c1917);border-color:#a8a29e}" +
+      ".crust-lg-info:focus{outline:none}.crust-lg-info:focus-visible{outline:2px solid var(--text,#1c1917);outline-offset:1px}" +
+      ".crust-lg-explain{display:flex;align-items:flex-start}" +
+      ".crust-lg-explain .crust-lg-cite{flex:1;min-width:0}" +
+      ".crust-lg-note{margin:4px 0 2px;color:#57534e;font-size:11px;line-height:1.4}" +
+      ".crust-lg-note[hidden]{display:none}" +
+      ".crust-xsec-info{margin-left:auto}" +
+      ".crust-xsec-note{margin:0 0 6px;padding:2px 0 2px 9px;border-left:2px solid var(--line,#e7e5e4);color:#57534e;font-size:11.5px;line-height:1.4}" +
+      ".crust-xsec-note[hidden]{display:none}";
+    var st = document.createElement("style");
+    st.id = "crust-explain-css";
+    st.textContent = css;
+    document.head.appendChild(st);
+  }
+
+  function infoButtonHtml(cls, key, labelKey, targetId) {
+    var open = !!explainOpen[key];
+    var label = t(labelKey) + ": " + t(key === "crust.aboutTap" ? "crust.tapName" : key === "crust.aboutXsec" ? "crust.xsecBtn" : labelForExplain(key));
+    return '<button type="button" class="' + cls + '" data-crust-explain="' + key + '" aria-expanded="' + open + '" aria-controls="' + targetId + '" aria-label="' + esc(label) + '" title="' + esc(t(labelKey)) + '">i</button>';
+  }
+  function labelForExplain(key) {
+    for (var k in EXPLAIN_LAYER) if (EXPLAIN_LAYER[k].key === key) return t(TITLE_KEY[k]);
+    return "";
+  }
+
+  function explainHtml(key) {
+    var id = "crust-lg-note-" + (explainSeq++);
+    return '<span class="crust-lg-explain-slot" hidden></span>' +
+      '<div class="crust-lg-note" id="' + id + '" data-crust-explain-body="' + key + '"' + (explainOpen[key] ? "" : " hidden") + '>' + esc(t(key)) + '</div>';
+  }
+
+  function setExplain(key, open) {
+    explainOpen[key] = open;
+    document.querySelectorAll('[data-crust-explain="' + key + '"]').forEach(function (b) {
+      b.setAttribute("aria-expanded", String(open));
+    });
+    document.querySelectorAll('[data-crust-explain-body="' + key + '"]').forEach(function (n) {
+      n.hidden = !open;
+    });
+  }
+
+  function onExplainClick(ev) {
+    var b = ev.target.closest("[data-crust-explain]");
+    if (!b) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    var key = b.getAttribute("data-crust-explain");
+    setExplain(key, !explainOpen[key]);
+  }
+
+  function decorateLegend() {
+    var body = document.getElementById("legend-body");
+    if (!body) return;
+    body.querySelectorAll(".crust-lg-explain-slot").forEach(function (slot) {
+      var cite = slot.previousElementSibling;
+      var note = slot.nextElementSibling;
+      if (!cite || !note || !cite.classList.contains("crust-lg-cite")) { slot.remove(); return; }
+      var key = note.getAttribute("data-crust-explain-body");
+      var wrap = document.createElement("div");
+      wrap.className = "crust-lg-explain";
+      cite.parentNode.insertBefore(wrap, cite);
+      wrap.appendChild(cite);
+      wrap.insertAdjacentHTML("beforeend", infoButtonHtml("crust-lg-info", key, "crust.aboutLayer", note.id));
+      slot.remove();
+    });
+  }
+
+  function buildListInfo() {
+    var last = null;
+    KEYS.forEach(function (k) {
+      var info = EXPLAIN_LAYER[k];
+      var btn = document.getElementById(info.btn);
+      if (!btn || btn.parentNode.classList.contains("crust-info-row")) return;
+      var block = btn.closest(".layer-block") || btn.parentNode;
+      var row = document.createElement("div");
+      row.className = "crust-info-row";
+      btn.parentNode.insertBefore(row, btn);
+      row.appendChild(btn);
+      var id = "crust-note-" + SHORT[k];
+      row.insertAdjacentHTML("beforeend", infoButtonHtml("crust-info-btn", info.key, "crust.aboutLayer", id));
+      var note = document.createElement("div");
+      note.className = "crust-explain";
+      note.id = id;
+      note.setAttribute("data-crust-explain-body", info.key);
+      note.hidden = !explainOpen[info.key];
+      note.textContent = t(info.key);
+      block.appendChild(note);
+      last = block;
+    });
+    if (last && !document.getElementById("crust-tools-info")) {
+      var tools = document.createElement("div");
+      tools.id = "crust-tools-info";
+      tools.className = "layer-block crust-tools";
+      var h = '<div class="crust-tools-head" data-crust-explain-label="crust.toolsLabel">' + esc(t("crust.toolsLabel")) + '</div>';
+      [["crust.aboutTap", "crust.tapName", "tap"], ["crust.aboutXsec", "crust.xsecBtn", "xsec"]].forEach(function (it) {
+        h += '<div class="crust-info-row"><span class="crust-tool-name" data-crust-explain-label="' + it[1] + '">' + esc(t(it[1])) + '</span>' +
+          infoButtonHtml("crust-info-btn", it[0], "crust.aboutTool", "crust-note-" + it[2]) + '</div>' +
+          '<div class="crust-explain" id="crust-note-' + it[2] + '" data-crust-explain-body="' + it[0] + '" hidden>' + esc(t(it[0])) + '</div>';
+      });
+      tools.innerHTML = h;
+      last.parentNode.insertBefore(tools, last.nextSibling);
+    }
+  }
+
+  function decorateXsec() {
+    if (!xsecPanelEl || xsecPanelEl.querySelector(".crust-xsec-info")) return;
+    var head = xsecPanelEl.querySelector(".crust-xsec-head");
+    var close = head && head.querySelector(".crust-xsec-close");
+    if (!head || !close) return;
+    var tmp = document.createElement("span");
+    tmp.innerHTML = infoButtonHtml("crust-info-btn crust-xsec-info", "crust.aboutXsec", "crust.aboutTool", "crust-xsec-note");
+    head.insertBefore(tmp.firstChild, close);
+    var note = document.createElement("div");
+    note.className = "crust-xsec-note";
+    note.id = "crust-xsec-note";
+    note.setAttribute("data-crust-explain-body", "crust.aboutXsec");
+    note.hidden = !explainOpen["crust.aboutXsec"];
+    note.textContent = t("crust.aboutXsec");
+    head.after(note);
+  }
+
+  function refreshExplainI18n() {
+    document.querySelectorAll("[data-crust-explain-body]").forEach(function (n) {
+      n.textContent = t(n.getAttribute("data-crust-explain-body"));
+    });
+    document.querySelectorAll("[data-crust-explain-label]").forEach(function (n) {
+      n.textContent = t(n.getAttribute("data-crust-explain-label"));
+    });
+    document.querySelectorAll("[data-crust-explain]").forEach(function (b) {
+      var key = b.getAttribute("data-crust-explain");
+      var tool = key === "crust.aboutTap" || key === "crust.aboutXsec";
+      var name = key === "crust.aboutTap" ? t("crust.tapName") : key === "crust.aboutXsec" ? t("crust.xsecBtn") : labelForExplain(key);
+      var label = t(tool ? "crust.aboutTool" : "crust.aboutLayer") + ": " + name;
+      b.setAttribute("aria-label", label);
+      b.setAttribute("title", t(tool ? "crust.aboutTool" : "crust.aboutLayer"));
+      b.setAttribute("aria-expanded", String(!!explainOpen[key]));
+    });
+  }
+
   function refreshI18n() {
+    refreshExplainI18n();
+    decorateLegend();
     if (!barEl) return;
     barEl.querySelectorAll("[data-crust-i18n]").forEach(function (el) {
       el.textContent = t(el.getAttribute("data-crust-i18n"));
@@ -762,6 +938,10 @@
     map = m;
     hooks = h || {};
     buildUi();
+    injectExplainCss();
+    buildListInfo();
+    decorateXsec();
+    document.addEventListener("click", onExplainClick);
     syncBar();
   }
 
@@ -778,7 +958,7 @@
     layersFor: layersFor,
     titleFor: function (k) { return t(TITLE_KEY[k] || k); },
     swatchFor: function (k) { return SWATCH[k] || { c: "#2a788e", g: "" }; },
-    legendHtml: legendHtml,
+    legendHtml: function (k, solo) { var h = legendHtml(k, solo); setTimeout(decorateLegend, 0); return h; },
     popupHtml: popupHtml,
     syncBar: syncBar,
     setDepth: setDepth,
