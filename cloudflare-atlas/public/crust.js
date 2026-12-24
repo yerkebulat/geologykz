@@ -15,7 +15,7 @@
     "crust:moho": { c: "#2a788e", g: "" },
     "crust:cov":  { c: "#0f766e", g: "" },
     "crust:sed":  { c: "#b8502c", g: "" },
-    "crust:vs":   { c: "#3b82c4", g: "" }
+    "crust:vs":   { c: "#984ea3", g: "" }
   };
   var TITLE_KEY = {
     "crust:moho": "layer.crustMoho",
@@ -158,7 +158,7 @@
     if (k === "crust:moho") return "/crust/moho-fused.png?v=1";
     if (k === "crust:cov")  return "/crust/moho-coverage.png?v=1";
     if (k === "crust:sed")  return "/crust/sediment-gst1.png?v=1";
-    if (k === "crust:vs")   return "/crust/csem-vs-" + vsDepth + ".png?v=1";
+    if (k === "crust:vs")   return "/crust/csem-vs-" + vsDepth + ".png?v=2";
     return "";
   }
 
@@ -344,7 +344,7 @@
       );
     } else if (k === "crust:vs") {
       h += gradBar(
-        ["#a50026", "#f46d43", "#fee090", "#abd9e9", "#313695"],
+        ["#67001f", "#b2182b", "#ef3b2c", "#fc8d59", "#e7298a", "#984ea3", "#54278f", "#253494", "#081d58"],
         ["3.0", "3.6", "4.2", "4.75 km/s"],
         t("crust.vsAtDepth", { d: vsDepth }),
         "CSEM Europe 2019 (west of 85E)"
