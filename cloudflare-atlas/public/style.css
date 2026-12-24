@@ -1064,6 +1064,23 @@ body.mode-3d{--map-tools-reserve:calc(196px + env(safe-area-inset-bottom, 0px) +
   min-height: 16px;
 }
 .crust-xsec-empty { padding: 18px 8px; text-align: center; color: #78716c; }
+.crust-xsec-faults {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 10px;
+  margin-top: 5px;
+  font-size: 11px;
+  color: #44403c;
+}
+.crust-xsec-faults[hidden] { display: none !important; }
+.crust-xsec-faults-lbl { font-weight: 600; color: #1c1917; }
+.crust-xsec-fault { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.crust-xsec-fault i { display: inline-block; width: 12px; border-top: 2px dashed #1c1917; align-self: center; }
+.crust-xsec-fault.named i { border-top-color: #7e22ce; }
+.crust-xsec-fault.named { color: #6b21a8; font-weight: 600; }
+.crust-xsec-fault small { color: #78716c; font-weight: 400; font-variant-numeric: tabular-nums; }
+.crust-xsec-fault-none { color: #78716c; }
 @media (max-width: 700px) {
   /* Phones: compact crust controls that sit between the left and right tool columns,
      above the scale bar, and never over the Maps bottom sheet. */
@@ -1109,6 +1126,7 @@ body.mode-3d{--map-tools-reserve:calc(196px + env(safe-area-inset-bottom, 0px) +
   .crust-xsec-head { gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
   .crust-xsec-head strong { white-space: nowrap; }
   .crust-xsec-svg { height: 132px; }
+  .crust-xsec-faults { font-size: 10.5px; gap: 2px 8px; max-height: 76px; overflow-y: auto; }
   /* Maps sheet open: the left tool column moves up beside the section, so start the section right of it */
   body:not(.panel-closed) .crust-xsec-panel { left: 64px; }
   /* Legend open on a phone: the legend fills the space under the top buttons, so the section steps aside until it is hidden */
