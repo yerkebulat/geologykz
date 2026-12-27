@@ -22,6 +22,102 @@
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
 
+/vendor/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/crust/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/app.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/style.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/i18n.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/crust.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/sketch.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/ar.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/print.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/offline.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/observations.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/about.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/donate.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/eqazyna.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/geo200-pilot.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/process-layers.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/layer-order.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/legend200.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/vsegei_decode.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/geotiff.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/zipstore.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/geo1967-i18n.json
+  Cache-Control: public, max-age=31536000, immutable
+
+/game-i18n.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/game-audio.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/game.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/game.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/strata.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/strata.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/driller.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/driller.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/about-geo.webp
+  Cache-Control: public, max-age=2592000
+
+/about-sheets.webp
+  Cache-Control: public, max-age=2592000
+
 /favicon.ico
   Cache-Control: public, max-age=604800
   Content-Type: image/x-icon
