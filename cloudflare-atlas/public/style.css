@@ -1052,9 +1052,54 @@ body.mode-3d{--map-tools-reserve:calc(196px + env(safe-area-inset-bottom, 0px) +
 .crust-xsec-close:hover { background: #e7e5e4; color: #1c1917; }
 .crust-xsec-svg {
   width: 100%;
-  height: 185px;
+  height: auto;
+  aspect-ratio: 680 / 204;
+  max-height: 210px;
   display: block;
   cursor: crosshair;
+}
+.crust-xsec-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid #e7e5e4;
+  font-size: 11px;
+  color: #57534e;
+}
+.crust-xsec-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.crust-xsec-legend .sw-box {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid rgba(28, 25, 23, 0.14);
+}
+.crust-xsec-legend .sw-ln {
+  display: inline-block;
+  width: 14px;
+  height: 0;
+}
+.crust-xsec-legend .sw-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.crust-xsec-legend .sw-tri {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 6px solid #7e22ce;
 }
 .crust-xsec-readout {
   margin-top: 4px;
@@ -1076,7 +1121,7 @@ body.mode-3d{--map-tools-reserve:calc(196px + env(safe-area-inset-bottom, 0px) +
 .crust-xsec-faults[hidden] { display: none !important; }
 .crust-xsec-faults-lbl { font-weight: 600; color: #1c1917; }
 .crust-xsec-fault { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
-.crust-xsec-fault i { display: inline-block; width: 12px; border-top: 2px dashed #1c1917; align-self: center; }
+.crust-xsec-fault i { display: inline-block; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 6px solid #1c1917; align-self: center; }
 .crust-xsec-fault.named i { border-top-color: #7e22ce; }
 .crust-xsec-fault.named { color: #6b21a8; font-weight: 600; }
 .crust-xsec-fault small { color: #78716c; font-weight: 400; font-variant-numeric: tabular-nums; }
@@ -1101,14 +1146,24 @@ body.mode-3d{--map-tools-reserve:calc(196px + env(safe-area-inset-bottom, 0px) +
   .crust-depth-val { font-size: 12px; white-space: nowrap; }
   .crust-depth-inp { height: 22px; margin: 0; }
   .crust-depth-ticks, .crust-depth-note { display: none; }
-  .crust-bar-actions { gap: 5px; }
-  .crust-xsec-btn, .crust-xsec-finish { padding: 4px 8px; font-size: 11.5px; border-radius: 7px; }
+  .crust-bar-actions { gap: 5px; flex-wrap: nowrap; }
+  .crust-xsec-btn, .crust-xsec-finish {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 5px 5px;
+    font-size: 10.5px;
+    border-radius: 7px;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .crust-xsec-hint { flex-basis: 100%; font-size: 10.5px; line-height: 1.25; }
-  /* Maps sheet open: keep the depth control usable just above the sheet, right of the scale bar */
+  /* Maps sheet open: dock cleanly as a compact bar just above the sheet and scale bar, clear of left tools */
   body:not(.panel-closed) .crust-bar {
-    left: auto;
+    left: 64px;
     right: 10px;
-    width: min(230px, calc(100vw - 186px));
+    width: auto;
     bottom: calc(var(--maps-sheet-h, 46%) + 8px + env(safe-area-inset-bottom, 0px));
   }
   /* ...unless the legend is open, which fills that space: hide it while the sheet is open */
@@ -1125,7 +1180,8 @@ body.mode-3d{--map-tools-reserve:calc(196px + env(safe-area-inset-bottom, 0px) +
   }
   .crust-xsec-head { gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
   .crust-xsec-head strong { white-space: nowrap; }
-  .crust-xsec-svg { height: 132px; }
+  .crust-xsec-svg { height: auto; max-height: 150px; }
+  .crust-xsec-legend { font-size: 10px; gap: 3px 8px; }
   .crust-xsec-faults { font-size: 10.5px; gap: 2px 8px; max-height: 76px; overflow-y: auto; }
   /* Maps sheet open: the left tool column moves up beside the section, so start the section right of it */
   body:not(.panel-closed) .crust-xsec-panel { left: 64px; }
@@ -1442,179 +1498,3 @@ body.ar-on .maplibregl-popup {
 .ar-ov-btn svg { width: 21px; height: 21px; display: block; }
 .ar-ov-btn:active { transform: scale(0.95); background: var(--soft); }
 .ar-ov-btn.on, .ar-ov-btn[aria-expanded="true"] { background: var(--text); color: #fff; border-color: var(--text); }
-.ar-ov-btn:focus, .ar-reset:focus { outline: none; }
-.ar-ov-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-.ar-ov-pop {
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  width: 56px;
-  padding: 10px 6px;
-  border-radius: 14px;
-  background: rgba(250, 250, 249, 0.96);
-  color: var(--text);
-  border: 1px solid #d6d3d1;
-  box-shadow: 0 4px 18px rgba(28, 25, 23, 0.12);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-.ar-ov-pop[hidden] { display: none; }
-.ar-ov-lbl {
-  font: 600 11px/1.2 var(--sans);
-  color: #44403c;
-  text-align: center;
-}
-.ar-vrange {
-  writing-mode: vertical-lr;
-  direction: rtl;
-  width: 40px;
-  height: 180px;
-  margin: 0;
-  padding: 0;
-  accent-color: #1c1917;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.ar-vrange:focus { outline: none; }
-.ar-vrange:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 6px; }
-.ar-ov-val { text-align: center; min-width: 0; }
-@media (max-height: 640px) {
-  .ar-vrange { height: 130px; }
-}
-
-/* Camera view: Align and Legend buttons under the always-visible Overlay slider */
-.ar-ov-pop { pointer-events: auto; }
-.ar-side-btn {
-  pointer-events: auto;
-  min-width: 56px;
-  max-width: 84px;
-  min-height: 44px;
-  padding: 4px 8px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  color: var(--text);
-  font: 600 12px/1.15 var(--sans);
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  cursor: pointer;
-  box-shadow: var(--shadow);
-  -webkit-tap-highlight-color: transparent;
-  transition: background-color .18s ease, color .18s ease, transform .16s ease;
-}
-.ar-side-btn svg { width: 18px; height: 18px; display: block; }
-.ar-side-btn:active { transform: scale(0.95); background: var(--soft); }
-.ar-side-btn.on, .ar-side-btn[aria-expanded="true"] { background: var(--text); color: #fff; border-color: var(--text); }
-.ar-side-btn:focus { outline: none; }
-.ar-side-btn:focus-visible, .ar-align-close:focus-visible, #ar-legend-close:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-.ar-dock[hidden], .ar-legend[hidden] { display: none !important; }
-.ar-align-close {
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  color: var(--text);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.ar-align-close svg { width: 18px; height: 18px; }
-.ar-align-close:active { background: var(--soft); }
-.ar-legend {
-  position: absolute;
-  left: 12px;
-  top: calc(env(safe-area-inset-top, 0px) + 104px);
-  width: min(250px, calc(100vw - 104px));
-  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 330px);
-  display: flex;
-  flex-direction: column;
-  pointer-events: auto;
-  background: rgba(250, 250, 249, 0.96);
-  color: var(--text);
-  border: 1px solid #d6d3d1;
-  border-radius: 12px;
-  box-shadow: 0 4px 18px rgba(28, 25, 23, 0.12);
-  padding: 10px 12px;
-  font: 12px/1.35 var(--sans);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  z-index: 3;
-}
-.ar-legend .legend-head button { -webkit-tap-highlight-color: transparent; min-height: 32px; }
-.ar-legend-body { overflow: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; min-height: 0; }
-.ar-legend-empty { color: var(--muted); }
-
-/* Camera view legend: keep the notice under the top bar, eye toggles per layer */
-.ar-notice { margin-bottom: auto; }
-.ar-lg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ar-lg-name { min-width: 0; }
-.ar-lg-eye {
-  flex: none;
-  width: 40px;
-  height: 40px;
-  margin: -6px 0;
-  padding: 0;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: #44403c;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.ar-lg-eye svg { width: 20px; height: 20px; display: block; }
-.ar-lg-eye:active { background: var(--soft); }
-.ar-lg-eye[aria-pressed="true"] { color: #a8a29e; }
-.ar-lg-eye:focus { outline: none; }
-.ar-lg-eye:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
-.ar-lg-off { opacity: 0.45; }
-.ar-lg-head.ar-lg-off .ar-lg-eye { opacity: 1; }
-
-/* Phones: the left tool column is taller than the right one, so keep the Profile panel above it */
-@media (max-width: 700px) {
-  body.panel-closed .profile-panel {
-    bottom: calc(336px + env(safe-area-inset-bottom, 0px));
-    max-height: calc(100% - 336px - 64px - env(safe-area-inset-bottom, 0px));
-  }
-}
-/* Short phones with the Maps sheet open: shrink the sheet so the left tool column
-   (zoom, location, camera view, 3D, north) stays below the Hide maps button */
-@media (max-width: 700px) and (max-height: 740px) {
-  :root { --maps-sheet-h: min(46%, calc(100dvh - 432px)); }
-}
-
-/* Camera view: the tapped feature card sits along the bottom, fully on screen and clear of the right controls */
-body.ar-on #mapview .maplibregl-popup {
-  position: fixed !important;
-  left: 10px !important;
-  right: 76px !important;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
-  top: auto !important;
-  transform: none !important;
-  width: auto !important;
-  max-width: none !important;
-  margin: 0 !important;
-}
-body.ar-on #mapview .maplibregl-popup .maplibregl-popup-tip { display: none; }
-body.ar-on #mapview .maplibregl-popup .maplibregl-popup-content {
-  max-width: none;
-  max-height: 38vh;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: var(--shadow);
-}
-body.ar-on:has(#ar-dock:not([hidden])) #mapview .maplibregl-popup {
-  bottom: calc(var(--ar-dock-h, 150px) + 20px + env(safe-area-inset-bottom, 0px)) !important;
-}

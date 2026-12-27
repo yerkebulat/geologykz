@@ -12,10 +12,10 @@
   var KEYS = ["crust:moho", "crust:cov", "crust:sed", "crust:vs"];
   var SHORT = { "crust:moho": "cmoho", "crust:cov": "ccov", "crust:sed": "csed", "crust:vs": "cvs" };
   var SWATCH = {
-    "crust:moho": { c: "#2a788e", g: "" },
-    "crust:cov":  { c: "#0f766e", g: "" },
-    "crust:sed":  { c: "#b8502c", g: "" },
-    "crust:vs":   { c: "#984ea3", g: "" }
+    "crust:moho": { c: "#387594", g: "" },
+    "crust:cov":  { c: "#4c8f8c", g: "" },
+    "crust:sed":  { c: "#ab5b32", g: "" },
+    "crust:vs":   { c: "#3e7196", g: "" }
   };
   var TITLE_KEY = {
     "crust:moho": "layer.crustMoho",
@@ -81,7 +81,7 @@
   function ensureGrid() {
     if (gridData) return Promise.resolve(gridData);
     if (!gridPromise) {
-      gridPromise = fetch("/crust/crust-grid.json?v=1")
+      gridPromise = fetch("/crust/crust-grid.json?v=2")
         .then(function (r) { if (!r.ok) throw new Error("grid " + r.status); return r.json(); })
         .then(function (d) { gridData = d; return d; })
         .catch(function () { gridPromise = null; return null; });
@@ -150,7 +150,13 @@
         vs = bilinear(vsArr, g.csem.nx, g.csem.ny, g.csem.lon0, g.csem.lat0, g.csem.step, g.csem.scale, lon, lat);
       }
     }
-    return { moho: moho, crust1: crust1, sed: sed, dmin: dmin, vs: vs, depth: dep, eastOfCsem: lon > 85.0 };
+    var inKz = true;
+    if (g.inKz) {
+      var kx = Math.round((lon - lon0) / g.step);
+      var ky = Math.round((lat - lat0) / g.step);
+      inKz = kx >= 0 && ky >= 0 && kx < g.nx && ky < g.ny && g.inKz.charAt(ky * g.nx + kx) === "1";
+    }
+    return { moho: moho, crust1: crust1, sed: sed, dmin: dmin, vs: vs, depth: dep, eastOfCsem: lon > 85.0, inKz: inKz };
   }
 
   function nearestSeismic(lon, lat) {
@@ -166,10 +172,10 @@
   }
 
   function imageUrlFor(k) {
-    if (k === "crust:moho") return "/crust/moho-fused.png?v=1";
-    if (k === "crust:cov")  return "/crust/moho-coverage.png?v=1";
-    if (k === "crust:sed")  return "/crust/sediment-gst1.png?v=1";
-    if (k === "crust:vs")   return "/crust/csem-vs-" + vsDepth + ".png?v=2";
+    if (k === "crust:moho") return "/crust/moho-fused.png?v=2";
+    if (k === "crust:cov")  return "/crust/moho-coverage.png?v=2";
+    if (k === "crust:sed")  return "/crust/sediment-gst1.png?v=2";
+    if (k === "crust:vs")   return "/crust/csem-vs-" + vsDepth + ".png?v=3";
     return "";
   }
 
@@ -337,7 +343,7 @@
       var ptsNote = '<div class="lg-row"><span class="sw point" style="background:#111827"></span><span>' + esc(t("crust.seiscrustPts")) + '</span></div>' +
                     '<div class="lg-row"><span class="sw point" style="background:#dc2626"></span><span>' + esc(t("crust.earsPts")) + '</span></div>';
       h += gradBar(
-        ["#fde725", "#5ec962", "#21918c", "#3b528b", "#440154"],
+        ["#f2e6c9", "#c8d6a8", "#6da69e", "#387594", "#244775", "#162447"],
         ["30", "40", "50", "60 km"],
         t("crust.mohoDepth"),
         "CRUST1.0; SeisCRUST; EARS",
@@ -346,7 +352,7 @@
       );
     } else if (k === "crust:cov") {
       h += gradBar(
-        ["#0f766e", "#2dd4bf", "#fde68a", "#f59e0b", "#dc2626"],
+        ["#1f5c63", "#4c8f8c", "#a9c7be", "#e7d8b1", "#d4945a", "#a64538"],
         ["0", "100", "200", "350+ km"],
         t("crust.distToSeis"),
         "SeisCRUST; EARS",
@@ -355,8 +361,8 @@
       );
     } else if (k === "crust:sed") {
       h += gradBar(
-        ["#f5f0e1", "#e8cf96", "#d9954e", "#b8502c", "#6e1d1b"],
-        ["0", "5", "10", "15", "20 km"],
+        ["#f5f1e6", "#e5d2a4", "#cf9954", "#ab5b32", "#5c261c"],
+        ["0", "2", "5", "10", "20 km"],
         t("crust.sedThick"),
         "GST-1 (0.125 deg)",
         undefined,
@@ -364,7 +370,7 @@
       );
     } else if (k === "crust:vs") {
       h += gradBar(
-        ["#67001f", "#b2182b", "#ef3b2c", "#fc8d59", "#e7298a", "#984ea3", "#54278f", "#253494", "#081d58"],
+        ["#7f1d1d", "#b8432e", "#d98254", "#efe5cf", "#8cb3be", "#3e7196", "#1b365d"],
         ["3.0", "3.6", "4.2", "4.75 km/s"],
         t("crust.vsAtDepth", { d: vsDepth }),
         "CSEM Europe 2019 (west of 85E)",
@@ -574,7 +580,7 @@
   function popupHtml(lngLat) {
     if (!anyVisible() || !gridData) return "";
     var s = samplePoint(lngLat.lng, lngLat.lat, vsDepth);
-    if (!s) return "";
+    if (!s || !s.inKz) return "";
     var near = nearestSeismic(lngLat.lng, lngLat.lat);
     var maxDepth = Math.max(60, Math.ceil(s.moho / 5) * 5 + 5);
     var sedPct = Math.max(0, Math.min(100, (s.sed / maxDepth) * 100));
@@ -755,23 +761,28 @@
 
   function renderXsecPanel() {
     if (!xsecPanelEl || xsecVerts.length < 2 || !gridData) return;
-    var res = samplePolyline(xsecVerts, 120);
+    var res = samplePolyline(xsecVerts, 140);
     xsecSamples = res.samples;
     var total = res.total;
     var valid = xsecSamples.filter(function (x) { return x.s != null; });
     if (!valid.length) {
       xsecPanelEl.hidden = false;
       xsecPanelEl.querySelector(".crust-xsec-body").innerHTML = '<div class="crust-xsec-empty">' + esc(t("crust.xsecNoData")) + '</div>';
+      var legElEmpty = xsecPanelEl.querySelector(".crust-xsec-legend");
+      if (legElEmpty) legElEmpty.innerHTML = "";
       return;
     }
 
-    var W = 680, H = 190, padL = 42, padR = 16, padT = 14, padB = 26;
+    // Compute fault crossings BEFORE layout so top padding is exact
+    xsecFaultHits = crustFaultsOn && faultData ? faultCrossings(xsecVerts, total) : [];
+
+    var W = 680, H = 204, padL = 48, padR = 16, padT = 18, padB = 26;
     var pw = W - padL - padR, ph = H - padT - padB;
     var maxZ = 65;
     function xOf(d) { return padL + (d / total) * pw; }
     function yOf(z) { return padT + (Math.min(maxZ, Math.max(0, z)) / maxZ) * ph; }
 
-    // Build contiguous segments where sample is inside KZ
+    // Build contiguous segments where regional sample is valid
     var segs = [], cur = [];
     xsecSamples.forEach(function (pt) {
       if (pt.s) cur.push(pt);
@@ -780,62 +791,88 @@
     if (cur.length) segs.push(cur);
 
     var svgParts = [];
-    svgParts.push('<svg viewBox="0 0 ' + W + ' ' + H + '" class="crust-xsec-svg" preserveAspectRatio="none">');
-    // Depth grid lines
+    svgParts.push('<svg viewBox="0 0 ' + W + ' ' + H + '" class="crust-xsec-svg" role="img" aria-label="' + esc(t("crust.xsecTitle")) + '">');
+    // Plot background
+    svgParts.push('<rect x="' + padL + '" y="' + padT + '" width="' + pw + '" height="' + ph + '" fill="#fafaf9"/>');
+
+    // Geological layers
+    segs.forEach(function (seg) {
+      if (seg.length < 2) return;
+      var mTop = seg.map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(p.s.moho).toFixed(1); });
+      var mBot = seg.slice().reverse().map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(maxZ).toFixed(1); });
+      // Upper mantle (Moho to maxZ)
+      svgParts.push('<polygon points="' + mTop.concat(mBot).join(" ") + '" fill="#94a3b8" fill-opacity="0.42"/>');
+
+      // Crystalline crust (sediment base to Moho)
+      var cTop = seg.map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(p.s.sed).toFixed(1); });
+      var cBot = seg.slice().reverse().map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(p.s.moho).toFixed(1); });
+      svgParts.push('<polygon points="' + cTop.concat(cBot).join(" ") + '" fill="#cbd5e1" fill-opacity="0.62"/>');
+
+      // Sediments (0 to sed)
+      var sTop = seg.map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(0).toFixed(1); });
+      var sBot = seg.slice().reverse().map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(p.s.sed).toFixed(1); });
+      svgParts.push('<polygon points="' + sTop.concat(sBot).join(" ") + '" fill="#d49a5a" fill-opacity="0.86"/>');
+    });
+
+    // Subtle depth grid lines on top of fills for crisp readability
+    [10, 20, 30, 40, 50, 60].forEach(function (z) {
+      var y = yOf(z).toFixed(1);
+      svgParts.push('<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="#57534e" stroke-opacity="0.14" stroke-width="1"/>');
+    });
+
+    // Kazakhstan border crossings along profile (subtle marker only if line crosses border)
+    for (var bi = 1; bi < xsecSamples.length; bi++) {
+      var prev = xsecSamples[bi - 1], curr = xsecSamples[bi];
+      if (prev.s && curr.s && prev.s.inKz !== curr.s.inKz) {
+        var bx = xOf((prev.dist + curr.dist) * 0.5).toFixed(1);
+        svgParts.push('<line x1="' + bx + '" y1="' + padT + '" x2="' + bx + '" y2="' + (H - padB) + '" stroke="#78716c" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="2,3"/>');
+        svgParts.push('<text x="' + (Number(bx) + 3).toFixed(1) + '" y="' + (H - padB - 4) + '" font-size="8.5" fill="#57534e">' + esc(t("crust.kzBorder")) + '</text>');
+      }
+    }
+
+    // Horizon curves on top of gridlines
+    segs.forEach(function (seg) {
+      if (seg.length < 2) return;
+      var mTop = seg.map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(p.s.moho).toFixed(1); });
+      var cTop = seg.map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(p.s.sed).toFixed(1); });
+      var c1Pts = seg.map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(p.s.crust1).toFixed(1); }).join(" ");
+      svgParts.push('<polyline points="' + cTop.join(" ") + '" fill="none" stroke="#92400e" stroke-width="1.2"/>');
+      svgParts.push('<polyline points="' + c1Pts + '" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="4,3"/>');
+      svgParts.push('<polyline points="' + mTop.join(" ") + '" fill="none" stroke="#0f172a" stroke-width="2.2"/>');
+    });
+
+    // Plot frame border
+    svgParts.push('<rect x="' + padL + '" y="' + padT + '" width="' + pw + '" height="' + ph + '" fill="none" stroke="#d6d3d1" stroke-width="1"/>');
+
+    // Y-axis ticks & rotated label
     [0, 10, 20, 30, 40, 50, 60].forEach(function (z) {
       var y = yOf(z).toFixed(1);
-      svgParts.push('<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="#e7e5e4" stroke-width="1"/>');
-      svgParts.push('<text x="' + (padL - 5) + '" y="' + (Number(y) + 3.5) + '" text-anchor="end" font-size="9.5" fill="#78716c">' + z + '</text>');
+      svgParts.push('<line x1="' + (padL - 3) + '" y1="' + y + '" x2="' + padL + '" y2="' + y + '" stroke="#a8a29e" stroke-width="1"/>');
+      svgParts.push('<text x="' + (padL - 6) + '" y="' + (Number(y) + 3.2) + '" text-anchor="end" font-size="9.5" fill="#57534e">' + z + '</text>');
     });
-    // Distance ticks
+    svgParts.push('<text x="13" y="' + (padT + ph * 0.5).toFixed(1) + '" text-anchor="middle" font-size="9.5" font-weight="600" fill="#57534e" transform="rotate(-90 13 ' + (padT + ph * 0.5).toFixed(1) + ')">' + esc(t("crust.xsecDepthAxis")) + '</text>');
+
+    // X-axis distance ticks
     for (var ti = 0; ti <= 4; ti++) {
       var dk = (ti / 4) * total;
       var tx = xOf(dk).toFixed(1);
-      svgParts.push('<text x="' + tx + '" y="' + (H - 6) + '" text-anchor="' + (ti === 0 ? "start" : ti === 4 ? "end" : "middle") + '" font-size="9.5" fill="#78716c">' + Math.round(dk) + ' km</text>');
+      svgParts.push('<line x1="' + tx + '" y1="' + (H - padB) + '" x2="' + tx + '" y2="' + (H - padB + 3) + '" stroke="#a8a29e" stroke-width="1"/>');
+      svgParts.push('<text x="' + tx + '" y="' + (H - 8) + '" text-anchor="' + (ti === 0 ? "start" : ti === 4 ? "end" : "middle") + '" font-size="9.5" fill="#57534e">' + Math.round(dk) + ' km</text>');
     }
 
-    segs.forEach(function (seg) {
-      if (seg.length < 2) return;
-      // Mantle fill (Moho to maxZ)
-      var mTop = seg.map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(p.s.moho).toFixed(1); });
-      var mBot = seg.slice().reverse().map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(maxZ).toFixed(1); });
-      svgParts.push('<polygon points="' + mTop.concat(mBot).join(" ") + '" fill="#cbd5e1" fill-opacity="0.65"/>');
-
-      // Crystalline crust fill (sediment base to Moho)
-      var cTop = seg.map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(p.s.sed).toFixed(1); });
-      var cBot = seg.slice().reverse().map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(p.s.moho).toFixed(1); });
-      svgParts.push('<polygon points="' + cTop.concat(cBot).join(" ") + '" fill="#94a3b8" fill-opacity="0.55"/>');
-
-      // Sediment fill (0 to sed)
-      var sTop = seg.map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(0).toFixed(1); });
-      var sBot = seg.slice().reverse().map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(p.s.sed).toFixed(1); });
-      svgParts.push('<polygon points="' + sTop.concat(sBot).join(" ") + '" fill="#d9954e" fill-opacity="0.82"/>');
-
-      // CRUST1.0 dashed Moho
-      var c1Pts = seg.map(function (p) { return xOf(p.dist).toFixed(1) + "," + yOf(p.s.crust1).toFixed(1); }).join(" ");
-      svgParts.push('<polyline points="' + c1Pts + '" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="4,3"/>');
-
-      // Fused Moho solid line
-      svgParts.push('<polyline points="' + mTop.join(" ") + '" fill="none" stroke="#0f172a" stroke-width="2.2"/>');
-
-      // Basement top line
-      svgParts.push('<polyline points="' + cTop.join(" ") + '" fill="none" stroke="#9a3412" stroke-width="1.3"/>');
+    // Surface fault crossings: crisp pins at 0 km surface ONLY (never vertical lines through crust/Moho)
+    xsecFaultHits.forEach(function (fh) {
+      var fx = xOf(fh.dist).toFixed(1);
+      var col = fh.named ? NAMED_COLOR : "#1c1917";
+      svgParts.push('<line x1="' + fx + '" y1="' + padT + '" x2="' + fx + '" y2="' + (padT + 6) + '" stroke="' + col + '" stroke-width="' + (fh.named ? 1.5 : 1.1) + '"/>');
+      svgParts.push('<path d="M' + (Number(fx) - 4).toFixed(1) + ' ' + (padT - 8) + ' L' + (Number(fx) + 4).toFixed(1) + ' ' + (padT - 8) + ' L' + fx + ' ' + (padT - 1) + ' Z" fill="' + col + '"/>');
     });
 
     // Projected seismic points within 60 km
-    // Fault crossings (only while "Faults on crust" is on and the fault data is loaded)
-    xsecFaultHits = crustFaultsOn && faultData ? faultCrossings(xsecVerts, total) : [];
-    padT = xsecFaultHits.length ? 20 : 14; ph = H - padT - padB;
-    xsecFaultHits.forEach(function (fh) {
-      var fx = xOf(fh.dist).toFixed(1);
-      svgParts.push('<line x1="' + fx + '" y1="' + padT + '" x2="' + fx + '" y2="' + (H - padB) + '" stroke="' + (fh.named ? NAMED_COLOR : "#1c1917") + '" stroke-width="' + (fh.named ? 1.4 : 1) + '" stroke-dasharray="3,2.5" stroke-opacity="0.9"/>');
-      svgParts.push('<path d="M' + (Number(fx) - 3.5).toFixed(1) + ' ' + (padT - 6) + ' L' + (Number(fx) + 3.5).toFixed(1) + ' ' + (padT - 6) + ' L' + fx + ' ' + (padT - 0.5) + ' Z" fill="' + (fh.named ? NAMED_COLOR : "#1c1917") + '"/>');
-    });
-
     var proj = projectSeismicOnLine(xsecVerts, total);
     proj.forEach(function (pp) {
       var px = xOf(pp.dist).toFixed(1), py = yOf(pp.moho).toFixed(1);
-      svgParts.push('<circle cx="' + px + '" cy="' + py + '" r="3" fill="' + (pp.src === "EARS" ? "#dc2626" : "#111827") + '" stroke="#fff" stroke-width="0.9"/>');
+      svgParts.push('<circle cx="' + px + '" cy="' + py + '" r="3.2" fill="' + (pp.src === "EARS" ? "#dc2626" : "#111827") + '" stroke="#ffffff" stroke-width="1"/>');
     });
 
     // Hover crosshair line
@@ -844,8 +881,25 @@
 
     var body = xsecPanelEl.querySelector(".crust-xsec-body");
     body.innerHTML = svgParts.join("");
-    xsecPanelEl.querySelector(".crust-xsec-meta").textContent =
-      Math.round(total) + " km · " + t("crust.xsecLegend");
+    xsecPanelEl.querySelector(".crust-xsec-meta").textContent = Math.round(total) + " km";
+
+    // Compact inline legend for all plotted elements
+    var legEl = xsecPanelEl.querySelector(".crust-xsec-legend");
+    if (legEl) {
+      var lh =
+        '<span><i class="sw-box" style="background:#d49a5a"></i>' + esc(t("crust.xsecSedShort")) + '</span>' +
+        '<span><i class="sw-box" style="background:#cbd5e1"></i>' + esc(t("crust.xsecCrustShort")) + '</span>' +
+        '<span><i class="sw-box" style="background:#94a3b8"></i>' + esc(t("crust.xsecMantleShort")) + '</span>' +
+        '<span><i class="sw-ln" style="border-top:2px solid #0f172a"></i>' + esc(t("crust.xsecMohoShort")) + '</span>' +
+        '<span><i class="sw-ln" style="border-top:1.5px dashed #475569"></i>' + esc(t("crust.xsecC1Short")) + '</span>' +
+        '<span><i class="sw-dot" style="background:#111827"></i>SeisCRUST</span>' +
+        '<span><i class="sw-dot" style="background:#dc2626"></i>EARS</span>';
+      if (crustFaultsOn && faultData) {
+        lh += '<span><i class="sw-tri"></i>' + esc(t("crust.xsecFaultPin")) + '</span>';
+      }
+      legEl.innerHTML = lh;
+    }
+
     xsecPanelEl.querySelector(".crust-xsec-readout").textContent = t("crust.xsecHoverHint");
     renderXsecFaultList();
     xsecPanelEl.hidden = false;
@@ -867,7 +921,14 @@
       setHoverPt([pt.lon, pt.lat]);
       if (pt.s) {
         var vsTxt = pt.s.eastOfCsem ? "no CSEM (>85E)" : (pt.s.vs != null ? "Vs(" + pt.s.depth + "km) " + pt.s.vs.toFixed(2) + " km/s" : "");
-        readout.textContent = Math.round(pt.dist) + " km · Sed " + pt.s.sed.toFixed(1) + " km · Moho " + pt.s.moho.toFixed(1) + " km (CRUST1.0 " + pt.s.crust1.toFixed(1) + " km)" + (vsTxt ? " · " + vsTxt : "");
+        var nearFault = "";
+        for (var fi = 0; fi < xsecFaultHits.length; fi++) {
+          if (Math.abs(xsecFaultHits[fi].dist - pt.dist) <= 14) {
+            nearFault = " · " + (xsecFaultHits[fi].named ? xsecFaultHits[fi].name : t("crust.faultsMajorShort"));
+            break;
+          }
+        }
+        readout.textContent = Math.round(pt.dist) + " km · Sed " + pt.s.sed.toFixed(1) + " km · Moho " + pt.s.moho.toFixed(1) + " km (CRUST1.0 " + pt.s.crust1.toFixed(1) + " km)" + (vsTxt ? " · " + vsTxt : "") + nearFault;
       } else {
         readout.textContent = Math.round(pt.dist) + " km · " + t("crust.outsideKz");
       }
@@ -884,11 +945,25 @@
     if (!el) return;
     if (!crustFaultsOn || !faultData) { el.hidden = true; el.innerHTML = ""; return; }
     var h = '<span class="crust-xsec-faults-lbl">' + esc(t("crust.xsecFaults")) + '</span> ';
-    if (!xsecFaultHits.length) h += '<span class="crust-xsec-fault-none">' + esc(t("crust.xsecNoFaults")) + '</span>';
-    xsecFaultHits.forEach(function (fh) {
-      h += '<span class="crust-xsec-fault' + (fh.named ? " named" : "") + '"><i></i>' +
-        esc(fh.named ? fh.name : t("crust.faultsMajorShort")) + ' <small>' + Math.round(fh.dist) + ' km</small></span>';
-    });
+    if (!xsecFaultHits.length) {
+      h += '<span class="crust-xsec-fault-none">' + esc(t("crust.xsecNoFaults")) + '</span>';
+    } else {
+      // Group duplicate crossings of the same fault name while preserving first-seen order
+      var groups = [], byKey = {};
+      xsecFaultHits.forEach(function (fh) {
+        var label = fh.named ? fh.name : t("crust.faultsMajorShort");
+        var key = (fh.named ? "N:" : "M:") + label;
+        if (!byKey[key]) {
+          byKey[key] = { named: fh.named, label: label, dists: [] };
+          groups.push(byKey[key]);
+        }
+        byKey[key].dists.push(Math.round(fh.dist));
+      });
+      groups.forEach(function (g) {
+        h += '<span class="crust-xsec-fault' + (g.named ? " named" : "") + '"><i></i>' +
+          esc(g.label) + ' <small>(' + g.dists.join(", ") + ' km)</small></span>';
+      });
+    }
     el.innerHTML = h;
     el.hidden = false;
   }
@@ -971,6 +1046,7 @@
         '<button type="button" class="crust-xsec-close" aria-label="Close">×</button>' +
       '</div>' +
       '<div class="crust-xsec-body"></div>' +
+      '<div class="crust-xsec-legend"></div>' +
       '<div class="crust-xsec-faults" hidden></div>' +
       '<div class="crust-xsec-readout"></div>';
     host.appendChild(xsecPanelEl);
@@ -998,27 +1074,16 @@
   function injectExplainCss() {
     if (document.getElementById("crust-explain-css")) return;
     var css =
-      ".crust-info-row{display:flex;align-items:center;gap:2px}" +
-      ".crust-info-row>.map-btn{flex:1;min-width:0;width:auto}" +
-      ".crust-info-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin:0;padding:0;border:1px solid var(--line,#e7e5e4);border-radius:8px;background:#fff;color:var(--muted,#78716c);font:inherit;font-family:var(--serif,Georgia,serif);font-style:italic;font-weight:700;font-size:13px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}" +
-      ".crust-info-btn:hover{background:var(--soft,#f5f5f4);color:var(--text,#1c1917)}" +
-      ".crust-info-btn[aria-expanded=\"true\"]{background:var(--soft,#f5f5f4);color:var(--text,#1c1917);border-color:#a8a29e}" +
-      ".crust-info-btn:focus{outline:none}" +
-      ".crust-info-btn:focus-visible{outline:2px solid var(--text,#1c1917);outline-offset:1px}" +
-      ".crust-explain{margin:1px 2px 6px 9px;padding:2px 0 2px 9px;border-left:2px solid var(--line,#e7e5e4);color:#57534e;font-size:12px;line-height:1.4}" +
-      ".crust-explain[hidden]{display:none}" +
-      ".crust-tools{margin:6px 0 2px;padding-top:6px;border-top:1px solid var(--line,#e7e5e4)}" +
-      ".crust-tools-head{padding:0 9px 2px;font-size:11px;font-weight:700;letter-spacing:.02em;color:var(--muted,#78716c)}" +
-      ".crust-tool-name{flex:1;min-width:0;padding:5px 9px;font-size:13px;color:#44403c}" +
-      ".crust-lg-info{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin:4px 0 0 6px;padding:0;border:1px solid var(--line,#e7e5e4);border-radius:6px;background:#fff;color:var(--muted,#78716c);font:inherit;font-family:var(--serif,Georgia,serif);font-style:italic;font-weight:700;font-size:11px;line-height:1;vertical-align:middle;cursor:pointer;-webkit-tap-highlight-color:transparent}" +
-      ".crust-lg-info[aria-expanded=\"true\"]{background:var(--soft,#f5f5f4);color:var(--text,#1c1917);border-color:#a8a29e}" +
-      ".crust-lg-info:focus{outline:none}.crust-lg-info:focus-visible{outline:2px solid var(--text,#1c1917);outline-offset:1px}" +
-      ".crust-lg-explain{display:flex;align-items:flex-start}" +
+      ".crust-lg-info{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin:2px 0 0 6px;padding:0;border:1px solid #d6d3d1;border-radius:999px;background:#fff;color:#78716c;font:inherit;line-height:1;vertical-align:middle;cursor:pointer;flex:0 0 auto;transition:background .12s,color .12s,border-color .12s;-webkit-tap-highlight-color:transparent}" +
+      ".crust-lg-info:hover{background:#f5f5f4;color:#1c1917;border-color:#a8a29e}" +
+      ".crust-lg-info[aria-expanded=\"true\"]{background:#1c1917;color:#fff;border-color:#1c1917}" +
+      ".crust-lg-info:focus{outline:none}.crust-lg-info:focus-visible{outline:2px solid #1c1917;outline-offset:1px}" +
+      ".crust-lg-explain{display:flex;align-items:flex-start;gap:4px}" +
       ".crust-lg-explain .crust-lg-cite{flex:1;min-width:0}" +
-      ".crust-lg-note{margin:4px 0 2px;color:#57534e;font-size:11px;line-height:1.4}" +
+      ".crust-lg-note{margin:4px 0 2px;padding:4px 8px;border-left:2px solid #d6d3d1;color:#57534e;font-size:11px;line-height:1.45;background:#f5f5f4;border-radius:0 6px 6px 0}" +
       ".crust-lg-note[hidden]{display:none}" +
-      ".crust-xsec-info{margin-left:auto}" +
-      ".crust-xsec-note{margin:0 0 6px;padding:2px 0 2px 9px;border-left:2px solid var(--line,#e7e5e4);color:#57534e;font-size:11.5px;line-height:1.4}" +
+      ".crust-xsec-info{margin:0 0 0 auto}" +
+      ".crust-xsec-note{margin:0 0 6px;padding:5px 9px;border-left:2px solid #d6d3d1;color:#57534e;font-size:11.5px;line-height:1.45;background:#f5f5f4;border-radius:0 6px 6px 0}" +
       ".crust-xsec-note[hidden]{display:none}";
     var st = document.createElement("style");
     st.id = "crust-explain-css";
@@ -1029,7 +1094,7 @@
   function infoButtonHtml(cls, key, labelKey, targetId) {
     var open = !!explainOpen[key];
     var label = t(labelKey) + ": " + t(key === "crust.aboutTap" ? "crust.tapName" : key === "crust.aboutXsec" ? "crust.xsecBtn" : labelForExplain(key));
-    return '<button type="button" class="' + cls + '" data-crust-explain="' + key + '" aria-expanded="' + open + '" aria-controls="' + targetId + '" aria-label="' + esc(label) + '" title="' + esc(t(labelKey)) + '">i</button>';
+    return '<button type="button" class="' + cls + '" data-crust-explain="' + key + '" aria-expanded="' + open + '" aria-controls="' + targetId + '" aria-label="' + esc(label) + '" title="' + esc(t(labelKey)) + '"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="4.4" r="1.15" fill="currentColor"/><path d="M8 7.2v4.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>';
   }
   function labelForExplain(key) {
     for (var k in EXPLAIN_LAYER) if (EXPLAIN_LAYER[k].key === key) return t(TITLE_KEY[k]);
@@ -1121,7 +1186,7 @@
     var close = head && head.querySelector(".crust-xsec-close");
     if (!head || !close) return;
     var tmp = document.createElement("span");
-    tmp.innerHTML = infoButtonHtml("crust-info-btn crust-xsec-info", "crust.aboutXsec", "crust.aboutTool", "crust-xsec-note");
+    tmp.innerHTML = infoButtonHtml("crust-lg-info crust-xsec-info", "crust.aboutXsec", "crust.aboutTool", "crust-xsec-note");
     head.insertBefore(tmp.firstChild, close);
     var note = document.createElement("div");
     note.className = "crust-xsec-note";
@@ -1172,7 +1237,6 @@
     hooks = h || {};
     buildUi();
     injectExplainCss();
-    buildListInfo();
     decorateXsec();
     document.addEventListener("click", onExplainClick);
     syncBar();
