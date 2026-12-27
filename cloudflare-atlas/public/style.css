@@ -865,6 +865,7 @@ body.sketch-panning #mapview .maplibregl-canvas,body.nav-panning #mapview .mapli
 /* Room above the zoom buttons for the 3D tilt and rotate group, so the legend does not sit on it */
 /* In 3D the tilt and rotate buttons sit above the attribution button, so the legend needs more room */
 body.mode-3d{--map-tools-reserve:calc(196px + env(safe-area-inset-bottom, 0px) + 4 * 40px + 3 * 6px)}
+body.sketch-on{--map-tools-reserve:calc(120px + env(safe-area-inset-bottom, 0px) + 4 * 40px + 3 * 6px)}
 
 /* Bottom-left column: 3D tilt and rotate, zoom, location, 3D globe, Top view, north arrow */
 .north-tools .zoom-group{float:none;margin:0;width:40px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
@@ -923,7 +924,7 @@ body.mode-3d{--map-tools-reserve:calc(196px + env(safe-area-inset-bottom, 0px) +
   gap: 8px;
   max-width: min(360px, calc(100vw - 24px));
 }
-.crust-bar[hidden] { display: none !important; }
+.crust-bar[hidden], body.profile-on .crust-bar { display: none !important; }
 .crust-depth-wrap { min-width: 240px; }
 .crust-depth-wrap[hidden] { display: none !important; }
 .crust-depth-head {
@@ -1031,6 +1032,21 @@ body.mode-3d{--map-tools-reserve:calc(196px + env(safe-area-inset-bottom, 0px) +
   font: 12px/1.35 Inter, system-ui, sans-serif;
 }
 .crust-xsec-panel[hidden] { display: none !important; }
+@media (min-width: 701px) {
+  body:not(.panel-closed) .crust-xsec-panel {
+    left: calc(50% + 96px);
+    width: min(600px, calc(100vw - 540px));
+  }
+}
+@media (min-width: 701px) and (max-width: 1120px) {
+  body:not(.panel-closed) .crust-xsec-panel {
+    left: 324px;
+    right: 64px;
+    bottom: 84px;
+    transform: none;
+    width: auto;
+  }
+}
 .crust-xsec-head {
   display: flex;
   align-items: center;
@@ -1166,7 +1182,7 @@ body.mode-3d{--map-tools-reserve:calc(196px + env(safe-area-inset-bottom, 0px) +
     left: 64px;
     right: 10px;
     width: auto;
-    bottom: calc(var(--maps-sheet-h, 46%) + 8px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--maps-sheet-h, 46%) + 42px + env(safe-area-inset-bottom, 0px));
   }
   /* ...unless the legend is open, which fills that space: hide it while the sheet is open */
   body:not(.panel-closed):has(.legend:not(.min):not([hidden])) .crust-bar { display: none !important; }
@@ -1194,6 +1210,13 @@ body.mode-3d{--map-tools-reserve:calc(196px + env(safe-area-inset-bottom, 0px) +
 }
 /* Short phones: keep the section result above the scale bar when the Maps sheet is open */
 @media (max-width: 700px) and (max-height: 700px) {
+  :root { --maps-sheet-h: 42%; }
+  .north-tools { gap: 4px; }
+  .north-tools .zoom-group { width: 36px; }
+  .north-tools .zoom-group button { width: 34px; height: 28px; }
+  .north-tools .topview-btn,
+  .north-tools .measure-btn { width: 36px; height: 34px; }
+  .north, .north-wrap, .north-svg { width: 42px; height: 42px; }
   .crust-xsec-svg { height: 108px; }
 }
 

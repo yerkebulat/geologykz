@@ -3013,6 +3013,7 @@
         if (window.atlasSketch && window.atlasSketch.active && window.atlasSketch.active()) window.atlasSketch.setOn(false);
         if (window.atlasMeasure && window.atlasMeasure.active && window.atlasMeasure.active()) window.atlasMeasure.setOn(false);
         if (window.atlasCompare && window.atlasCompare.active && window.atlasCompare.active()) window.atlasCompare.setOn(false);
+        if (window.atlasCrust && window.atlasCrust.stopXsec) window.atlasCrust.stopXsec(true);
         paint();
         showHint();
       } else {

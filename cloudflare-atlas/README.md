@@ -2,17 +2,17 @@
 
 One app, two Workers, same code:
 
-- `kzgeology-public` — public site, no login, no paleogeographic / palinspastic reconstruction maps
-- `kzgeology-atlas-app` — same app behind the existing password cookie, including those paleo maps
+- `kzgeology-public`: public site, no login, no paleogeographic / palinspastic reconstruction maps
+- `kzgeology-atlas-app`: same app behind the existing password cookie, including those paleo maps
 
 Processed map layers and 1:200,000 PMTiles live in the private R2 bucket `kzgeology-atlas-tiles`. They are not in this repository. Raw TIFF, KMZ and PDF originals are not served.
 
 R2 key prefixes:
 
-- `public/` — public `maps.json` and non-paleo layers
-- `paleo/` — atlas-only paleo layers
-- `atlas/maps.json` — full atlas catalog
-- `200k/` — PMTiles
+- `public/`: public `maps.json` and non-paleo layers
+- `paleo/`: atlas-only paleo layers
+- `atlas/maps.json`: full atlas catalog
+- `200k/`: PMTiles
 
 The `public/` folder in this repo is the site shell only (HTML, CSS, JS, fonts). A CI deploy from git does not need any local data files.
 

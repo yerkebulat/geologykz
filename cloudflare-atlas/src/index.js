@@ -780,7 +780,7 @@ const app = {
         headers: {
           ...SECURITY,
           ...NOINDEX,
-          Location: next === "/account" ? next : "/account",
+          Location: (next && /^\/(?!\/)[^\s\r\n\0]*$/.test(next)) ? next : "/account",
           "Cache-Control": "no-store",
           "Set-Cookie": `${SESSION_COOKIE}=${res.token}; Path=/; Max-Age=${SESSION_MAX_AGE}; HttpOnly; Secure; SameSite=Lax`,
         },
@@ -967,10 +967,6 @@ const app = {
         if (accept0.includes("text/html") || path === "/" || path.endsWith(".html")) {
           return new Response(null, { status: 303, headers: { ...SECURITY, ...NOINDEX, Location: "/login", "Cache-Control": "no-store" } });
         }
-      }
-      const accept = request.headers.get("accept") || "";
-      if (request.method === "GET" && (accept.includes("text/html") || path === "/" || path.endsWith(".html"))) {
-        return loginPage("");
       }
       return deny(401, "Unauthorized");
     }

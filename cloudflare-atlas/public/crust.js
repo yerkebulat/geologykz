@@ -595,7 +595,7 @@
          '<span class="crust-seg-cr" style="width:' + crustPct.toFixed(1) + '%"></span>' +
          '<span class="crust-seg-mn" style="width:' + mantlePct.toFixed(1) + '%"></span>' +
          '</div>';
-    h += '<div class="crust-col-scale"><span>0 km</span><span>' + esc(t("crust.sedLabel")) + '</span><span>Moho ' + s.moho.toFixed(1) + ' km</span><span>' + maxDepth + ' km</span></div>';
+    h += '<div class="crust-col-scale"><span>0 ' + esc(t("unit.km")) + '</span><span>' + esc(t("crust.sedLabel")) + '</span><span>' + esc(t("crust.mohoShort")) + ' ' + s.moho.toFixed(1) + ' ' + esc(t("unit.km")) + '</span><span>' + maxDepth + ' ' + esc(t("unit.km")) + '</span></div>';
 
     h += '<div class="pp-kv"><span>' + esc(t("crust.sedRow")) + '</span><b>' + s.sed.toFixed(1) + ' km <small>(GST-1)</small></b></div>';
     h += '<div class="pp-kv"><span>' + esc(t("crust.mohoRow")) + '</span><b>' + s.moho.toFixed(1) + ' km <small>(CRUST1.0 + SeisCRUST/EARS)</small></b></div>';
@@ -681,6 +681,7 @@
   }
 
   function startXsec() {
+    if (window.atlasProfile && window.atlasProfile.setOn) window.atlasProfile.setOn(false);
     ensureGrid();
     ensurePts();
     xsecMode = true;
@@ -920,7 +921,8 @@
       cursorLine.style.display = "";
       setHoverPt([pt.lon, pt.lat]);
       if (pt.s) {
-        var vsTxt = pt.s.eastOfCsem ? "no CSEM (>85E)" : (pt.s.vs != null ? "Vs(" + pt.s.depth + "km) " + pt.s.vs.toFixed(2) + " km/s" : "");
+        var kmU = t("unit.km");
+        var vsTxt = pt.s.eastOfCsem ? t("crust.noCsemShort") : (pt.s.vs != null ? "Vs(" + pt.s.depth + " " + kmU + ") " + pt.s.vs.toFixed(2) + " " + kmU + "/s" : "");
         var nearFault = "";
         for (var fi = 0; fi < xsecFaultHits.length; fi++) {
           if (Math.abs(xsecFaultHits[fi].dist - pt.dist) <= 14) {
@@ -928,7 +930,7 @@
             break;
           }
         }
-        readout.textContent = Math.round(pt.dist) + " km · Sed " + pt.s.sed.toFixed(1) + " km · Moho " + pt.s.moho.toFixed(1) + " km (CRUST1.0 " + pt.s.crust1.toFixed(1) + " km)" + (vsTxt ? " · " + vsTxt : "") + nearFault;
+        readout.textContent = Math.round(pt.dist) + " " + kmU + " · " + t("crust.sedShort") + " " + pt.s.sed.toFixed(1) + " " + kmU + " · " + t("crust.mohoShort") + " " + pt.s.moho.toFixed(1) + " " + kmU + " (CRUST1.0 " + pt.s.crust1.toFixed(1) + " " + kmU + ")" + (vsTxt ? " · " + vsTxt : "") + nearFault;
       } else {
         readout.textContent = Math.round(pt.dist) + " km · " + t("crust.outsideKz");
       }
@@ -1206,7 +1208,7 @@
           '<span class="crust-depth-lbl" data-crust-i18n="crust.depthLabel">' + esc(t("crust.depthLabel")) + '</span>' +
           '<strong class="crust-depth-val" id="crust-depth-val">' + vsDepth + ' ' + esc(t("unit.km")) + '</strong>' +
         '</div>' +
-        '<input type="range" id="crust-depth-inp" class="crust-depth-inp" min="0" max="80" step="10" value="' + vsDepth + '" aria-label="Depth (km)">' +
+        '<input type="range" id="crust-depth-inp" class="crust-depth-inp" min="0" max="80" step="10" value="' + vsDepth + '" aria-label="' + esc(t("crust.depthAria")) + '">' +
         '<div class="crust-depth-ticks"><span>0</span><span>20</span><span>40</span><span>60</span><span>80 km</span></div>' +
         '<div class="crust-depth-note" data-crust-i18n="crust.csemNote">' + esc(t("crust.csemNote")) + '</div>' +
       '</div>' +
@@ -1382,43 +1384,6 @@
     });
   }
 
-  function buildListInfo() {
-    var last = null;
-    KEYS.forEach(function (k) {
-      var info = EXPLAIN_LAYER[k];
-      var btn = document.getElementById(info.btn);
-      if (!btn || btn.parentNode.classList.contains("crust-info-row")) return;
-      var block = btn.closest(".layer-block") || btn.parentNode;
-      var row = document.createElement("div");
-      row.className = "crust-info-row";
-      btn.parentNode.insertBefore(row, btn);
-      row.appendChild(btn);
-      var id = "crust-note-" + SHORT[k];
-      row.insertAdjacentHTML("beforeend", infoButtonHtml("crust-info-btn", info.key, "crust.aboutLayer", id));
-      var note = document.createElement("div");
-      note.className = "crust-explain";
-      note.id = id;
-      note.setAttribute("data-crust-explain-body", info.key);
-      note.hidden = !explainOpen[info.key];
-      note.textContent = t(info.key);
-      block.appendChild(note);
-      last = block;
-    });
-    if (last && !document.getElementById("crust-tools-info")) {
-      var tools = document.createElement("div");
-      tools.id = "crust-tools-info";
-      tools.className = "layer-block crust-tools";
-      var h = '<div class="crust-tools-head" data-crust-explain-label="crust.toolsLabel">' + esc(t("crust.toolsLabel")) + '</div>';
-      [["crust.aboutTap", "crust.tapName", "tap"], ["crust.aboutXsec", "crust.xsecBtn", "xsec"]].forEach(function (it) {
-        h += '<div class="crust-info-row"><span class="crust-tool-name" data-crust-explain-label="' + it[1] + '">' + esc(t(it[1])) + '</span>' +
-          infoButtonHtml("crust-info-btn", it[0], "crust.aboutTool", "crust-note-" + it[2]) + '</div>' +
-          '<div class="crust-explain" id="crust-note-' + it[2] + '" data-crust-explain-body="' + it[0] + '" hidden>' + esc(t(it[0])) + '</div>';
-      });
-      tools.innerHTML = h;
-      last.parentNode.insertBefore(tools, last.nextSibling);
-    }
-  }
-
   function decorateXsec() {
     if (!xsecPanelEl || xsecPanelEl.querySelector(".crust-xsec-info")) return;
     var head = xsecPanelEl.querySelector(".crust-xsec-head");
@@ -1470,6 +1435,7 @@
       if (dl) { dl.title = t("profile.download"); dl.setAttribute("aria-label", t("profile.download")); }
     }
     if (depthValEl) depthValEl.textContent = vsDepth + " " + t("unit.km");
+    if (depthInp) depthInp.setAttribute("aria-label", t("crust.depthAria"));
     if (xsecPanelEl && !xsecPanelEl.hidden && xsecVerts.length >= 2 && gridData) renderXsecPanel();
     else renderXsecFaultList();
   }
@@ -1505,6 +1471,7 @@
     onMapClick: onMapClick,
     onMapDblClick: onMapDblClick,
     isDrawing: function () { return xsecMode; },
+    stopXsec: stopXsec,
     refreshI18n: refreshI18n,
     setFaultsOn: setCrustFaults,
     faultsOn: function () { return crustFaultsOn; },
