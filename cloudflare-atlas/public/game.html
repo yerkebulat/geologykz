@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-i18n-title="hub.title">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -13,27 +13,36 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="game.css?v=p5">
+<link rel="stylesheet" href="/fonts/fonts.css?v=1">
+<link rel="stylesheet" href="game.css?v=p6">
 </head>
 <body>
   <header class="bar">
-    <h1>Play</h1>
-    <a class="back" href="/" id="back">Back to atlas</a>
+    <h1 data-i18n="hub.h1">Play</h1>
+    <div class="bar-right">
+      <div class="game-lang" role="group" aria-label="Language">
+        <button type="button" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="kk" aria-pressed="false">ҚАЗ</button>
+        <button type="button" data-lang="ru" aria-pressed="false">РУ</button>
+      </div>
+      <a class="back" href="/" id="back" data-i18n="hub.back">Back to atlas</a>
+    </div>
   </header>
   <main class="stage" id="stage">
     <div class="picks">
       <a class="pick" href="/strata" id="pick-strata">
         <canvas width="96" height="64" id="prev-strata" aria-hidden="true"></canvas>
-        <span class="name">Strata</span>
-        <span class="tag">Stack the rocks</span>
+        <span class="name" data-i18n="hub.strataName">Strata</span>
+        <span class="tag" data-i18n="hub.strataTag">Stack the rocks</span>
       </a>
       <a class="pick" href="/driller" id="pick-driller">
         <canvas width="96" height="64" id="prev-driller" aria-hidden="true"></canvas>
-        <span class="name">Core Driller</span>
-        <span class="tag">Dig the strata</span>
+        <span class="name" data-i18n="hub.drillerName">Core Driller</span>
+        <span class="tag" data-i18n="hub.drillerTag">Dig the strata</span>
       </a>
     </div>
   </main>
+  <script src="game-i18n.js?v=1"></script>
   <script src="game.js?v=p5"></script>
 </body>
 </html>

@@ -751,12 +751,37 @@
     return s;
   }
 
+  var GEO1967_TR = null;
+  var geo1967Loading = false;
+
+  function ensureGeo1967(lang) {
+    if (lang !== 'kk' && lang !== 'ru') return;
+    if (GEO1967_TR || geo1967Loading || typeof fetch !== 'function') return;
+    geo1967Loading = true;
+    fetch('/geo1967-i18n.json?v=1')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        geo1967Loading = false;
+        if (!d) return;
+        GEO1967_TR = d;
+        if (current === 'kk' || current === 'ru') {
+          listeners.forEach(function (fn) { try { fn(current); } catch (e) {} });
+        }
+      })
+      .catch(function () { geo1967Loading = false; });
+  }
+
   function pickLegend(entry) {
     if (!entry) return '';
     if (current !== 'en' && entry['l_' + current]) return cleanLegendLabel(entry['l_' + current]);
     var raw = entry.l || entry.label || '';
     if (current !== 'en' && LEG_TR[raw] && LEG_TR[raw][current]) return LEG_TR[raw][current];
-    return cleanLegendLabel(raw);
+    var cleaned = cleanLegendLabel(raw);
+    if (current !== 'en') {
+      if (GEO1967_TR && GEO1967_TR[cleaned] && GEO1967_TR[cleaned][current]) return GEO1967_TR[cleaned][current];
+      ensureGeo1967(current);
+    }
+    return cleaned;
   }
 
   function apply(root) {
@@ -826,6 +851,7 @@
     syncSwitch();
     var north = document.querySelector('#map-north text');
     if (north) north.textContent = t('dir.N');
+    ensureGeo1967(lang);
     listeners.forEach(function (fn) { try { fn(lang); } catch (e) {} });
   }
 
@@ -912,6 +938,7 @@
   current = found.lang;
   try { if (found.persist) localStorage.setItem(STORAGE, current); } catch (e) {}
   document.documentElement.lang = current === 'kk' ? 'kk' : current;
+  ensureGeo1967(current);
   if (found.url) writeParam(current);
 
   if (document.readyState === 'loading') {

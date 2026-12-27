@@ -6,7 +6,7 @@
     const raw = (location.hash || '').replace(/^#/, '');
     if (!raw) return null;
     const s = new URLSearchParams(raw);
-    const out = { view: null, ov: null, mains: null, special: null, bm: null, sat: null, grid: s.get('g') === '1', obs: null };
+    const out = { view: null, ov: null, mains: null, special: null, bm: null, sat: null, grid: s.get('g') === '1', obs: null, cd: null, cf: s.get('cf') === '1', cx: null };
     if (s.has('obs')) out.obs = s.get('obs') || '';
     const mv = s.get('map');
     if (mv) {
@@ -20,6 +20,17 @@
     if (s.has('l')) out.special = (s.get('l') || '').split(',').filter(Boolean);
     if (s.get('bm') === 'sat' || s.get('bm') === 'map') out.bm = s.get('bm');
     if (s.get('sat')) out.sat = s.get('sat');
+    if (s.has('cd')) {
+      const d = Number(s.get('cd'));
+      if (isFinite(d) && d >= 0 && d <= 80) out.cd = Math.round(d / 10) * 10;
+    }
+    if (s.has('cx')) {
+      const pts = (s.get('cx') || '').split(';').map(pair => {
+        const ab = pair.split(',').map(Number);
+        return (ab.length === 2 && isFinite(ab[0]) && isFinite(ab[1])) ? [ab[1], ab[0]] : null;
+      }).filter(Boolean);
+      if (pts.length >= 2) out.cx = pts;
+    }
     return out;
   })();
   const ICON = {
@@ -905,7 +916,7 @@
       h += kv(t('kv.commodity'), d.commodity) + kv(t('kv.type'), d.type) + kv(t('kv.size'), d.size);
     } else if (ov) {
       h += `<div class="pp-theme">${esc(pickName(ov, 'title'))}</div>`;
-      if (p.l) h += `<div class="pp-l">${esc(p.l)}</div>`;
+      if (p.l) h += `<div class="pp-l">${esc(pickLeg({ l: p.l }))}</div>`;
       if (p.n) h += `<div class="pp-l">${esc(pickName(p, 'n') || p.n)}</div>`;
     } else if (m && p.s23) {
       h += `<div class="pp-theme">Safonova et al. 2023</div>`;
@@ -2896,6 +2907,13 @@
     if (basemap === 'sat') { p.set('bm', 'sat'); p.set('sat', satKind); }
     const obsId = (window.atlasObs && window.atlasObs.currentId) ? window.atlasObs.currentId() : '';
     if (obsId) p.set('obs', obsId);
+    if (window.atlasCrust) {
+      const cVerts = window.atlasCrust.getXsecVerts ? window.atlasCrust.getXsecVerts() : [];
+      const cAny = window.atlasCrust.activeShorts().length > 0 || cVerts.length >= 2;
+      if (window.atlasCrust.isOn('crust:vs')) p.set('cd', String(window.atlasCrust.getDepth()));
+      if (cAny && window.atlasCrust.faultsOn && window.atlasCrust.faultsOn()) p.set('cf', '1');
+      if (cVerts.length >= 2) p.set('cx', cVerts.map(v => v[1].toFixed(4) + ',' + v[0].toFixed(4)).join(';'));
+    }
     return p;
   }
   function writeHash() {
@@ -3158,7 +3176,7 @@
       return { start, end };
     }
     function geoUnitLabel(s) {
-      return (s && s.unit) ? String(s.unit) : '';
+      return (s && s.unit) ? pickLeg({ l: String(s.unit) }) : '';
     }
     function geoBoxesOf(fc) {
       const out = [];
@@ -4232,7 +4250,7 @@
           if (k.startsWith('ov:')) {
             const m = ovs[k.slice(3)];
             if (!m) continue;
-            return (pickName(m, 'title') + (p.l ? ' \u00B7 ' + p.l : '')).slice(0, 120);
+            return (pickName(m, 'title') + (p.l ? ' \u00B7 ' + pickLeg({ l: p.l }) : '')).slice(0, 120);
           }
           if (k.startsWith('m:')) {
             const m = all[k.slice(2)];
@@ -4770,7 +4788,49 @@
   initActiveUi();
   initScaleChrome();
   initMeasure();
-  window.atlasInitSketch({ map, t, $, phone, placeToolBtn, orderLayers, closeFeaturePopup, clearSel });
+  (function initSketchLazy() {
+    const deps = { map, t, $, phone, placeToolBtn, orderLayers, closeFeaturePopup, clearSel };
+    if (window.atlasInitSketch) { window.atlasInitSketch(deps); return; }
+    let loading = null;
+    function loadSketch() {
+      if (window.atlasSketch) return Promise.resolve(window.atlasSketch);
+      if (loading) return loading;
+      loading = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = '/sketch.js?v=13';
+        s.async = true;
+        s.onload = () => {
+          if (window.atlasInitSketch && !window.atlasSketch) window.atlasInitSketch(deps);
+          resolve(window.atlasSketch);
+        };
+        s.onerror = () => { loading = null; reject(new Error('sketch load failed')); };
+        document.head.appendChild(s);
+      });
+      return loading;
+    }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'sketch-btn';
+    btn.className = 'measure-btn';
+    btn.setAttribute('aria-pressed', 'false');
+    btn.setAttribute('aria-label', t('tool.sketch'));
+    btn.title = t('tool.sketch');
+    btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 20.2 5.1 16 16.6 4.5a2 2 0 0 1 2.8 0l.1.1a2 2 0 0 1 0 2.8L8 19.1 3.8 20.4 4 20.2zm10.1-13.4 2.9 2.9"/></svg>';
+    placeToolBtn(btn);
+    function onFirstClick(e) {
+      if (window.atlasSketch) return;
+      e.stopImmediatePropagation();
+      btn.removeEventListener('click', onFirstClick);
+      loadSketch().then(sk => { if (sk && sk.setOn) sk.setOn(true); }).catch(() => {});
+    }
+    btn.addEventListener('click', onFirstClick);
+    try {
+      const saved = localStorage.getItem('atlas-sketch-v2') || localStorage.getItem('atlas-sketch-v1');
+      if (saved && saved.length > 20) {
+        map.once('idle', () => { loadSketch().catch(() => {}); });
+      }
+    } catch (e) {}
+  })();
   initGlobeMode();
   if (window.atlasAr && window.atlasAr.init) window.atlasAr.init({ map, t, $, isBasemapLayer, closeFeaturePopup, clearSel, setPanel, setLegend,
       // Temporary overlay for the camera view: not saved, and removed again on exit.
@@ -4926,12 +4986,16 @@
         applyKeyVis: applyKeyVis,
         order: orderLayers,
         renderLegend: renderLegend,
-        sync: () => { syncList(); renderLegend(); }
+        sync: () => { syncList(); renderLegend(); queueHash(); },
+        onStateChange: queueHash
       });
       map.on('dblclick', e => { if (window.atlasCrust && window.atlasCrust.onMapDblClick) window.atlasCrust.onMapDblClick(e); });
       map.on('style.load', () => { if (window.atlasCrust) window.atlasCrust.readdAll(); });
       const spInit = (HASH && HASH.special) ? HASH.special : (SAVED_VIEW && Array.isArray(SAVED_VIEW.special) ? SAVED_VIEW.special : null);
+      if (HASH && HASH.cd != null && window.atlasCrust.setDepth) window.atlasCrust.setDepth(HASH.cd);
       if (spInit) window.atlasCrust.applyShorts(spInit);
+      if (HASH && HASH.cf && window.atlasCrust.setFaultsOn) window.atlasCrust.setFaultsOn(true);
+      if (HASH && HASH.cx && window.atlasCrust.restoreXsec) window.atlasCrust.restoreXsec(HASH.cx);
     }
     if (fig1bOn) setFig1b(true);
     if (itmOn) setItm(true);

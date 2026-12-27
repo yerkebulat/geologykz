@@ -29,7 +29,18 @@
         return r.json();
       });
     }
-    loading = Promise.all([get(DOC_URL), get(DICT_URL)]).then(function (res) {
+    function loadVsegei() {
+      if (window.VsegeiDecoder) return Promise.resolve();
+      return new Promise(function (resolve) {
+        var s = document.createElement('script');
+        s.src = '/vsegei_decode.js?v=1';
+        s.async = true;
+        s.onload = resolve;
+        s.onerror = resolve;
+        document.head.appendChild(s);
+      });
+    }
+    loading = Promise.all([get(DOC_URL), get(DICT_URL), loadVsegei()]).then(function (res) {
       doc = res[0];
       if (window.VsegeiDecoder) {
         try { decoder = window.VsegeiDecoder.createDecoder(res[1]); } catch (e) { decoder = null; }

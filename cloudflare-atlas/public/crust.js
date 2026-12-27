@@ -172,10 +172,10 @@
   }
 
   function imageUrlFor(k) {
-    if (k === "crust:moho") return "/crust/moho-fused.png?v=2";
-    if (k === "crust:cov")  return "/crust/moho-coverage.png?v=2";
-    if (k === "crust:sed")  return "/crust/sediment-gst1.png?v=2";
-    if (k === "crust:vs")   return "/crust/csem-vs-" + vsDepth + ".png?v=3";
+    if (k === "crust:moho") return "/crust/moho-fused.webp?v=5";
+    if (k === "crust:cov")  return "/crust/moho-coverage.webp?v=5";
+    if (k === "crust:sed")  return "/crust/sediment-gst1.webp?v=5";
+    if (k === "crust:vs")   return "/crust/csem-vs-" + vsDepth + ".webp?v=5";
     return "";
   }
 
@@ -269,6 +269,7 @@
       }
     }
     if (hooks && hooks.renderLegend) hooks.renderLegend();
+    if (hooks && hooks.onStateChange) hooks.onStateChange();
   }
 
   function syncBar() {
@@ -512,6 +513,7 @@
     }
     if (hooks && hooks.renderLegend) hooks.renderLegend();
     if (xsecPanelEl && !xsecPanelEl.hidden && xsecVerts.length >= 2 && gridData) renderXsecPanel();
+    if (hooks && hooks.onStateChange) hooks.onStateChange();
   }
 
   // Crossings of the profile with major and named faults.
@@ -705,6 +707,7 @@
       }
       setHoverPt(null);
       if (xsecPanelEl) xsecPanelEl.hidden = true;
+      if (hooks && hooks.onStateChange) hooks.onStateChange();
     }
     syncBar();
   }
@@ -1175,7 +1178,32 @@
     xsecMode = false;
     if (map && map.getCanvas) map.getCanvas().style.cursor = "";
     syncBar();
-    Promise.all([ensureGrid(), crustFaultsOn ? ensureFaultData() : null]).then(function () { renderXsecPanel(); });
+    if (hooks && hooks.onStateChange) hooks.onStateChange();
+    ensureGrid().then(function () {
+      renderXsecPanel();
+      if (crustFaultsOn) ensureFaultData().then(function () { if (xsecPanelEl && !xsecPanelEl.hidden && xsecVerts.length >= 2) renderXsecPanel(); });
+    });
+  }
+
+  function restoreXsec(verts) {
+    if (!Array.isArray(verts) || verts.length < 2) return;
+    var clean = [];
+    for (var i = 0; i < verts.length; i++) {
+      var c = verts[i];
+      if (Array.isArray(c) && c.length >= 2 && isFinite(c[0]) && isFinite(c[1])) {
+        clean.push([Number(c[0]), Number(c[1])]);
+      }
+    }
+    if (clean.length < 2) return;
+    xsecMode = false;
+    xsecVerts = clean;
+    updateXsecGeo();
+    syncBar();
+    if (hooks && hooks.onStateChange) hooks.onStateChange();
+    ensureGrid().then(function () {
+      renderXsecPanel();
+      if (crustFaultsOn) ensureFaultData().then(function () { if (xsecPanelEl && !xsecPanelEl.hidden && xsecVerts.length >= 2) renderXsecPanel(); });
+    });
   }
 
   function onMapClick(e) {
@@ -1472,6 +1500,8 @@
     onMapDblClick: onMapDblClick,
     isDrawing: function () { return xsecMode; },
     stopXsec: stopXsec,
+    getXsecVerts: function () { return (!xsecMode && xsecVerts.length >= 2) ? xsecVerts.slice() : []; },
+    restoreXsec: restoreXsec,
     refreshI18n: refreshI18n,
     setFaultsOn: setCrustFaults,
     faultsOn: function () { return crustFaultsOn; },

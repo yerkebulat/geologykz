@@ -1007,6 +1007,8 @@ const app = {
     if (mapped) headers.set("Content-Type", mapped);
     if (path === "/" || path.endsWith(".html") || path === "/driller" || path === "/game" || path === "/strata" || isSitePage(path)) {
       headers.set("Cache-Control", "private, max-age=0, must-revalidate");
+    } else if (url.searchParams.has("v") && /\.(js|css|png|webp|svg|json|woff2)$/i.test(path)) {
+      headers.set("Cache-Control", "public, max-age=31536000, immutable");
     }
     const status = isSitePage(path) ? 200 : asset.status;
     return new Response(asset.body, { status, headers });

@@ -163,15 +163,18 @@
       }
       load();
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.id = 'sketch-btn';
-      btn.className = 'measure-btn';
-      btn.setAttribute('aria-pressed', 'false');
-      btn.setAttribute('aria-label', t('tool.sketch'));
-      btn.title = t('tool.sketch');
-      btn.innerHTML = ico.pencil;
-      placeToolBtn(btn);
+      let btn = $('sketch-btn');
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'sketch-btn';
+        btn.className = 'measure-btn';
+        btn.setAttribute('aria-pressed', 'false');
+        btn.setAttribute('aria-label', t('tool.sketch'));
+        btn.title = t('tool.sketch');
+        btn.innerHTML = ico.pencil;
+        placeToolBtn(btn);
+      }
 
       const bar = document.createElement('div');
       bar.id = 'sketch-bar';

@@ -245,12 +245,12 @@
       const card = CARDS.find((c) => c.id === id);
       if (card) {
         st.found.push(card);
-        st.fact = card.fact;
-        toast(st, card.title + '. ' + card.fact, 18);
+        st.fact = window.gameI18n ? gameI18n.cardFact(card.id, card.fact) : card.fact;
+        toast(st, (window.gameI18n ? gameI18n.cardTitle(card.id, card.title) + '. ' + gameI18n.cardFact(card.id, card.fact) : card.title + '. ' + card.fact), 18);
       }
     } else if (!st.fact) {
       const card = CARDS.find((c) => c.id === id);
-      if (card) st.fact = card.fact;
+      if (card) st.fact = window.gameI18n ? gameI18n.cardFact(card.id, card.fact) : card.fact;
     }
   }
 
@@ -358,7 +358,7 @@
       const u = UPGRADES[meta.upgrades];
       meta.upgrades += 1;
       saveMeta(meta);
-      toast(st, 'New depth record. ' + u.name + '.', 20);
+      toast(st, (window.gameI18n ? gameI18n.t('driller.newRecord') + ' ' + gameI18n.upgradeName(u.id, u.name) + '.' : 'New depth record. ' + u.name + '.'), 20);
       audio('upgrade');
     } else {
       saveMeta(meta);
@@ -368,7 +368,7 @@
       const u = UPGRADES[0];
       meta.upgrades = 1;
       saveMeta(meta);
-      toast(st, 'New depth record. ' + u.name + '.', 20);
+      toast(st, (window.gameI18n ? gameI18n.t('driller.newRecord') + ' ' + gameI18n.upgradeName(u.id, u.name) + '.' : 'New depth record. ' + u.name + '.'), 20);
       audio('upgrade');
     }
   }
@@ -389,7 +389,8 @@
     }
     if (!st.fact) {
       const known = CARDS.filter((c) => meta.cards[c.id]);
-      st.fact = known.length ? known[st.found.length % known.length].fact : 'Deeper beds wait below.';
+      const pickedCard = known.length ? known[st.found.length % known.length] : null;
+      st.fact = pickedCard ? (window.gameI18n ? gameI18n.cardFact(pickedCard.id, pickedCard.fact) : pickedCard.fact) : (window.gameI18n ? gameI18n.t('driller.deeper') : 'Deeper beds wait below.');
     }
     audio('end');
   }
@@ -825,10 +826,11 @@
     bar.classList.toggle('hit', st.barFlash > 0);
     bar.classList.toggle('low', st.barFlash <= 0 && frac > 0 && frac < 0.25);
     bar.setAttribute('aria-valuenow', String(Math.round(frac * 100)));
-    el('depth').textContent = st.maxDepth + 'm';
+    const um = window.gameI18n ? gameI18n.t('unit.m') : 'm';
+    el('depth').textContent = st.maxDepth + um;
     el('score').textContent = String(st.score);
-    el('best').textContent = meta.bestDepth + 'm';
-    el('era').textContent = eraAt(st.depth).era.name;
+    el('best').textContent = meta.bestDepth + um;
+    el('era').textContent = window.gameI18n ? gameI18n.era(eraAt(st.depth).era.name) : eraAt(st.depth).era.name;
     el('combo').textContent = st.combo > 1 ? 'x' + st.combo : '';
   }
 
@@ -837,12 +839,14 @@
     el('hud').hidden = !playing;
     el('cover').hidden = !(state && state.phase === 'title');
     el('dead').hidden = !(state && state.phase === 'dead');
-    el('best-title').textContent = meta.bestDepth + 'm';
-    el('today-title').textContent = (meta.daily.depth || 0) + 'm';
+    const gi = window.gameI18n;
+    const um = gi ? gi.t('unit.m') : 'm';
+    el('best-title').textContent = meta.bestDepth + um;
+    el('today-title').textContent = (meta.daily.depth || 0) + um;
     if (playing) bars();
     if (state && state.phase === 'dead') {
-      const bits = ['Depth ' + state.maxDepth + 'm. Score ' + state.score + '.'];
-      if (state.mode === 'daily') bits.push('Today ' + (meta.daily.depth || 0) + 'm.');
+      const bits = [(gi ? gi.t('hud.depth') : 'Depth') + ' ' + state.maxDepth + um + '. ' + (gi ? gi.t('hud.score') : 'Score') + ' ' + state.score + '.'];
+      if (state.mode === 'daily') bits.push((gi ? gi.t('hud.today') : 'Today') + ' ' + (meta.daily.depth || 0) + um + '.');
       el('endscore').textContent = bits.join(' ');
       el('endfact').textContent = state.fact || '';
     }
@@ -853,8 +857,8 @@
     const mu = el('btn-music'), sx = el('btn-sfx');
     const musicOn = window.GameAudio ? GameAudio.musicOn() : true;
     const sfxOn = window.GameAudio ? GameAudio.sfxOn() : true;
-    mu.textContent = musicOn ? 'Music' : 'Music off';
-    sx.textContent = sfxOn ? 'SFX' : 'SFX off';
+    mu.textContent = musicOn ? (gi ? gi.t('btn.music') : 'Music') : (gi ? gi.t('btn.musicOff') : 'Music off');
+    sx.textContent = sfxOn ? (gi ? gi.t('btn.sfx') : 'SFX') : (gi ? gi.t('btn.sfxOff') : 'SFX off');
     mu.setAttribute('aria-pressed', musicOn ? 'false' : 'true');
     sx.setAttribute('aria-pressed', sfxOn ? 'false' : 'true');
     maybeResize();
@@ -956,7 +960,7 @@
     const grid = el('card-grid');
     grid.innerHTML = '';
     const found = CARDS.filter((c) => meta.cards[c.id]).length;
-    el('cards').querySelector('h2').textContent = 'Collection ' + found + '/' + CARDS.length;
+    el('cards').querySelector('h2').textContent = (window.gameI18n ? gameI18n.t('btn.collection') : 'Collection') + ' ' + found + '/' + CARDS.length;
     CARDS.forEach((card) => {
       const on = !!meta.cards[card.id];
       const d = document.createElement('div');
@@ -964,9 +968,9 @@
       const cv = document.createElement('canvas');
       paintCardIcon(cv, card.id, !on);
       const h = document.createElement('h3');
-      h.textContent = on ? card.title : '????';
+      h.textContent = on ? (window.gameI18n ? gameI18n.cardTitle(card.id, card.title) : card.title) : '????';
       const p = document.createElement('p');
-      p.textContent = on ? card.fact : 'Not found yet.';
+      p.textContent = on ? (window.gameI18n ? gameI18n.cardFact(card.id, card.fact) : card.fact) : (window.gameI18n ? gameI18n.t('cards.notFound') : 'Not found yet.');
       d.appendChild(cv); d.appendChild(h); d.appendChild(p);
       grid.appendChild(d);
     });
@@ -1081,6 +1085,7 @@
     requestAnimationFrame(loop);
   }
 
+  if (window.gameI18n) gameI18n.onChange(function () { ui(); if (!el('cards').hidden) buildCards(); });
   showCover();
   resize();
   window.addEventListener('resize', resize);

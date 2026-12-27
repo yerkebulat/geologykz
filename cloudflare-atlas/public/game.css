@@ -42,3 +42,25 @@ h1{margin:0;font-size:10px;font-weight:400;letter-spacing:1px;color:#E8E6DE}
 .pick canvas{touch-action:none}
 .pick,a.back,.links{touch-action:manipulation}
 
+/* Language switcher & Cyrillic/Kazakh font support */
+.bar-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.links{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.game-lang{display:inline-flex;border:1px solid #57534e;border-radius:4px;overflow:hidden;background:#181818}
+.game-lang button{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10px;font-weight:600;line-height:1;padding:5px 7px;border:0;border-right:1px solid #3f3b38;background:transparent;color:#a8a29e;cursor:pointer;touch-action:manipulation}
+.game-lang button:last-child{border-right:0}
+.game-lang button:hover{color:#E8E6DE;background:#242424}
+.game-lang button[aria-pressed="true"]{background:#E8E6DE;color:#181818}
+html[lang="kk"],html[lang="kk"] body,html[lang="ru"],html[lang="ru"] body{font-family:"JetBrains Mono",ui-monospace,monospace;font-weight:600}
+html[lang="kk"] h1,html[lang="ru"] h1{font-size:13px;letter-spacing:0.3px}
+html[lang="kk"] .back,html[lang="ru"] .back{font-size:11px}
+html[lang="kk"] .pick .name,html[lang="ru"] .pick .name{font-size:13px}
+html[lang="kk"] .pick .tag,html[lang="ru"] .pick .tag{font-size:11px}
+html[lang="kk"] .cover h2,html[lang="ru"] .cover h2,html[lang="kk"] .dead h2,html[lang="ru"] .dead h2,html[lang="kk"] .cards h2,html[lang="ru"] .cards h2{font-size:15px}
+html[lang="kk"] .cover p,html[lang="ru"] .cover p,html[lang="kk"] .dead p,html[lang="ru"] .dead p,html[lang="kk"] .hud,html[lang="ru"] .hud,html[lang="kk"] .menu button,html[lang="ru"] .menu button,html[lang="kk"] .toolbar button,html[lang="ru"] .toolbar button,html[lang="kk"] .cards button,html[lang="ru"] .cards button,html[lang="kk"] .pad button,html[lang="ru"] .pad button,html[lang="kk"] .legend,html[lang="ru"] .legend,html[lang="kk"] .toast,html[lang="ru"] .toast,html[lang="kk"] .card h3,html[lang="ru"] .card h3,html[lang="kk"] .card p,html[lang="ru"] .card p{font-size:11px}
+@media (min-width:801px){
+  .game-lang button{font-size:11px;padding:6px 9px}
+  html[lang="kk"] h1,html[lang="ru"] h1{font-size:18px}
+  html[lang="kk"] .back,html[lang="ru"] .back{font-size:14px}
+  html[lang="kk"] .pick .name,html[lang="ru"] .pick .name{font-size:16px}
+  html[lang="kk"] .pick .tag,html[lang="ru"] .pick .tag{font-size:13px}
+}

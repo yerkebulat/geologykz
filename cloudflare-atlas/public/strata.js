@@ -760,18 +760,20 @@
       el('score').textContent = String(state.score);
       el('level').textContent = String(state.level);
       el('lines').textContent = String(state.lines);
-      el('era').textContent = eraFor(state.level).name;
+      el('era').textContent = window.gameI18n ? gameI18n.era(eraFor(state.level).name) : eraFor(state.level).name;
       el('combo').textContent = comboText(state);
     }
     if (state && state.phase === 'dead') {
-      const parts = ['Score ' + state.score + '. Best ' + store.best + '.'];
-      if (state.mode === 'daily') parts.push('Today ' + todayBest() + '.');
+      const gi = window.gameI18n;
+      const parts = [(gi ? gi.t('hud.score') : 'Score') + ' ' + state.score + '. ' + (gi ? gi.t('hud.best') : 'Best') + ' ' + store.best + '.'];
+      if (state.mode === 'daily') parts.push((gi ? gi.t('hud.today') : 'Today') + ' ' + todayBest() + '.');
       el('endscore').textContent = parts.join(' ');
     }
     const musicOn = window.GameAudio ? GameAudio.musicOn() : true;
     const sfxOn = window.GameAudio ? GameAudio.sfxOn() : true;
-    el('btn-music').textContent = musicOn ? 'Music' : 'Music off';
-    el('btn-sfx').textContent = sfxOn ? 'SFX' : 'SFX off';
+    const gi2 = window.gameI18n;
+    el('btn-music').textContent = musicOn ? (gi2 ? gi2.t('btn.music') : 'Music') : (gi2 ? gi2.t('btn.musicOff') : 'Music off');
+    el('btn-sfx').textContent = sfxOn ? (gi2 ? gi2.t('btn.sfx') : 'SFX') : (gi2 ? gi2.t('btn.sfxOff') : 'SFX off');
     el('btn-music').setAttribute('aria-pressed', musicOn ? 'false' : 'true');
     el('btn-sfx').setAttribute('aria-pressed', sfxOn ? 'false' : 'true');
     maybeResize();
@@ -843,7 +845,7 @@
     const grid = el('card-grid');
     grid.innerHTML = '';
     const found = CARDS.filter((c) => store.cards[c.id]).length;
-    el('cards').querySelector('h2').textContent = 'Collection ' + found + '/' + CARDS.length;
+    el('cards').querySelector('h2').textContent = (window.gameI18n ? gameI18n.t('btn.collection') : 'Collection') + ' ' + found + '/' + CARDS.length;
     CARDS.forEach((card) => {
       const on = !!store.cards[card.id];
       const d = document.createElement('div');
@@ -852,9 +854,9 @@
       const typ = (card.id === 'Au' || card.id === 'U' || card.id === 'W') ? card.id : card.id;
       paintCardIcon(cv, typ, !on);
       const h = document.createElement('h3');
-      h.textContent = on ? card.title : '????';
+      h.textContent = on ? (window.gameI18n ? gameI18n.cardTitle(card.id, card.title) : card.title) : '????';
       const p = document.createElement('p');
-      p.textContent = on ? card.fact : 'Not found yet.';
+      p.textContent = on ? (window.gameI18n ? gameI18n.cardFact(card.id, card.fact) : card.fact) : (window.gameI18n ? gameI18n.t('cards.notFound') : 'Not found yet.');
       d.appendChild(cv); d.appendChild(h); d.appendChild(p);
       grid.appendChild(d);
     });
