@@ -209,8 +209,13 @@
 
   function setCanvasOpacity(v) {
     overlayOpacity = clamp(v, 0, 1);
+    var pct = Math.round(overlayOpacity * 100);
     document.documentElement.style.setProperty("--ar-opacity", String(overlayOpacity));
-    if (fadeValEl) fadeValEl.textContent = Math.round(overlayOpacity * 100) + "%";
+    if (fadeValEl) fadeValEl.textContent = pct + "%";
+    if (fadeInput) {
+      fadeInput.setAttribute("aria-valuenow", String(pct));
+      fadeInput.style.setProperty("--ar-pct", pct + "%");
+    }
   }
 
   function setNudge(deg) {
@@ -750,8 +755,10 @@
       '<div class="ar-notice" id="ar-notice" hidden></div>' +
       '<div class="ar-side" id="ar-side">' +
         '<div class="ar-ov-pop" id="ar-ov-pop">' +
-          '<label class="ar-ov-lbl" id="ar-ov-lbl" for="ar-fade">' + t("ar.overlay") + "</label>" +
-          '<input id="ar-fade" class="ar-vrange" type="range" min="0" max="100" step="1" orient="vertical" value="' + Math.round(overlayOpacity * 100) + '" aria-labelledby="ar-ov-lbl">' +
+          '<span class="ar-ov-lbl" id="ar-ov-lbl">' + t("ar.overlay") + "</span>" +
+          '<div id="ar-fade" class="ar-vslider" role="slider" tabindex="0" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(overlayOpacity * 100) + '" aria-labelledby="ar-ov-lbl" style="--ar-pct:' + Math.round(overlayOpacity * 100) + '%">' +
+            '<div class="ar-vslider-track"><div class="ar-vslider-fill"></div><div class="ar-vslider-thumb"></div></div>' +
+          "</div>" +
           '<span class="ar-val ar-ov-val" id="ar-fade-val">' + Math.round(overlayOpacity * 100) + "%</span>" +
         "</div>" +
         '<button type="button" class="ar-side-btn" id="ar-align-btn" aria-expanded="false" aria-controls="ar-dock">' + t("ar.align") + "</button>" +
@@ -770,7 +777,7 @@
           '<span class="ar-val ar-align-val" id="ar-nudge-val" aria-live="polite">0\u00b0</span>' +
           '<button type="button" class="ar-reset" id="ar-nudge-reset">' + t("ar.reset") + "</button>" +
           '<button type="button" class="ar-align-close" id="ar-align-close" aria-label="' + t("ar.closeAlign") + '" title="' + t("ar.closeAlign") + '">' +
-            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
+            '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="#1c1917" stroke-width="2.2" stroke-linecap="round"/></svg>' +
           "</button>" +
         "</div>" +
         '<div class="ar-row ar-nudge-row" role="group" aria-labelledby="ar-align-lbl">' +
@@ -795,9 +802,48 @@
 
     // Touch taps occasionally end without a click, so act on pointerup and ignore the click that follows.
     bindTap(hudEl.querySelector("#ar-exit"), function () { exit(); });
-    fadeInput.addEventListener("input", function () {
-      setCanvasOpacity(Number(fadeInput.value) / 100);
-    });
+    (function bindVerticalSlider(el) {
+      var dragging = false;
+      function updateFromClientY(clientY) {
+        var track = el.querySelector(".ar-vslider-track") || el;
+        var rect = track.getBoundingClientRect();
+        if (!rect.height) return;
+        var ratio = (rect.bottom - clientY) / rect.height;
+        setCanvasOpacity(clamp(ratio, 0, 1));
+      }
+      el.addEventListener("pointerdown", function (e) {
+        dragging = true;
+        try { el.setPointerCapture(e.pointerId); } catch (err) {}
+        e.preventDefault();
+        e.stopPropagation();
+        updateFromClientY(e.clientY);
+      });
+      el.addEventListener("pointermove", function (e) {
+        if (!dragging) return;
+        e.preventDefault();
+        e.stopPropagation();
+        updateFromClientY(e.clientY);
+      });
+      function endDrag(e) {
+        if (!dragging) return;
+        dragging = false;
+        try { el.releasePointerCapture(e.pointerId); } catch (err) {}
+      }
+      el.addEventListener("pointerup", endDrag);
+      el.addEventListener("pointercancel", endDrag);
+      el.addEventListener("keydown", function (e) {
+        var step = (e.key === "PageUp" || e.key === "PageDown") ? 0.1 : 0.02;
+        if (e.key === "ArrowUp" || e.key === "ArrowRight" || e.key === "PageUp") {
+          e.preventDefault(); setCanvasOpacity(overlayOpacity + step);
+        } else if (e.key === "ArrowDown" || e.key === "ArrowLeft" || e.key === "PageDown") {
+          e.preventDefault(); setCanvasOpacity(overlayOpacity - step);
+        } else if (e.key === "Home") {
+          e.preventDefault(); setCanvasOpacity(0);
+        } else if (e.key === "End") {
+          e.preventDefault(); setCanvasOpacity(1);
+        }
+      });
+    })(fadeInput);
     bindTap(hudEl.querySelector("#ar-align-btn"), function () { setAlignOpen(!alignOpen); });
     bindTap(hudEl.querySelector("#ar-align-close"), function () { setAlignOpen(false); });
     bindTap(hudEl.querySelector("#ar-legend-btn"), function () { setLegendOpen(!legendOpen); });
