@@ -968,6 +968,206 @@
     el.hidden = false;
   }
 
+  function xsecStamp() {
+    var d = new Date();
+    function p2(n) { return (n < 10 ? "0" : "") + n; }
+    return d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + "-" + p2(d.getHours()) + p2(d.getMinutes());
+  }
+
+  function fmtCoordShort(lat, lon) {
+    return Math.abs(lat).toFixed(2) + (lat >= 0 ? "N" : "S") + ", " + Math.abs(lon).toFixed(2) + (lon >= 0 ? "E" : "W");
+  }
+
+  function xsecGroupedFaults() {
+    var groups = [], byKey = {};
+    xsecFaultHits.forEach(function (fh) {
+      var label = fh.named ? fh.name : t("crust.faultsMajorShort");
+      var key = (fh.named ? "N:" : "M:") + label;
+      if (!byKey[key]) {
+        byKey[key] = { named: fh.named, label: label, dists: [] };
+        groups.push(byKey[key]);
+      }
+      byKey[key].dists.push(Math.round(fh.dist));
+    });
+    return groups;
+  }
+
+  function downloadBlob(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      a.remove();
+      URL.revokeObjectURL(url);
+    }, 1000);
+  }
+
+  function csvCell(v) {
+    var s = v == null ? "" : String(v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  function buildXsecCsv() {
+    if (!xsecSamples.length || xsecVerts.length < 2) return null;
+    var total = xsecSamples[xsecSamples.length - 1].dist;
+    var a = xsecVerts[0], b = xsecVerts[xsecVerts.length - 1];
+    var lines = [];
+    lines.push(csvCell(t("crust.xsecTitle")));
+    lines.push([csvCell(t("profile.totalLength")), total.toFixed(2) + " km"].join(","));
+    lines.push([csvCell(t("profile.start")), csvCell(fmtCoordShort(a[1], a[0]))].join(","));
+    lines.push([csvCell(t("profile.end")), csvCell(fmtCoordShort(b[1], b[0]))].join(","));
+    lines.push([csvCell(t("profile.source")), csvCell("kzgeology.com (CRUST1.0, SeisCRUST, EARS, GST-1, CSEM Europe 2019)")].join(","));
+    if (crustFaultsOn && xsecFaultHits.length) {
+      lines.push("");
+      lines.push([csvCell(t("crust.xsecFaults")), "distance_km"].join(","));
+      xsecGroupedFaults().forEach(function (g) {
+        lines.push([csvCell(g.label), csvCell(g.dists.join("; "))].join(","));
+      });
+    }
+    lines.push("");
+    lines.push(["distance_km", "lat", "lon", "in_kz", "sediment_km", "moho_fused_km", "moho_crust1_km", "vs_km_s", "vs_depth_km"].join(","));
+    xsecSamples.forEach(function (pt) {
+      var s = pt.s;
+      lines.push([
+        pt.dist.toFixed(2),
+        pt.lat.toFixed(5),
+        pt.lon.toFixed(5),
+        s ? (s.inKz ? "1" : "0") : "",
+        s ? s.sed.toFixed(2) : "",
+        s ? s.moho.toFixed(2) : "",
+        s && s.crust1 != null ? s.crust1.toFixed(2) : "",
+        s && s.vs != null ? s.vs.toFixed(3) : "",
+        s ? String(s.depth) : ""
+      ].join(","));
+    });
+    return new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  }
+
+  function buildExportSvgString() {
+    var bodySvg = xsecPanelEl && xsecPanelEl.querySelector(".crust-xsec-body svg");
+    if (!bodySvg || !xsecSamples.length || xsecVerts.length < 2) return null;
+    var total = xsecSamples[xsecSamples.length - 1].dist;
+    var a = xsecVerts[0], b = xsecVerts[xsecVerts.length - 1];
+    var groups = (crustFaultsOn && faultData) ? xsecGroupedFaults() : [];
+
+    var W = 740;
+    var headerH = 44;
+    var chartH = 204;
+    var legendH = 28;
+    // Wrap fault text into lines of ~96 chars
+    var faultLines = [];
+    if (crustFaultsOn && faultData) {
+      var fStr = t("crust.xsecFaults") + " " + (groups.length
+        ? groups.map(function (g) { return g.label + " (" + g.dists.join(", ") + " km)"; }).join("  |  ")
+        : t("crust.xsecNoFaults"));
+      var words = fStr.split(" "), cur = "";
+      words.forEach(function (w) {
+        if ((cur + " " + w).trim().length > 102 && cur) { faultLines.push(cur); cur = w; }
+        else cur = (cur + " " + w).trim();
+      });
+      if (cur) faultLines.push(cur);
+    }
+    var faultH = faultLines.length ? (faultLines.length * 15 + 8) : 0;
+    var footerH = 24;
+    var H = headerH + chartH + legendH + faultH + footerH + 14;
+
+    var innerChart = bodySvg.innerHTML.replace(/<line class="crust-xsec-cursor"[^/]*\/>/, "");
+    var parts = [];
+    parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">');
+    parts.push('<style>text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}</style>');
+    parts.push('<rect width="' + W + '" height="' + H + '" fill="#ffffff"/>');
+    // Header
+    parts.push('<text x="24" y="25" font-size="14" font-weight="700" fill="#1c1917">' + esc(t("crust.xsecTitle")) + '</text>');
+    parts.push('<text x="' + (W - 24) + '" y="25" text-anchor="end" font-size="11" fill="#57534e">' +
+      Math.round(total) + ' km  ·  ' + esc(fmtCoordShort(a[1], a[0])) + ' -> ' + esc(fmtCoordShort(b[1], b[0])) + '</text>');
+    parts.push('<line x1="24" y1="36" x2="' + (W - 24) + '" y2="36" stroke="#e7e5e4" stroke-width="1"/>');
+
+    // Embedded chart shifted nicely
+    parts.push('<g transform="translate(24,' + headerH + ') scale(' + ((W - 48) / 680).toFixed(4) + ')">' + innerChart + '</g>');
+
+    // Legend row
+    var ly = headerH + chartH + 14;
+    var lx = 24;
+    function addBox(col, lbl) {
+      parts.push('<rect x="' + lx + '" y="' + (ly - 8) + '" width="10" height="10" rx="2" fill="' + col + '" stroke="#d6d3d1" stroke-width="0.8"/>');
+      parts.push('<text x="' + (lx + 14) + '" y="' + (ly + 1) + '" font-size="10.5" fill="#44403c">' + esc(lbl) + '</text>');
+      lx += 22 + lbl.length * 5.8;
+    }
+    function addLine(col, dash, lbl) {
+      parts.push('<line x1="' + lx + '" y1="' + (ly - 3) + '" x2="' + (lx + 14) + '" y2="' + (ly - 3) + '" stroke="' + col + '" stroke-width="' + (dash ? 1.4 : 2) + '"' + (dash ? ' stroke-dasharray="3,2"' : '') + '/>');
+      parts.push('<text x="' + (lx + 18) + '" y="' + (ly + 1) + '" font-size="10.5" fill="#44403c">' + esc(lbl) + '</text>');
+      lx += 26 + lbl.length * 5.8;
+    }
+    function addDot(col, lbl) {
+      parts.push('<circle cx="' + (lx + 4) + '" cy="' + (ly - 3) + '" r="3.2" fill="' + col + '"/>');
+      parts.push('<text x="' + (lx + 11) + '" y="' + (ly + 1) + '" font-size="10.5" fill="#44403c">' + esc(lbl) + '</text>');
+      lx += 19 + lbl.length * 5.8;
+    }
+    addBox("#d49a5a", t("crust.xsecSedShort"));
+    addBox("#cbd5e1", t("crust.xsecCrustShort"));
+    addBox("#94a3b8", t("crust.xsecMantleShort"));
+    addLine("#0f172a", false, t("crust.xsecMohoShort"));
+    addLine("#475569", true, t("crust.xsecC1Short"));
+    addDot("#111827", "SeisCRUST");
+    addDot("#dc2626", "EARS");
+    if (crustFaultsOn && faultData) {
+      parts.push('<path d="M' + lx + ' ' + (ly - 6) + ' L' + (lx + 8) + ' ' + (ly - 6) + ' L' + (lx + 4) + ' ' + (ly + 1) + ' Z" fill="#7e22ce"/>');
+      parts.push('<text x="' + (lx + 12) + '" y="' + (ly + 1) + '" font-size="10.5" fill="#44403c">' + esc(t("crust.xsecFaultPin")) + '</text>');
+    }
+
+    // Surface fault crossings text
+    var fy = ly + 20;
+    faultLines.forEach(function (ln, i) {
+      parts.push('<text x="24" y="' + (fy + i * 15) + '" font-size="10.5" fill="#44403c">' + esc(ln) + '</text>');
+    });
+
+    // Source credit footer
+    parts.push('<line x1="24" y1="' + (H - 26) + '" x2="' + (W - 24) + '" y2="' + (H - 26) + '" stroke="#e7e5e4" stroke-width="1"/>');
+    parts.push('<text x="24" y="' + (H - 11) + '" font-size="9.5" fill="#78716c">kzgeology.com  ·  CRUST1.0, SeisCRUST, EARS, GST-1, CSEM Europe 2019</text>');
+    parts.push('</svg>');
+    return { svg: parts.join(""), width: W, height: H };
+  }
+
+  function exportXsec(fmt) {
+    var base = "kzgeology-crust-section-" + xsecStamp();
+    if (fmt === "csv") {
+      var blob = buildXsecCsv();
+      if (blob) downloadBlob(blob, base + ".csv");
+      return;
+    }
+    var exp = buildExportSvgString();
+    if (!exp) return;
+    if (fmt === "svg") {
+      downloadBlob(new Blob([exp.svg], { type: "image/svg+xml;charset=utf-8" }), base + ".svg");
+      return;
+    }
+    if (fmt === "png") {
+      var scale = 2;
+      var img = new Image();
+      var svgBlob = new Blob([exp.svg], { type: "image/svg+xml;charset=utf-8" });
+      var url = URL.createObjectURL(svgBlob);
+      img.onload = function () {
+        var cv = document.createElement("canvas");
+        cv.width = exp.width * scale;
+        cv.height = exp.height * scale;
+        var cx = cv.getContext("2d");
+        cx.fillStyle = "#ffffff";
+        cx.fillRect(0, 0, cv.width, cv.height);
+        cx.scale(scale, scale);
+        cx.drawImage(img, 0, 0, exp.width, exp.height);
+        URL.revokeObjectURL(url);
+        cv.toBlob(function (pngBlob) {
+          if (pngBlob) downloadBlob(pngBlob, base + ".png");
+        }, "image/png");
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); };
+      img.src = url;
+    }
+  }
+
   function finishXsec() {
     if (xsecVerts.length < 2) { stopXsec(true); return; }
     xsecMode = false;
@@ -1043,7 +1243,15 @@
       '<div class="crust-xsec-head">' +
         '<strong data-crust-i18n="crust.xsecTitle">' + esc(t("crust.xsecTitle")) + '</strong>' +
         '<span class="crust-xsec-meta"></span>' +
-        '<button type="button" class="crust-xsec-close" aria-label="Close">×</button>' +
+        '<div class="crust-xsec-actions">' +
+          '<button type="button" id="crust-xsec-dl" class="profile-dl crust-xsec-dl" aria-haspopup="menu" aria-expanded="false" aria-label="' + esc(t("profile.download")) + '" title="' + esc(t("profile.download")) + '">' + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M8 11.5 12 15.5l4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 19.2h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>' + '</button>' +
+          '<div id="crust-xsec-dl-menu" class="profile-dl-menu" role="menu" hidden>' +
+            '<button type="button" role="menuitem" data-fmt="png" data-crust-i18n="profile.png">' + esc(t("profile.png")) + '</button>' +
+            '<button type="button" role="menuitem" data-fmt="svg">SVG</button>' +
+            '<button type="button" role="menuitem" data-fmt="csv" data-crust-i18n="profile.csv">' + esc(t("profile.csv")) + '</button>' +
+          '</div>' +
+          '<button type="button" class="crust-xsec-close" aria-label="Close">×</button>' +
+        '</div>' +
       '</div>' +
       '<div class="crust-xsec-body"></div>' +
       '<div class="crust-xsec-legend"></div>' +
@@ -1054,6 +1262,37 @@
     xsecPanelEl.querySelector(".crust-xsec-close").addEventListener("click", function () {
       stopXsec(true);
     });
+
+    var dlBtn = xsecPanelEl.querySelector("#crust-xsec-dl");
+    var dlMenu = xsecPanelEl.querySelector("#crust-xsec-dl-menu");
+    var dlActions = xsecPanelEl.querySelector(".crust-xsec-actions");
+    function closeDlMenu() {
+      if (!dlMenu || !dlBtn) return;
+      dlMenu.hidden = true;
+      dlBtn.setAttribute("aria-expanded", "false");
+    }
+    if (dlBtn && dlMenu) {
+      dlBtn.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        var next = dlMenu.hidden;
+        dlMenu.hidden = !next;
+        dlBtn.setAttribute("aria-expanded", String(next));
+      });
+      dlMenu.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        var b = ev.target.closest("button[data-fmt]");
+        if (!b) return;
+        closeDlMenu();
+        exportXsec(b.getAttribute("data-fmt"));
+      });
+      document.addEventListener("click", function (ev) {
+        if (dlActions && !dlActions.contains(ev.target)) closeDlMenu();
+      });
+      document.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape") closeDlMenu();
+      });
+    }
 
     document.addEventListener("keydown", function (ev) {
       if (ev.key === "Escape" && xsecMode) stopXsec(true);
@@ -1183,11 +1422,12 @@
   function decorateXsec() {
     if (!xsecPanelEl || xsecPanelEl.querySelector(".crust-xsec-info")) return;
     var head = xsecPanelEl.querySelector(".crust-xsec-head");
-    var close = head && head.querySelector(".crust-xsec-close");
-    if (!head || !close) return;
+    var actions = xsecPanelEl.querySelector(".crust-xsec-actions");
+    var dl = actions && actions.querySelector("#crust-xsec-dl");
+    if (!head || !actions) return;
     var tmp = document.createElement("span");
     tmp.innerHTML = infoButtonHtml("crust-lg-info crust-xsec-info", "crust.aboutXsec", "crust.aboutTool", "crust-xsec-note");
-    head.insertBefore(tmp.firstChild, close);
+    actions.insertBefore(tmp.firstChild, dl || actions.firstChild);
     var note = document.createElement("div");
     note.className = "crust-xsec-note";
     note.id = "crust-xsec-note";
@@ -1226,6 +1466,8 @@
       xsecPanelEl.querySelectorAll("[data-crust-i18n]").forEach(function (el) {
         el.textContent = t(el.getAttribute("data-crust-i18n"));
       });
+      var dl = xsecPanelEl.querySelector("#crust-xsec-dl");
+      if (dl) { dl.title = t("profile.download"); dl.setAttribute("aria-label", t("profile.download")); }
     }
     if (depthValEl) depthValEl.textContent = vsDepth + " " + t("unit.km");
     if (xsecPanelEl && !xsecPanelEl.hidden && xsecVerts.length >= 2 && gridData) renderXsecPanel();

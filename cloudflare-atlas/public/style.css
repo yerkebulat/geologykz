@@ -1038,6 +1038,8 @@ body.mode-3d{--map-tools-reserve:calc(196px + env(safe-area-inset-bottom, 0px) +
   margin-bottom: 6px;
 }
 .crust-xsec-meta { color: #78716c; font-size: 11px; flex: 1; }
+.crust-xsec-actions { display: flex; align-items: center; gap: 2px; position: relative; flex: none; }
+.crust-xsec-actions .crust-xsec-info { margin: 0 2px 0 0; }
 .crust-xsec-close {
   appearance: none;
   border: none;
