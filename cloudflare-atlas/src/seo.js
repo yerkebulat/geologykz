@@ -451,6 +451,10 @@ async function loadSheets500(env) {
 
 let OBS = null;
 
+export function invalidateObservationsCache() {
+  OBS = null;
+}
+
 async function loadObservations(env) {
   if (OBS && Date.now() - OBS.at < OBS_TTL) return OBS;
   const obj = await env.TILES.get("public/data/observations.json");

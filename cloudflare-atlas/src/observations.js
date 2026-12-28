@@ -5,6 +5,7 @@
 
 import { sendNotifyEmail } from "./email.js";
 import { translateObservation, LANGS } from "./translate.js";
+import { invalidateObservationsCache } from "./seo.js";
 import { handleUsersApi, logDownload } from "./users.js";
 import { buildDownloads } from "./downloads.js";
 
@@ -937,6 +938,7 @@ async function getObs(request, env, opts) {
   const f = (catalog.features || []).find((x) => x && x.properties && x.properties.id === id);
   if (!f) return jsonRes(404, { ok: false, error: "Not found" }, headersOut);
   const p = f.properties;
+  const pr = p;
   const g = (f.geometry && f.geometry.coordinates) || [0, 0];
   const capOf = (m) => ({ cap: m.cap || "", cap_i18n: m.cap_i18n ? langObj(m.cap_i18n) : null });
   return jsonRes(200, {
@@ -949,6 +951,7 @@ async function getObs(request, env, opts) {
       observations: p.obs || "", interpretation: p.interp || "",
       photos: (Array.isArray(p.photos) ? p.photos : []).map(capOf),
       videos: (Array.isArray(p.videos) ? p.videos : []).map(capOf),
+      media: publishedMedia(pr),
       tr: { name_i18n: langObj(p.n_i18n), obs_i18n: langObj(p.obs_i18n), interp_i18n: langObj(p.interp_i18n) },
     },
   }, headersOut);
@@ -1039,6 +1042,282 @@ async function editObs(request, env, opts) {
   pr.edited = stamp;
   await env.TILES.put(PUBLIC_CATALOG, JSON.stringify(catalog, null, 2), { httpMetadata: { contentType: "application/json" } });
   return jsonRes(200, { ok: true, kind: "published" }, headersOut);
+}
+
+// ---- owner media add/delete on published observations ---------------------------
+function sameOriginOk(request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === new URL(request.url).host;
+  } catch (e) {
+    return false;
+  }
+}
+
+function publishedMedia(pr) {
+  const pick = (m) => ({ src: String((m && m.src) || ""), cap: (m && m.cap) || "" });
+  return {
+    photos: (Array.isArray(pr.photos) ? pr.photos : []).map(pick),
+    videos: (Array.isArray(pr.videos) ? pr.videos : []).map(pick),
+    th: pr.th || null,
+  };
+}
+
+function findPublished(catalog, id) {
+  return (catalog.features || []).find((x) => x && x.properties && x.properties.id === id) || null;
+}
+
+// Returns the file name when src is exactly /data/observations/<id>/<name>, else null.
+function ownedMediaName(id, src) {
+  const prefix = "/data/observations/" + id + "/";
+  const s = String(src || "");
+  if (!s.startsWith(prefix)) return null;
+  const name = s.slice(prefix.length);
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(name) || name.includes("..")) return null;
+  return name;
+}
+
+async function freeMediaName(env, id, pr, kind, ext) {
+  const used = new Set();
+  for (const key of await listPrefix(env, PUBLIC_PHOTO_PREFIX + id + "/")) used.add(key.slice((PUBLIC_PHOTO_PREFIX + id + "/").length));
+  for (const m of [].concat(pr.photos || [], pr.videos || [])) {
+    const n = ownedMediaName(id, m && m.src);
+    if (n) used.add(n);
+  }
+  if (pr.th) {
+    const n = ownedMediaName(id, pr.th);
+    if (n) used.add(n);
+  }
+  for (let i = 0; i < 10000; i++) {
+    const name = (kind === "video" ? "v" : "") + i + "." + ext;
+    if (!used.has(name)) return name;
+  }
+  return null;
+}
+
+async function saveCatalog(env, catalog) {
+  await env.TILES.put(PUBLIC_CATALOG, JSON.stringify(catalog, null, 2), {
+    httpMetadata: { contentType: "application/json" },
+  });
+  invalidateObservationsCache();
+}
+
+async function addMedia(request, env, opts) {
+  const { jsonRes, headersOut, session } = opts;
+  if (!sameOriginOk(request)) return jsonRes(403, { ok: false, error: "Forbidden" }, headersOut);
+  const url = new URL(request.url);
+  const id = String(url.searchParams.get("id") || "").trim();
+  if (!/^[A-Za-z0-9_-]{6,40}$/.test(id)) return jsonRes(400, { ok: false, error: "Bad id" }, headersOut);
+  const caption = sanitizeCaption(url.searchParams.get("cap") || "");
+  const ct = (request.headers.get("content-type") || "").toLowerCase();
+
+  let kind = null;
+  let ext = null;
+  let bytes = null; // photo bytes
+  let contentLength = 0;
+  let hevc = false;
+  let videoStream = null;
+  let w = null;
+  let h = null;
+
+  if (ct.includes("multipart/form-data")) {
+    const cl = Number(request.headers.get("content-length") || 0);
+    if (Number.isFinite(cl) && cl > OBS_PHOTO_MAX + 256 * 1024) {
+      return jsonRes(413, { ok: false, error: "Each photo must be 5 MB or smaller." }, headersOut);
+    }
+    let form;
+    try {
+      form = await request.formData();
+    } catch (e) {
+      return jsonRes(400, { ok: false, error: "Could not read the upload." }, headersOut);
+    }
+    const f = form.get("file");
+    if (!f || typeof f !== "object" || f.size == null) return jsonRes(400, { ok: false, error: "Please choose a photo." }, headersOut);
+    if (f.size > OBS_PHOTO_MAX) return jsonRes(413, { ok: false, error: "Each photo must be 5 MB or smaller." }, headersOut);
+    try {
+      bytes = new Uint8Array(await f.arrayBuffer());
+    } catch (e) {
+      return jsonRes(400, { ok: false, error: "Could not read the photo." }, headersOut);
+    }
+    ext = detectImageExt(bytes);
+    if (!ext) return jsonRes(415, { ok: false, error: "Photos must be JPEG or WebP." }, headersOut);
+    const wn = Number(form.get("w"));
+    const hn = Number(form.get("h"));
+    if (Number.isFinite(wn) && wn > 0 && wn < 50000) w = Math.round(wn);
+    if (Number.isFinite(hn) && hn > 0 && hn < 50000) h = Math.round(hn);
+    kind = "photo";
+  } else {
+    const clHeader = request.headers.get("content-length");
+    if (clHeader == null) return jsonRes(411, { ok: false, error: "Content-Length is required." }, headersOut);
+    contentLength = Number(clHeader);
+    if (!Number.isFinite(contentLength) || contentLength <= 0) return jsonRes(411, { ok: false, error: "Content-Length is required." }, headersOut);
+    if (contentLength > OBS_VIDEO_MAX) return jsonRes(413, { ok: false, error: "Each video must be 80 MB or smaller." }, headersOut);
+    const reader = request.body.getReader();
+    const prefixChunks = [];
+    try {
+      let collected = 0;
+      while (collected < 65536) {
+        const r = await reader.read();
+        if (r.done) break;
+        prefixChunks.push(r.value);
+        collected += r.value.byteLength;
+      }
+      const prefix = concatChunks(prefixChunks);
+      ext = sniffVideo(prefix);
+      if (!ext) {
+        try { await reader.cancel(); } catch (e) {}
+        return jsonRes(415, { ok: false, error: "Videos must be MP4, MOV or WebM." }, headersOut);
+      }
+      if (ext === "mp4" || ext === "mov") hevc = detectHevc(prefix);
+    } catch (e) {
+      return jsonRes(500, { ok: false, error: "Could not store the video. Please try again." }, headersOut);
+    }
+    kind = "video";
+    videoStream = { reader, prefixChunks };
+  }
+
+  let catalog = await loadCatalog(env);
+  let f = findPublished(catalog, id);
+  if (!f) {
+    if (videoStream) { try { await videoStream.reader.cancel(); } catch (e) {} }
+    return jsonRes(404, { ok: false, error: "Not found" }, headersOut);
+  }
+  let pr = f.properties;
+  const photos = Array.isArray(pr.photos) ? pr.photos : [];
+  const videos = Array.isArray(pr.videos) ? pr.videos : [];
+  if (kind === "photo" && photos.length >= 20) {
+    return jsonRes(400, { ok: false, error: "A place can have no more than 20 photos." }, headersOut);
+  }
+  if (kind === "video" && videos.length >= OBS_MAX_VIDEOS) {
+    try { await videoStream.reader.cancel(); } catch (e) {}
+    return jsonRes(400, { ok: false, error: "A place can have no more than 2 videos." }, headersOut);
+  }
+
+  const name = await freeMediaName(env, id, pr, kind, ext);
+  if (!name) return jsonRes(500, { ok: false, error: "Could not store the file. Please try again." }, headersOut);
+  const key = PUBLIC_PHOTO_PREFIX + id + "/" + name;
+
+  if (kind === "photo") {
+    try {
+      await env.TILES.put(key, bytes, { httpMetadata: { contentType: photoType(name) } });
+    } catch (e) {
+      return jsonRes(500, { ok: false, error: "Could not store the photo. Please try again." }, headersOut);
+    }
+  } else {
+    const { reader, prefixChunks } = videoStream;
+    const { readable, writable } = new FixedLengthStream(contentLength);
+    const putP = env.TILES.put(key, readable, { httpMetadata: { contentType: videoContentType(ext) } });
+    putP.catch(() => {});
+    let writer = null;
+    try {
+      writer = writable.getWriter();
+      for (const chunk of prefixChunks) await writer.write(chunk);
+      while (true) {
+        const r = await reader.read();
+        if (r.done) break;
+        await writer.write(r.value);
+      }
+      await writer.close();
+      await putP;
+    } catch (e) {
+      if (writer) { try { await writer.abort(); } catch (e2) {} }
+      try { await env.TILES.delete(key); } catch (e2) {}
+      return jsonRes(500, { ok: false, error: "Could not store the video. Please try again." }, headersOut);
+    }
+  }
+
+  // Reload the catalog so edits made while the file was uploading are kept.
+  catalog = await loadCatalog(env);
+  f = findPublished(catalog, id);
+  if (!f) {
+    try { await env.TILES.delete(key); } catch (e) {}
+    return jsonRes(404, { ok: false, error: "Not found" }, headersOut);
+  }
+  pr = f.properties;
+  const src = "/data/observations/" + id + "/" + name;
+  if (kind === "photo") {
+    const entry = { src, w, h };
+    if (caption) entry.cap = caption;
+    pr.photos = Array.isArray(pr.photos) ? pr.photos : [];
+    pr.photos.push(entry);
+    if (!pr.th) pr.th = pr.photos[0].src;
+  } else {
+    const entry = { src };
+    if (caption) entry.cap = caption;
+    if (hevc) entry.hevc = true;
+    pr.videos = Array.isArray(pr.videos) ? pr.videos : [];
+    pr.videos.push(entry);
+  }
+  try {
+    await saveCatalog(env, catalog);
+  } catch (e) {
+    try { await env.TILES.delete(key); } catch (e2) {}
+    return jsonRes(500, { ok: false, error: "Could not update the catalog. Please try again." }, headersOut);
+  }
+  return jsonRes(200, { ok: true, src, kind, media: publishedMedia(pr) }, headersOut);
+}
+
+async function deleteMedia(request, env, opts) {
+  const { jsonRes, headersOut, session } = opts;
+  const parsed = await jsonPost(request, opts);
+  if (parsed.res) return parsed.res;
+  const b = parsed.body;
+  const id = String(b.id || "").trim();
+  if (!/^[A-Za-z0-9_-]{6,40}$/.test(id)) return jsonRes(400, { ok: false, error: "Bad id" }, headersOut);
+  const src = String(b.src || "");
+  const name = ownedMediaName(id, src);
+  if (!name) return jsonRes(400, { ok: false, error: "Bad media path" }, headersOut);
+  const catalog = await loadCatalog(env);
+  const f = findPublished(catalog, id);
+  if (!f) return jsonRes(404, { ok: false, error: "Not found" }, headersOut);
+  const pr = f.properties;
+  const photos = Array.isArray(pr.photos) ? pr.photos : [];
+  const videos = Array.isArray(pr.videos) ? pr.videos : [];
+  const pi = photos.findIndex((m) => m && m.src === src);
+  const vi = videos.findIndex((m) => m && m.src === src);
+  if (pi < 0 && vi < 0) return jsonRes(404, { ok: false, error: "Media not found" }, headersOut);
+
+  let dropThumbFile = false;
+  if (pi >= 0) {
+    photos.splice(pi, 1);
+    pr.photos = photos;
+    const thName = pr.th ? ownedMediaName(id, pr.th) : null;
+    const thumbHit = pr.th === src || (pi === 0 && thName === "th.jpg") || (pi === 0 && !pr.th);
+    if (thumbHit || (pr.th && pr.th === src)) {
+      if (thName === "th.jpg") dropThumbFile = true;
+      if (photos.length) pr.th = photos[0].src;
+      else delete pr.th;
+    }
+  } else {
+    videos.splice(vi, 1);
+    if (videos.length) pr.videos = videos;
+    else delete pr.videos;
+  }
+  try {
+    await saveCatalog(env, catalog);
+  } catch (e) {
+    return jsonRes(500, { ok: false, error: "Could not update the catalog. Please try again." }, headersOut);
+  }
+  // Only remove the object when nothing in the catalog still points at it.
+  const stillUsed = (catalog.features || []).some((x) => {
+    const p = (x && x.properties) || {};
+    return p.th === src || [].concat(p.photos || [], p.videos || []).some((m) => m && m.src === src);
+  });
+  if (!stillUsed) {
+    try { await env.TILES.delete(PUBLIC_PHOTO_PREFIX + id + "/" + name); } catch (e) {}
+  }
+  if (dropThumbFile) {
+    const thSrc = "/data/observations/" + id + "/th.jpg";
+    const thUsed = (catalog.features || []).some((x) => {
+      const p = (x && x.properties) || {};
+      return p.th === thSrc || [].concat(p.photos || [], p.videos || []).some((m) => m && m.src === thSrc);
+    });
+    if (!thUsed) {
+      try { await env.TILES.delete(PUBLIC_PHOTO_PREFIX + id + "/th.jpg"); } catch (e) {}
+    }
+  }
+  return jsonRes(200, { ok: true, media: publishedMedia(pr) }, headersOut);
 }
 
 const ADMIN_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -1142,6 +1421,24 @@ button:disabled{opacity:.5;cursor:default}
 .ef{display:block;margin:8px 0}.ef input,.ef textarea,.ef select{width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:6px 8px;border:1px solid #e7e5e4;border-radius:8px;background:#fff}
 .ef-row{display:flex;gap:8px;flex-wrap:wrap}.ef-row .ef{flex:1;min-width:120px}
 .edit-form details{margin:10px 0}.edit-form summary{cursor:pointer;font-size:13px}
+.em-box{margin:14px 0 4px;border:1px solid #e7e5e4;border-radius:12px;padding:12px;background:#fafaf9}
+.em-title{font-size:11px;color:#78716c;letter-spacing:.04em;text-transform:uppercase;margin:0 0 8px}
+.em-grid{display:flex;flex-wrap:wrap;gap:10px}
+.em-card{width:112px;max-width:100%}
+.em-card img,.em-card video{width:112px;height:84px;object-fit:cover;border-radius:8px;border:1px solid #d6d3d1;background:#f5f5f4;display:block}
+.em-card video{background:#1c1917}
+.em-kind{font-size:11px;color:#78716c;margin:4px 0 0;overflow-wrap:anywhere;line-height:1.3}
+.em-del{margin-top:6px;width:100%;font-size:12px;padding:5px 8px;border-radius:8px;border:1px solid #d6d3d1;background:rgba(250,250,249,0.96);color:#1c1917}
+.em-del.confirm{border-color:#b91c1c;color:#b91c1c;background:#fff}
+.em-keep{margin-top:4px;width:100%;font-size:12px;padding:5px 8px;border-radius:8px}
+.em-add{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.em-add input[type=text]{flex:1 1 180px;min-width:0;box-sizing:border-box;font:inherit;font-size:13px;padding:6px 8px;border:1px solid #d6d3d1;border-radius:8px;background:#fff}
+.em-pick{display:inline-block;font-size:13px;padding:7px 14px;border-radius:9px;border:1px solid #d6d3d1;background:rgba(250,250,249,0.96);color:#1c1917;cursor:pointer}
+.em-pick input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}
+.em-status{font-size:12px;color:#78716c;margin:8px 0 0}
+.em-bar{height:6px;background:#e7e5e4;border-radius:3px;overflow:hidden;margin:6px 0 0}
+.em-bar-fill{height:100%;width:0;background:#1c1917;transition:width .2s}
+.em-empty{font-size:13px;color:#78716c;margin:0}
 .dl-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
 .dl-tools input[type=text]{flex:1;min-width:160px;padding:8px 10px;border:1px solid #e7e5e4;border-radius:9px;font:inherit}
 .sheet-row{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid #e7e5e4;border-radius:9px;margin:0 0 6px;background:#fff}
@@ -1366,8 +1663,15 @@ button:disabled{opacity:.5;cursor:default}
         });
         h+='</details>';
       }
+      if(!pend)h+=mediaBox(id);
       h+='<div class="actions"><button type="button" class="approve" data-ef="save">Save</button><button type="button" data-ef="cancel">Cancel</button></div><p class="err" data-ef-err hidden></p></div>';
       host.insertAdjacentHTML('beforeend',h);
+      if(!pend){
+        var form=host.querySelector('.edit-form[data-id="'+id.replace(/"/g,'')+'"]');
+        var box=form&&form.querySelector('.em-box');
+        if(form)form._mediaSrcs={photos:(rec.media&&rec.media.photos||[]).map(function(m){return m.src;}),videos:(rec.media&&rec.media.videos||[]).map(function(m){return m.src;})};
+        if(box)renderMedia(box,rec.media);
+      }
     }).catch(function(e){var er=host.querySelector('.err');if(er){er.hidden=false;er.textContent=e.message;}});
   }
   function saveEdit(form,btn){
@@ -1397,6 +1701,202 @@ button:disabled{opacity:.5;cursor:default}
     if(b.getAttribute('data-ef')==='cancel')form.remove();else saveEdit(form,b);
   });
   function editedNote(x){return x&&x.at?' &middot; edited '+fmt(x.at)+(x.by?' by '+esc(x.by):''):'';}
+
+  // ---- owner media on published places ------------------------------------
+  function mediaBox(id){
+    return '<div class="em-box" data-em="'+esc(id)+'"><div class="em-title">Photos and videos</div><div class="em-grid" data-em-grid><p class="em-empty">Loading...</p></div>'+
+      '<div class="em-add"><label class="em-pick">Add photo / video<input type="file" data-em-file accept="image/*,video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" multiple></label>'+
+      '<input type="text" data-em-cap maxlength="200" placeholder="Caption (optional)" aria-label="Caption (optional)"></div>'+
+      '<div class="em-bar" data-em-bar hidden><div class="em-bar-fill"></div></div><p class="em-status" data-em-status hidden></p><p class="err" data-em-err hidden></p></div>';
+  }
+  function emStatus(box,msg,pct){
+    var st=box.querySelector('[data-em-status]'),bar=box.querySelector('[data-em-bar]');
+    if(!msg){st.hidden=true;bar.hidden=true;return;}
+    st.hidden=false;st.textContent=msg;
+    if(pct==null){bar.hidden=true;}else{bar.hidden=false;bar.querySelector('.em-bar-fill').style.width=Math.max(0,Math.min(100,pct))+'%';}
+  }
+  function emErr(box,msg){var er=box.querySelector('[data-em-err]');if(!msg){er.hidden=true;return;}er.hidden=false;er.textContent=msg;}
+  function renderMedia(box,media){
+    var grid=box.querySelector('[data-em-grid]');
+    var photos=(media&&media.photos)||[],videos=(media&&media.videos)||[];
+    box._media={photos:photos,videos:videos};
+    if(!photos.length&&!videos.length){grid.innerHTML='<p class="em-empty">No photos or videos.</p>';return;}
+    var h='';
+    photos.forEach(function(p,i){
+      h+='<div class="em-card" data-src="'+esc(p.src)+'"><img src="'+esc(p.src)+'" alt="" loading="lazy"><div class="em-kind">Photo '+(i+1)+(p.cap?': '+esc(p.cap):'')+'</div>'+
+        '<button type="button" class="em-del" data-em-del>Delete</button></div>';
+    });
+    videos.forEach(function(v,i){
+      h+='<div class="em-card" data-src="'+esc(v.src)+'"><video muted playsinline preload="metadata" src="'+esc(v.src)+'#t=0.1"></video><div class="em-kind">Video '+(i+1)+(v.cap?': '+esc(v.cap):'')+'</div>'+
+        '<button type="button" class="em-del" data-em-del>Delete</button></div>';
+    });
+    grid.innerHTML=h;
+  }
+  function loadMedia(box){
+    var id=box.getAttribute('data-em');
+    fetch('/__obs/get?id='+encodeURIComponent(id),{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
+      if(!j||!j.ok)throw new Error((j&&j.error)||'Could not load media');
+      renderMedia(box,j.media);
+    }).catch(function(e){emErr(box,e.message);});
+  }
+  // Rebuild caption inputs so a later Save sends captions that match the new media list.
+  function syncCaptionInputs(form,media){
+    var photos=(media&&media.photos)||[],videos=(media&&media.videos)||[];
+    var anchor=form.querySelector('.em-box');
+    var old={pc:[],vc:[],tp:{},tv:{}};
+    form.querySelectorAll('[data-k="pc"]').forEach(function(el){old.pc[Number(el.getAttribute('data-i'))]=el;});
+    form.querySelectorAll('[data-k="vc"]').forEach(function(el){old.vc[Number(el.getAttribute('data-i'))]=el;});
+    var prev=form._mediaSrcs||{photos:[],videos:[]};
+    function keep(list,olds,srcs){
+      return list.map(function(m){var k=srcs.indexOf(m.src);return k>=0&&olds[k]?olds[k].value:null;});
+    }
+    var pcVals=keep(photos,old.pc,prev.photos),vcVals=keep(videos,old.vc,prev.videos);
+    var trKeep={};
+    form.querySelectorAll('[data-t="pcap"],[data-t="vcap"]').forEach(function(el){
+      var t=el.getAttribute('data-t'),i=Number(el.getAttribute('data-i')),l=el.getAttribute('data-l');
+      var srcs=t==='pcap'?prev.photos:prev.videos;
+      trKeep[t+'|'+srcs[i]+'|'+l]=el.value;
+    });
+    form.querySelectorAll('[data-k="pc"],[data-k="vc"]').forEach(function(el){var lab=el.closest('label');if(lab)lab.remove();});
+    form.querySelectorAll('[data-t="pcap"],[data-t="vcap"]').forEach(function(el){var lab=el.closest('label');if(lab)lab.remove();});
+    var html='';
+    photos.forEach(function(p,i){var v=pcVals[i]!=null?pcVals[i]:(p.cap||'');html+=fi('Photo '+(i+1)+' caption','pc',v,'text',' data-i="'+i+'" maxlength="200"');});
+    videos.forEach(function(p,i){var v=vcVals[i]!=null?vcVals[i]:(p.cap||'');html+=fi('Video '+(i+1)+' caption','vc',v,'text',' data-i="'+i+'" maxlength="200"');});
+    anchor.insertAdjacentHTML('afterend',html);
+    form.querySelectorAll('.tr').forEach(function(tr){
+      var l=(tr.querySelector('.label')||{}).textContent||'';
+      var add='';
+      photos.forEach(function(p,i){if(p.cap){var v=trKeep['pcap|'+p.src+'|'+l];add+='<label class="ef"><span class="label">Photo '+(i+1)+' caption</span><input type="text" data-t="pcap" data-i="'+i+'" data-l="'+esc(l)+'" value="'+esc(v||'')+'"></label>';}});
+      videos.forEach(function(p,i){if(p.cap){var v=trKeep['vcap|'+p.src+'|'+l];add+='<label class="ef"><span class="label">Video '+(i+1)+' caption</span><input type="text" data-t="vcap" data-i="'+i+'" data-l="'+esc(l)+'" value="'+esc(v||'')+'"></label>';}});
+      if(add)tr.insertAdjacentHTML('beforeend',add);
+    });
+    form._mediaSrcs={photos:photos.map(function(p){return p.src;}),videos:videos.map(function(v){return v.src;})};
+  }
+  function afterMediaChange(box,media){
+    renderMedia(box,media);
+    var form=box.closest('.edit-form');
+    if(form)syncCaptionInputs(form,media);
+    // Update the row summary in place; reloading the list would close the open edit form.
+    var row=box.closest('.pub-row');
+    var meta=row&&row.querySelector('.pub-meta');
+    if(meta){
+      var np=((media&&media.photos)||[]).length,nv=((media&&media.videos)||[]).length;
+      meta.textContent=meta.textContent.replace(/\d+ photos/,np+' photos').replace(/\d+ videos/,nv+' videos');
+    }
+    var thumb=row&&row.querySelector('.pub-thumb');
+    var first=media&&media.photos&&media.photos[0]&&media.photos[0].src;
+    if(thumb&&first)thumb.src=first;
+  }
+  function resizeForUpload(file){
+    return new Promise(function(resolve,reject){
+      var url=URL.createObjectURL(file);
+      var img=new Image();
+      img.onload=function(){
+        URL.revokeObjectURL(url);
+        var w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+        var max=2000;
+        if(Math.max(w,h)>max){var s=max/Math.max(w,h);w=Math.round(w*s);h=Math.round(h*s);}
+        var canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+        canvas.getContext('2d').drawImage(img,0,0,w,h);
+        var mime='image/jpeg';
+        try{if(canvas.toDataURL('image/webp').indexOf('data:image/webp')===0)mime='image/webp';}catch(e){}
+        var q=0.82;
+        var attempt=function(){
+          canvas.toBlob(function(blob){
+            if(!blob){reject(new Error('Could not read this photo.'));return;}
+            if(blob.size<=4.8*1024*1024){resolve({blob:blob,w:canvas.width,h:canvas.height});return;}
+            if(q>0.5){q-=0.1;attempt();return;}
+            if(canvas.width<600){reject(new Error('This photo is too large.'));return;}
+            var c2=document.createElement('canvas');c2.width=Math.round(canvas.width*0.8);c2.height=Math.round(canvas.height*0.8);
+            c2.getContext('2d').drawImage(canvas,0,0,c2.width,c2.height);canvas=c2;q=0.82;attempt();
+          },mime,q);
+        };
+        attempt();
+      };
+      img.onerror=function(){URL.revokeObjectURL(url);reject(new Error('Could not read this photo. Use JPEG, PNG or WebP.'));};
+      img.src=url;
+    });
+  }
+  function sendUpload(box,url,body,isForm,label){
+    return new Promise(function(resolve,reject){
+      var xhr=new XMLHttpRequest();
+      xhr.open('POST',url);
+      xhr.withCredentials=true;
+      if(!isForm)xhr.setRequestHeader('Content-Type','application/octet-stream');
+      xhr.upload.onprogress=function(ev){if(ev.lengthComputable)emStatus(box,label+' '+Math.round(ev.loaded/ev.total*100)+'%',ev.loaded/ev.total*100);};
+      xhr.onload=function(){
+        var j=null;try{j=JSON.parse(xhr.responseText);}catch(e){}
+        if(xhr.status>=200&&xhr.status<300&&j&&j.ok)resolve(j);else reject(new Error((j&&j.error)||('Upload failed ('+xhr.status+')')));
+      };
+      xhr.onerror=function(){reject(new Error('Upload failed: network error'));};
+      xhr.send(body);
+    });
+  }
+  function isVideoFile(file){
+    var type=String(file.type||'').toLowerCase(),name=String(file.name||'').toLowerCase();
+    return type.indexOf('video/')===0||/\.(mp4|mov|webm)$/.test(name);
+  }
+  async function uploadFiles(box,files){
+    var id=box.getAttribute('data-em');
+    var capEl=box.querySelector('[data-em-cap]');
+    var cap=capEl.value;
+    var pick=box.querySelector('[data-em-file]');
+    pick.disabled=true;emErr(box,'');
+    var last=null,done=0;
+    try{
+      for(var i=0;i<files.length;i++){
+        var file=files[i];
+        var label='Uploading '+(i+1)+' of '+files.length;
+        emStatus(box,label+' 0%',0);
+        var q='?id='+encodeURIComponent(id)+(cap?'&cap='+encodeURIComponent(cap):'');
+        if(isVideoFile(file)){
+          if(file.size>80*1024*1024)throw new Error('Each video must be 80 MB or smaller.');
+          last=await sendUpload(box,'/__obs/media-add'+q,file,false,label);
+        }else{
+          if(file.size>60*1024*1024)throw new Error('This photo is too large.');
+          var out=await resizeForUpload(file);
+          var fd=new FormData();
+          fd.append('file',out.blob,'photo.'+(out.blob.type==='image/webp'?'webp':'jpg'));
+          fd.append('w',String(out.w));fd.append('h',String(out.h));
+          last=await sendUpload(box,'/__obs/media-add'+q,fd,true,label);
+        }
+        done++;
+      }
+      emStatus(box,done===1?'Uploaded.':'Uploaded '+done+' files.',null);
+      capEl.value='';
+    }catch(e){
+      emStatus(box,done?('Uploaded '+done+', then stopped.'):'',null);
+      emErr(box,e&&e.message||'Upload failed');
+    }
+    pick.disabled=false;pick.value='';
+    if(last&&last.media)afterMediaChange(box,last.media);else loadMedia(box);
+  }
+  document.addEventListener('change',function(e){
+    var inp=e.target.closest('input[data-em-file]');if(!inp)return;
+    var box=inp.closest('.em-box');
+    var files=Array.prototype.slice.call(inp.files||[]);
+    if(files.length)uploadFiles(box,files);
+  });
+  document.addEventListener('click',function(e){
+    var b=e.target.closest('button[data-em-del],button[data-em-keep]');if(!b)return;
+    var card=b.closest('.em-card'),box=b.closest('.em-box');
+    if(b.hasAttribute('data-em-keep')){
+      b.remove();var d=card.querySelector('[data-em-del]');d.classList.remove('confirm');d.textContent='Delete';return;
+    }
+    if(!b.classList.contains('confirm')){
+      box.querySelectorAll('.em-del.confirm').forEach(function(o){o.classList.remove('confirm');o.textContent='Delete';var k=o.parentNode.querySelector('[data-em-keep]');if(k)k.remove();});
+      b.classList.add('confirm');b.textContent='Confirm delete';
+      b.insertAdjacentHTML('afterend','<button type="button" class="em-keep" data-em-keep>Keep</button>');
+      return;
+    }
+    b.disabled=true;emErr(box,'');
+    fetch('/__obs/media-delete',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:box.getAttribute('data-em'),src:card.getAttribute('data-src')})})
+      .then(function(r){return r.json().catch(function(){return {error:'Server error'};}).then(function(j){return {ok:r.ok,status:r.status,j:j};});})
+      .then(function(res){
+        if(res.ok&&res.j&&res.j.ok){emStatus(box,'Deleted.',null);afterMediaChange(box,res.j.media);return;}
+        emErr(box,(res.j&&res.j.error)||('Delete failed ('+res.status+')'));b.disabled=false;
+      }).catch(function(err){emErr(box,'Delete failed: '+(err&&err.message||'network'));b.disabled=false;});
+  });
 
   // ---- tabs ---------------------------------------------------------------
   var tabs=document.querySelectorAll('.tab');
@@ -1823,6 +2323,8 @@ export async function handleObs(request, env, ctx, opts) {
     "/__obs/edit": [["POST"], ["admin"], () => editObs(request, env, opts)],
     "/__obs/unpublish": [["POST"], ["admin"], () => unpublish(request, env, opts)],
     "/__obs/delete": [["POST"], ["admin"], () => deleteObs(request, env, opts)],
+    "/__obs/media-add": [["POST"], ["admin"], () => addMedia(request, env, opts)],
+    "/__obs/media-delete": [["POST"], ["admin"], () => deleteMedia(request, env, opts)],
   };
   const route = Object.prototype.hasOwnProperty.call(routes, path) ? routes[path] : null;
   if (route) {
