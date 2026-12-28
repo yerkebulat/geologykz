@@ -8,11 +8,12 @@ import { GEOLOGY_PATH, geologyBody, geologyCopy } from "./geology.js";
 export const SITE = "https://kzgeology.com";
 const LANGS = ["en", "ru", "kk"];
 const OG_IMAGE = SITE + "/og.png";
-const SEO_V = "32"; // bump to drop cached pages after a template change
+const SEO_V = "33"; // bump to drop cached pages after a template change
 const SPA_PATHS = ["/", "/about", "/about/made", "/about/geology", "/about/maps", "/sources", "/contribute", "/open-source", "/authors"];
 const SITEMAP_SPA_PATHS = SPA_PATHS.filter((p) => p !== "/about/geology" && p !== "/about/maps");
 const LOCALE = { en: "en_US", ru: "ru_RU", kk: "kk_KZ" };
 const CATALOG_TTL = 5 * 60 * 1000;
+const OBS_TTL = 60 * 1000; // observations change often (new photos and videos), so recheck sooner
 
 const T = {
   openOnMap: { en: "Open on map", ru: "Открыть на карте", kk: "Картада ашу" },
@@ -451,14 +452,14 @@ async function loadSheets500(env) {
 let OBS = null;
 
 async function loadObservations(env) {
-  if (OBS && Date.now() - OBS.at < CATALOG_TTL) return OBS;
+  if (OBS && Date.now() - OBS.at < OBS_TTL) return OBS;
   const obj = await env.TILES.get("public/data/observations.json");
-  if (!obj) return OBS || { at: Date.now(), list: [], byId: {}, bySlug: {}, uploaded: null };
+  if (!obj) return OBS || { at: Date.now(), list: [], byId: {}, bySlug: {}, ver: "0", uploaded: null };
   let d;
   try {
     d = JSON.parse(await obj.text());
   } catch (e) {
-    return OBS || { at: Date.now(), list: [], byId: {}, bySlug: {}, uploaded: null };
+    return OBS || { at: Date.now(), list: [], byId: {}, bySlug: {}, ver: "0", uploaded: null };
   }
   const list = [];
   const byId = {};
@@ -479,7 +480,8 @@ async function loadObservations(env) {
   }
   list.sort((a, b) => (obsField(a.p, "n", "en") < obsField(b.p, "n", "en") ? -1 : 1));
   const bySlug = assignObsSlugs(list);
-  OBS = { at: Date.now(), list, byId, bySlug, uploaded: obj.uploaded ? new Date(obj.uploaded).toISOString().slice(0, 10) : null };
+  const ver = String(obj.httpEtag || obj.etag || (obj.uploaded ? new Date(obj.uploaded).getTime() : "") || "0").replace(/[^A-Za-z0-9]/g, "") || "0";
+  OBS = { at: Date.now(), list, byId, bySlug, ver, uploaded: obj.uploaded ? new Date(obj.uploaded).toISOString().slice(0, 10) : null };
   return OBS;
 }
 
@@ -710,7 +712,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : ""}
 <meta name="theme-color" content="#fafaf9">
 <link rel="preload" href="/fonts/source-serif-pro-semibold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts/fonts.css?v=1">
-<link rel="stylesheet" href="/seo.css?v=3">
+<link rel="stylesheet" href="/seo.css?v=4">
 ${head}
 </head>
 <body>
@@ -923,7 +925,11 @@ function observationPage(o, lang, obs) {
   }
   const videos = (Array.isArray(p.videos) ? p.videos : []).filter((v) => v && typeof v.src === "string" && /^\/data\/observations\//.test(v.src));
   if (videos.length) {
-    body += `<h2>${esc(tr("videos", lang))}</h2><div class="sp-videos">` + videos.map((v) => `<video controls preload="metadata" src="${esc(v.src)}"></video>`).join("") + "</div>";
+    body += `<h2>${esc(tr("videos", lang))}</h2><div class="sp-videos">` + videos.map((v) => {
+      const cap = obsField(v, "cap", lang);
+      return `<figure class="sp-video"><video controls playsinline preload="metadata" src="${esc(v.src)}"></video>` +
+        (cap ? `<figcaption>${esc(cap)}</figcaption>` : "") + `</figure>`;
+    }).join("") + "</div>";
   }
   const idx = obs.list.findIndex((x) => x.id === o.id);
   const prev = idx > 0 ? obs.list[idx - 1] : null;
@@ -1237,7 +1243,9 @@ function redirect(location, status = 301) {
   return new Response(null, { status, headers: { Location: location, "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" } });
 }
 
-async function cachedHtml(request, ctx, key, build, status = 200) {
+const OBS_PAGE_CC = "public, max-age=60, s-maxage=300";
+
+async function cachedHtml(request, ctx, key, build, status = 200, cc = null) {
   const cache = caches.default;
   const ck = new Request("https://seo-cache.invalid/" + SEO_V + "/" + key);
   let hit = null;
@@ -1248,11 +1256,11 @@ async function cachedHtml(request, ctx, key, build, status = 200) {
   } else {
     body = await build();
     if (status === 200) {
-      const rec = new Response(body, { headers: { "Cache-Control": "public, max-age=3600" } });
+      const rec = new Response(body, { headers: { "Cache-Control": cc ? "public, max-age=300" : "public, max-age=3600" } });
       try { ctx && ctx.waitUntil ? ctx.waitUntil(cache.put(ck, rec)) : await cache.put(ck, rec); } catch (e) {}
     }
   }
-  const headers = htmlHeaders({ "Cache-Control": status === 200 ? "public, max-age=300, s-maxage=3600" : "no-store" });
+  const headers = htmlHeaders({ "Cache-Control": status === 200 ? (cc || "public, max-age=300, s-maxage=3600") : "no-store" });
   return new Response(request.method === "HEAD" ? null : body, { status, headers });
 }
 
@@ -1351,7 +1359,8 @@ export async function seoRoute(request, env, ctx, path) {
   }
 
   if (rest === "/observations") {
-    return cachedHtml(request, ctx, `${lang}/observations`, async () => observationsIndex(lang, await loadObservations(env)));
+    const obsIdx = await loadObservations(env);
+    return cachedHtml(request, ctx, `${lang}/observations/o${obsIdx.ver || "0"}`, async () => observationsIndex(lang, obsIdx), 200, OBS_PAGE_CC);
   }
 
   const om = /^\/observations\/([^/]+)$/.exec(rest);
@@ -1364,7 +1373,7 @@ export async function seoRoute(request, env, ctx, path) {
     let o = obs.bySlug[lower] || null;
     if (o) {
       if (key !== o.slug) return redirect(base + o.slug + url.search);
-      return cachedHtml(request, ctx, `${lang}/observations/${o.slug}`, async () => observationPage(o, lang, obs));
+      return cachedHtml(request, ctx, `${lang}/observations/${o.slug}/o${obs.ver || "0"}`, async () => observationPage(o, lang, obs), 200, OBS_PAGE_CC);
     }
     // old hex-id URLs move permanently to the readable slug
     o = obs.byId[lower] || null;

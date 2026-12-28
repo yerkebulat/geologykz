@@ -514,8 +514,10 @@
         }
         var capT = trText(m.cap, m.cap_i18n, p.id);
         return '<div class="obs-slide obs-slide-video' + (i === 0 ? " on" : "") + '" data-media="' + i + '">' +
+          '<div class="obs-vstage">' +
           '<video class="obs-slide-video-el" controls playsinline webkit-playsinline preload="metadata" src="' + esc(m.src) + '"></video>' +
           '<button type="button" class="obs-play" aria-label="Play" title="Play">' + PLAY_SVG + "</button>" +
+          "</div>" +
           (capT.text.trim() ? '<div class="obs-vcap" data-vcap="' + m.vi + '">' + esc(capT.text) + "</div>" : "") +
           "</div>";
       }).join("");

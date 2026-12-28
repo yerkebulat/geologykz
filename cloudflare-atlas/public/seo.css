@@ -50,7 +50,10 @@ a{color:var(--text);text-underline-offset:2px}
 .sp-obs-type{display:block;font-size:13px;color:var(--muted)}
 .sp-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.75rem}
 .sp-photos img{display:block;width:100%;height:auto;border:1px solid var(--rule)}
-.sp-videos video{display:block;width:100%;max-width:40rem;margin:.5rem 0}
+.sp-videos{display:flex;flex-wrap:wrap;align-items:flex-start;gap:1rem}
+.sp-video{margin:0;width:fit-content;max-width:100%;padding:.5rem;background:rgba(250,250,249,.96);border:1px solid #d6d3d1;border-radius:12px}
+.sp-video video{display:block;width:auto;height:auto;max-width:100%;max-height:min(70vh,560px);margin:0 auto;background:#292524;border-radius:8px;-webkit-tap-highlight-color:transparent}
+.sp-video figcaption{width:0;min-width:100%;box-sizing:border-box;margin:.5rem 0 .1rem;font-size:14px;line-height:1.45;color:#1c1917;overflow-wrap:anywhere}
 .sp-pager{display:flex;justify-content:space-between;gap:1rem;margin:1.4rem 0;padding-top:1rem;border-top:1px solid var(--rule)}
 .sp-pager a{text-decoration:none}
 .sp-pager a:hover{text-decoration:underline}
