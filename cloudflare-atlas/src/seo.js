@@ -8,7 +8,7 @@ import { GEOLOGY_PATH, geologyBody, geologyCopy } from "./geology.js";
 export const SITE = "https://kzgeology.com";
 const LANGS = ["en", "ru", "kk"];
 const OG_IMAGE = SITE + "/og.png";
-const SEO_V = "33"; // bump to drop cached pages after a template change
+const SEO_V = "34"; // bump to drop cached pages after a template change
 const SPA_PATHS = ["/", "/about", "/about/made", "/about/geology", "/about/maps", "/sources", "/contribute", "/open-source", "/authors"];
 const SITEMAP_SPA_PATHS = SPA_PATHS.filter((p) => p !== "/about/geology" && p !== "/about/maps");
 const LOCALE = { en: "en_US", ru: "ru_RU", kk: "kk_KZ" };
@@ -103,6 +103,18 @@ const T = {
   interpretation: { en: "Interpretation", ru: "Интерпретация", kk: "Интерпретация" },
   photos: { en: "Photos", ru: "Фотографии", kk: "Фотосуреттер" },
   videos: { en: "Videos", ru: "Видео", kk: "Бейнежазбалар" },
+  notePill: { en: "Note", ru: "Записка", kk: "Жазба" },
+  noteFilter: { en: "With explanatory note ({n})", ru: "С объяснительной запиской ({n})", kk: "Түсіндірме жазбасы бар ({n})" },
+  noteFilterAll: { en: "All sheets", ru: "Все листы", kk: "Барлық парақтар" },
+  explNote: { en: "Explanatory note", ru: "Объяснительная записка", kk: "Түсіндірме жазба" },
+  explNotes: { en: "Explanatory notes", ru: "Объяснительные записки", kk: "Түсіндірме жазбалар" },
+  noteKindGeo: { en: "Geological", ru: "Геологическая", kk: "Геологиялық" },
+  noteKindHydro: { en: "Hydrogeological", ru: "Гидрогеологическая", kk: "Гидрогеологиялық" },
+  noteKindForecast: { en: "Mineral forecast report", ru: "Отчет с картой прогноза полезных ископаемых", kk: "Пайдалы қазбалар болжамы туралы есеп" },
+  notePages: { en: "{n} pages", ru: "{n} стр.", kk: "{n} бет" },
+  noteRead: { en: "Read / print PDF", ru: "Читать / печатать PDF", kk: "PDF оқу / басып шығару" },
+  noteLang: { en: "Text in Russian", ru: "Текст на русском языке", kk: "Мәтіні орыс тілінде" },
+  noteOpen: { en: "Open to view and print.", ru: "Открыто для просмотра и печати.", kk: "Қарауға және басып шығаруға ашық." },
   notFound: { en: "Page not found", ru: "Страница не найдена", kk: "Бет табылмады" },
 };
 
@@ -399,27 +411,64 @@ async function loadCatalog(env) {
   return CAT;
 }
 
+
+function sheetNotes(s) {
+  const out = [];
+  for (const n of Array.isArray(s && s.notes) ? s.notes : []) {
+    if (!n || typeof n.url !== "string" || !/^\/data\/notes-200k\/[a-z0-9-]+\.pdf$/.test(n.url)) continue;
+    out.push({ url: n.url, title: String(n.title || ""), kind: n.kind === "hydro" || n.kind === "forecast" ? n.kind : "geo", pages: Number(n.pages) || 0, bytes: Number(n.bytes) || 0, source: n.source || "geokniga.org", sourceUrl: typeof n.sourceUrl === "string" && /^https:\/\/www\.geokniga\.org\//.test(n.sourceUrl) ? n.sourceUrl : "" });
+  }
+  return out;
+}
+
+function noteKindLabel(kind, lang) {
+  const k = kind === "hydro" ? "noteKindHydro" : kind === "forecast" ? "noteKindForecast" : "noteKindGeo";
+  return tr(k, lang);
+}
+
+function fmtBytes(n, lang) {
+  if (!n) return "";
+  const mb = n / (1024 * 1024);
+  const unit = { en: "MB", ru: "МБ", kk: "МБ" }[lang] || "MB";
+  const v = mb >= 10 ? Math.round(mb) : Math.round(mb * 10) / 10;
+  return String(v).replace(".", lang === "en" ? "." : ",") + " " + unit;
+}
+
 async function loadSheets(env) {
   if (SHEETS && Date.now() - SHEETS.at < CATALOG_TTL) return SHEETS;
-  const obj = await env.TILES.get("public/data/geo200-pilot/sheets.json");
-  if (!obj) return SHEETS || { at: Date.now(), list: [], bySlug: {}, uploaded: null, attribution: "" };
+  // Catalog with explanatory note links ships with the Worker assets; fall back to the R2 copy.
+  let text = null;
+  try {
+    const a = await env.ASSETS.fetch(new Request(SITE + "/docs/note-files/geo200-sheets.json"));
+    if (a.ok) text = await a.text();
+  } catch (e) {}
+  if (text == null) {
+    const obj = await env.TILES.get("public/data/geo200-pilot/sheets.json");
+    if (obj) text = await obj.text();
+  }
+  if (text == null) return SHEETS || { at: Date.now(), list: [], bySlug: {}, uploaded: null, attribution: "" };
   let d;
   try {
-    d = JSON.parse(await obj.text());
+    d = JSON.parse(text);
   } catch (e) {
     return SHEETS || { at: Date.now(), list: [], bySlug: {}, uploaded: null, attribution: "" };
   }
+  let sheetsUploaded = null;
+  try {
+    const ho = await env.TILES.head("public/data/geo200-pilot/sheets.json");
+    if (ho && ho.uploaded) sheetsUploaded = new Date(ho.uploaded).toISOString().slice(0, 10);
+  } catch (e) {}
   const list = [];
   const bySlug = {};
   for (const s of d.sheets || []) {
     const slug = String(s.id || "").toLowerCase();
     if (!slugOk(slug) || !Array.isArray(s.bounds) || s.bounds.length < 4) continue;
-    const row = { id: s.id, slug, edition: s.edition, series: s.series, bounds: s.bounds, year: s.year || null, source: s.source || null };
+    const row = { id: s.id, slug, edition: s.edition, series: s.series, bounds: s.bounds, year: s.year || null, source: s.source || null, notes: sheetNotes(s) };
     list.push(row);
     bySlug[slug] = row;
   }
   list.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  SHEETS = { at: Date.now(), list, bySlug, uploaded: obj.uploaded ? new Date(obj.uploaded).toISOString().slice(0, 10) : null, attribution: d.attribution || "" };
+  SHEETS = { at: Date.now(), list, bySlug, uploaded: sheetsUploaded, attribution: d.attribution || "" };
   return SHEETS;
 }
 
@@ -716,7 +765,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : ""}
 <meta name="theme-color" content="#fafaf9">
 <link rel="preload" href="/fonts/source-serif-pro-semibold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts/fonts.css?v=1">
-<link rel="stylesheet" href="/seo.css?v=4">
+<link rel="stylesheet" href="/seo.css?v=5">
 ${head}
 </head>
 <body>
@@ -760,6 +809,28 @@ function facts(rows) {
   return '<dl class="sp-facts">' + r.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join("") + "</dl>";
 }
 
+
+function notesCard(sheet, lang) {
+  const notes = sheet.notes || [];
+  if (!notes.length) return "";
+  const h = notes.length > 1 ? tr("explNotes", lang) : tr("explNote", lang);
+  let out = `<section class="sp-note-card" aria-labelledby="sp-note-h"><h2 id="sp-note-h">${esc(h)}</h2>`;
+  for (const n of notes) {
+    const meta = [noteKindLabel(n.kind, lang), n.pages ? tr("notePages", lang, { n: n.pages }) : "", fmtBytes(n.bytes, lang), tr("noteLang", lang)].filter(Boolean).join(" · ");
+    const credit = n.sourceUrl
+      ? `<a href="${esc(n.sourceUrl)}" target="_blank" rel="noopener">${esc(n.source || "geokniga.org")}</a>`
+      : esc(n.source || "geokniga.org");
+    out += `<div class="sp-note-item">` +
+      (n.title ? `<p class="sp-note-title">${esc(n.title)}</p>` : "") +
+      `<p class="sp-note-meta">${esc(meta)}</p>` +
+      `<p class="sp-note-src">${esc(tr("source", lang))}: ${credit}</p>` +
+      `<p><a class="sp-note-btn" href="${esc(n.url)}" target="_blank" rel="noopener">${esc(tr("noteRead", lang))}</a></p>` +
+      `</div>`;
+  }
+  out += `<p class="sp-note-open">${esc(tr("noteOpen", lang))}</p></section>`;
+  return out;
+}
+
 function sheetPage(sheet, lang, sheets) {
   const rest = "/sheets/" + sheet.slug;
   const ext = extentText(sheet.bounds, lang);
@@ -790,6 +861,7 @@ function sheetPage(sheet, lang, sheets) {
       [tr("source", lang), esc(credit)],
     ]) +
     `<p><a class="sp-cta" href="${esc(deep)}">${esc(tr("openOnMap", lang))}</a></p>` +
+    notesCard(sheet, lang) +
     (near.length
       ? `<h2>${esc(tr("adjacent", lang))}</h2><ul class="sp-chips">` + near.map((o) => `<li><a href="${esc(prefix(lang) + "/sheets/" + o.slug)}">${esc(o.id)}</a></li>`).join("") + "</ul>"
       : "");
@@ -1090,6 +1162,10 @@ function mapsBody(lang, cat, sheets, sheets500, obs) {
     body += "</ul>";
   }
   body += `<h2>${esc(tr("sheetsH", lang))}</h2>`;
+  const noted = sheets.list.filter((s) => s.notes && s.notes.length).length;
+  if (noted) {
+    body += `<div class="sp-note-filter" role="group" aria-label="${esc(tr("sheetsH", lang))}"><button type="button" class="sp-note-toggle" data-note-filter aria-pressed="false">${esc(tr("noteFilter", lang, { n: noted }))}</button></div>`;
+  }
   const zones = new Map();
   for (const s of sheets.list) {
     const z = zoneOf(s.id);
@@ -1097,7 +1173,10 @@ function mapsBody(lang, cat, sheets, sheets500, obs) {
     zones.get(z).push(s);
   }
   for (const [z, list] of zones) {
-    body += `<h3>${esc(z)}</h3><ul class="sp-chips">` + list.map((s) => `<li><a href="${esc(p + "/sheets/" + s.slug)}">${esc(s.id)}</a></li>`).join("") + "</ul>";
+    body += `<div class="sp-zone" data-zone200><h3>${esc(z)}</h3><ul class="sp-chips">` + list.map((s) => `<li${s.notes && s.notes.length ? ' class="sp-has-note"' : ""}><a href="${esc(p + "/sheets/" + s.slug)}">${esc(s.id)}${s.notes && s.notes.length ? `<span class="sp-note-pill">${esc(tr("notePill", lang))}</span>` : ""}</a></li>`).join("") + "</ul></div>";
+  }
+  if (noted) {
+    body += `<script>(function(){var b=document.querySelector("[data-note-filter]");if(!b)return;b.addEventListener("click",function(){var on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",on?"true":"false");document.documentElement.classList.toggle("sp-notes-only",on);var zones=document.querySelectorAll("[data-zone200]");zones.forEach(function(z){z.hidden=on&&!z.querySelector("li.sp-has-note");});});})();</script>`;
   }
   body += `<h2>${esc(tr("sheets500H", lang))}</h2>`;
   if (sheets500 && sheets500.list.length) {

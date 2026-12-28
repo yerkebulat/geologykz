@@ -8,7 +8,7 @@
     {
       key: "geo200",
       store: "atlas-geo200-pilot-v1",
-      data: "data/geo200-pilot/sheets.json?v=gk10",
+      data: "data/geo200-pilot/sheets.json?v=gk11",
       sheetCount: 502,
       credit: "Gosgeolkarta 1:200,000 geological sheets. Scans from Mail.ru and geokniga.org.",
       titleKey: "layer.geo200",
@@ -114,14 +114,14 @@
       ((map.getStyle() && map.getStyle().layers) || []).forEach((l) => {
         const id = l && l.id;
         if (!id) return;
-        if (id === p + "fill" || id === p + "outline" || id === p + "label" || id === p + "label-hi" || id.startsWith(p + "scan-")) {
+        if (id === p + "fill" || id === p + "outline" || id === p + "note-outline" || id === p + "label" || id === p + "label-hi" || id.startsWith(p + "scan-")) {
           if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", vis);
         }
       });
     }
     function visOutlines() {
       const value = wantedVis();
-      [p + "outline", p + "fill", p + "label", p + "label-hi"].forEach((id) => {
+      [p + "outline", p + "note-outline", p + "fill", p + "label", p + "label-hi"].forEach((id) => {
         if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", value);
       });
     }
@@ -136,7 +136,7 @@
             type: "FeatureCollection",
             features: meta.sheets.map((s) => ({
               type: "Feature",
-              properties: { id: s.id, edition: s.edition },
+              properties: { id: s.id, edition: s.edition, note: Array.isArray(s.notes) && s.notes.length ? 1 : 0 },
               geometry: s.geometry
             }))
           }
@@ -162,6 +162,18 @@
           paint: { "line-color": "#1e3a5f", "line-width": 1.6, "line-opacity": 1 }
         }, before);
       }
+
+      if (key === "geo200" && !map.getLayer(p + "note-outline")) {
+        map.addLayer({
+          id: p + "note-outline",
+          type: "line",
+          source: p + "outlines",
+          filter: ["==", ["get", "note"], 1],
+          maxzoom: 5.2,
+          layout: { visibility: "none" },
+          paint: { "line-color": "#78716c", "line-width": 2.4, "line-opacity": 0.9 }
+        }, before);
+      }
       if (!map.getLayer(p + "label")) {
         map.addLayer({
           id: p + "label",
@@ -170,7 +182,7 @@
           maxzoom: 5.2,
           layout: {
             visibility: "none",
-            "text-field": ["get", "id"],
+            "text-field": ["case", ["==", ["get", "note"], 1], ["concat", ["get", "id"], " *"], ["get", "id"]],
             "text-size": ["interpolate", ["linear"], ["zoom"], 4, 10, 7, 12],
             "text-font": ["Noto Sans Bold"],
             "text-allow-overlap": false,
@@ -191,7 +203,7 @@
           minzoom: 5.2,
           layout: {
             visibility: wantedVis(),
-            "text-field": ["get", "id"],
+            "text-field": ["case", ["==", ["get", "note"], 1], ["concat", ["get", "id"], " *"], ["get", "id"]],
             "text-size": 11,
             "text-font": ["Noto Sans Bold"],
             "text-allow-overlap": false,
@@ -266,12 +278,134 @@
       if (window.atlasCompare && window.atlasCompare.sync) window.atlasCompare.sync();
     }
 
+
+    // Explanatory notes (1:200,000 only): a small warm-stone card for the sheet
+    // under the map centre, or for a sheet the user taps.
+    const notesOn = key === "geo200";
+    let noteCard = null;
+    let pinnedId = null;
+    let dismissedId = null;
+
+    function sheetNotes(s) {
+      return s && Array.isArray(s.notes) ? s.notes.filter((n) => n && typeof n.url === "string" && n.url.startsWith("/data/notes-200k/")) : [];
+    }
+    function inRing(x, y, ring) {
+      let inside = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+        if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+      return inside;
+    }
+    function inSheet(s, lng, lat) {
+      const b = s.bounds || [];
+      if (b.length < 4 || lng < b[0] || lng > b[2] || lat < b[1] || lat > b[3]) return false;
+      const g = s.geometry;
+      if (!g) return true;
+      const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+      if (!polys.length) return true;
+      return polys.some((poly) => inRing(lng, lat, poly[0]) && !poly.slice(1).some((hole) => inRing(lng, lat, hole)));
+    }
+    function sheetAt(lngLat) {
+      if (!meta || !meta.sheets) return null;
+      let lng = lngLat.lng;
+      const lat = lngLat.lat;
+      while (lng > 180) lng -= 360;
+      while (lng < -180) lng += 360;
+      return meta.sheets.find((s) => inSheet(s, lng, lat)) || null;
+    }
+    function kindLabel(n) {
+      if (n.kind === "hydro") return t("note200.hydro");
+      if (n.kind === "forecast") return t("note200.forecast");
+      return t("note200.geo");
+    }
+    function ensureCard() {
+      if (noteCard) return noteCard;
+      const host = document.getElementById("mapview") || document.body;
+      noteCard = document.createElement("div");
+      noteCard.className = "g200-note";
+      noteCard.id = "geo200-note";
+      noteCard.hidden = true;
+      noteCard.setAttribute("role", "region");
+      host.appendChild(noteCard);
+      noteCard.addEventListener("click", (ev) => {
+        const x = ev.target.closest && ev.target.closest(".g200-note-x");
+        if (!x) return;
+        dismissedId = noteCard.dataset.sheet || null;
+        pinnedId = null;
+        noteCard.hidden = true;
+      });
+      return noteCard;
+    }
+    function renderCard(sheet) {
+      const card = ensureCard();
+      const notes = sheetNotes(sheet);
+      card.dataset.sheet = sheet.id;
+      const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      const multi = notes.length > 1;
+      const links = notes.map((n) => {
+        const label = multi ? kindLabel(n) : t("note200.title");
+        const sub = multi ? t("note200.title") : kindLabel(n);
+        return '<a class="g200-note-btn" href="' + esc(n.url) + '" target="_blank" rel="noopener">' +
+          '<span class="g200-note-btn-t">' + esc(label) + '</span>' +
+          '<span class="g200-note-btn-s">' + esc(sub) + (n.pages ? ", " + esc(t("note200.pages", { n: n.pages })) : "") + "</span></a>";
+      }).join("");
+      card.innerHTML = '<div class="g200-note-head"><span class="g200-note-id">' + esc(sheet.id) + '</span>' +
+        '<span class="g200-note-scale">1:200 000</span>' +
+        '<button type="button" class="g200-note-x" aria-label="' + esc(t("note200.close")) + '">&times;</button></div>' +
+        '<div class="g200-note-links">' + links + "</div>";
+      card.hidden = false;
+    }
+    function updateNoteCard() {
+      if (!notesOn) return;
+      if (!on || !layerShown() || !meta) {
+        if (noteCard) noteCard.hidden = true;
+        pinnedId = null;
+        return;
+      }
+      let sheet = null;
+      if (pinnedId) sheet = meta.sheets.find((s) => s.id === pinnedId) || null;
+      if (!sheet || !sheetNotes(sheet).length) {
+        pinnedId = null;
+        sheet = sheetAt(map.getCenter());
+      }
+      if (!sheet || !sheetNotes(sheet).length) {
+        if (noteCard) noteCard.hidden = true;
+        dismissedId = null;
+        return;
+      }
+      if (dismissedId === sheet.id && !pinnedId) {
+        if (noteCard) noteCard.hidden = true;
+        return;
+      }
+      if (dismissedId && dismissedId !== sheet.id) dismissedId = null;
+      renderCard(sheet);
+    }
+    if (notesOn) {
+      map.on("moveend", updateNoteCard);
+      map.on("click", (e) => {
+        if (!on || !layerShown() || !meta) return;
+        if (e.originalEvent && e.originalEvent.defaultPrevented) return;
+        const s = sheetAt(e.lngLat);
+        if (s && sheetNotes(s).length) {
+          pinnedId = s.id;
+          dismissedId = null;
+          renderCard(s);
+        } else if (pinnedId) {
+          pinnedId = null;
+          updateNoteCard();
+        }
+      });
+      if (window.atlasI18n && window.atlasI18n.onChange) window.atlasI18n.onChange(() => updateNoteCard());
+    }
+
     async function load() {
       const r = await fetch(cfg.data, { credentials: "same-origin" });
       if (!r.ok) throw new Error("sheets " + r.status);
       meta = await r.json();
       addOutlineLayers();
       syncScans();
+      updateNoteCard();
     }
 
     function setOn(v) {
@@ -280,6 +414,7 @@
       if (!on && window.atlasLegend200 && !anyVsegeiOn(key)) window.atlasLegend200.close();
       visOutlines();
       syncScans();
+      updateNoteCard();
       try { localStorage.setItem(cfg.store, on ? "1" : "0"); } catch (e) {}
       if (hooksSafe.onUpdate) hooksSafe.onUpdate();
     }

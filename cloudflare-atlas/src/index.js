@@ -7,6 +7,7 @@ import { handleDemTile } from "./dem.js";
 import { checkPublicPmtiles, issueTileToken } from "./pmtiles-guard.js";
 import { emailRaw } from "./email.js";
 import { getSession, attemptLogin, loadStore, COOKIE as SESSION_COOKIE, MAX_AGE as SESSION_MAX_AGE } from "./users.js";
+import { NOTE_ORIGINS, NOTE_BUNDLED, NOTE_FILES_DIR } from "./notes-origins.js";
 
 /* Same app for the public site and the password-gated atlas.
    Data is served from R2 (processed layers and PMTiles only). */
@@ -45,6 +46,7 @@ const TILE_RE = /^(200k|usgs|geo)\/[A-Za-z0-9][A-Za-z0-9._-]*\.(pmtiles|json)$/;
 const DEM_TILE_RE = /^dem\/(\d{1,2})\/(\d{1,6})\/(\d{1,6})\.png$/;
 const DATA_RE = /^data\/[A-Za-z0-9._/-]+$/;
 const RAW_RE = /\.(tiff?|kmz|kml|pdf)$/i;
+const NOTE_PDF_RE = /^\/data\/notes-200k\/[a-z0-9-]+\.pdf$/;
 /* Public 1967 map notes only. All other PDFs and /docs/* stay 404. Not in git. */
 const PUBLIC_DOCS = new Set([
   "docs/Notes_engl.pdf",
@@ -411,6 +413,83 @@ async function handleBasemap(request, env, headersOut) {
     return new Response(null, { status: res.status, headers: h });
   }
   return new Response(res.body, { status: res.status, headers: h });
+}
+
+
+// 1:200,000 explanatory notes. Served as whole PDFs only:
+// 1. from R2 when already stored,
+// 2. from the bundled asset for notes that are not byte-identical GeoKniga PDFs,
+// 3. otherwise fetched once from the verified GeoKniga PDF and stored in R2 for next time.
+function noteHeaders(indexable, slug, length) {
+  const h = {
+    ...baseHeaders(indexable),
+    "Content-Type": "application/pdf",
+    "Content-Disposition": 'inline; filename="' + slug + '"',
+    "Cache-Control": "public, max-age=86400",
+    "Accept-Ranges": "bytes",
+  };
+  if (length != null) h["Content-Length"] = String(length);
+  return h;
+}
+
+async function serveBundledNote(env, request, slug, indexable) {
+  const assetUrl = new URL(request.url);
+  assetUrl.pathname = NOTE_FILES_DIR + slug;
+  assetUrl.search = "";
+  const headers = new Headers();
+  const range = request.headers.get("Range");
+  if (range) headers.set("Range", range);
+  const res = await env.ASSETS.fetch(new Request(assetUrl.toString(), { method: "GET", headers }));
+  if (res.status !== 200 && res.status !== 206) return deny(404, "Not found");
+  const h = new Headers(noteHeaders(indexable, slug));
+  for (const k of ["content-length", "content-range"]) {
+    const v = res.headers.get(k);
+    if (v) h.set(k, v);
+  }
+  if (request.method === "HEAD") return new Response(null, { status: res.status, headers: h });
+  return new Response(res.body, { status: res.status, headers: h });
+}
+
+async function serveNotePdf(env, ctx, key, request, indexable) {
+  const slug = key.split("/").pop();
+  const whole = await env.TILES.head(key);
+  if (whole) {
+    const res = await serveR2(env, key, request, indexable, slug);
+    const h = new Headers(res.headers);
+    if (res.ok || res.status === 206) {
+      h.set("Content-Type", "application/pdf");
+      h.set("Content-Disposition", 'inline; filename="' + slug + '"');
+      h.set("Cache-Control", "public, max-age=86400");
+    }
+    return new Response(res.body, { status: res.status, headers: h });
+  }
+  if (NOTE_BUNDLED.has(slug)) return serveBundledNote(env, request, slug, indexable);
+  const origin = NOTE_ORIGINS[slug];
+  if (!origin) return deny(404, "Not found");
+  let upstream;
+  try {
+    upstream = await fetch(origin, { headers: { "User-Agent": "Mozilla/5.0" }, redirect: "follow" });
+  } catch (e) {
+    return deny(502, "Note unavailable");
+  }
+  if (!upstream.ok) return deny(502, "Note unavailable");
+  const buf = await upstream.arrayBuffer();
+  const b = new Uint8Array(buf);
+  if (b.length < 5 || b[0] !== 0x25 || b[1] !== 0x50 || b[2] !== 0x44 || b[3] !== 0x46) return deny(502, "Note unavailable");
+  if (ctx && ctx.waitUntil) {
+    ctx.waitUntil(env.TILES.put(key, buf, { httpMetadata: { contentType: "application/pdf" } }).catch(() => {}));
+  }
+  const size = b.length;
+  const range = parseRange(request.headers.get("Range"), size);
+  if (range) {
+    const h = noteHeaders(indexable, slug, range.length);
+    h["Content-Range"] = "bytes " + range.start + "-" + range.end + "/" + size;
+    if (request.method === "HEAD") return new Response(null, { status: 206, headers: h });
+    return new Response(b.slice(range.offset, range.offset + range.length), { status: 206, headers: h });
+  }
+  const h = noteHeaders(indexable, slug, size);
+  if (request.method === "HEAD") return new Response(null, { status: 200, headers: h });
+  return new Response(buf, { status: 200, headers: h });
 }
 
 async function serveR2(env, key, request, indexable, typeKey = key) {
@@ -867,6 +946,16 @@ const app = {
       return serveR2(env, key, request, false);
     }
 
+    // 1:200,000 explanatory notes, open to view and print. Only this folder is exempt from the PDF block.
+    if (NOTE_PDF_RE.test(path)) {
+      if (request.method !== "GET" && request.method !== "HEAD") return deny(405, "Method not allowed");
+      if (!(await rateLimit(request, env, "data", DATA_RATE_LIMIT))) return deny(429, "Too many requests");
+      if (!refererAllowed(request, env)) return deny(403, "Forbidden");
+      if (isAtlas && !session) return deny(401, "Unauthorized");
+      const noteKey = "public" + path;
+      return serveNotePdf(env, ctx, noteKey, request, indexable);
+    }
+
     const docKey = path.replace(/^\/+/, "");
     if (PUBLIC_DOCS.has(docKey)) {
       if (request.method !== "GET" && request.method !== "HEAD") return deny(405, "Method not allowed");
@@ -928,6 +1017,27 @@ const app = {
             "Cache-Control": cacheFor("maps.json"),
           },
         });
+      }
+
+      // 1:200,000 sheet catalog with explanatory note links, shipped with the Worker assets.
+      if (path === "/data/geo200-pilot/sheets.json") {
+        if (request.method !== "GET" && request.method !== "HEAD") return deny(405, "Method not allowed");
+        if (!(await rateLimit(request, env, "data", DATA_RATE_LIMIT))) return deny(429, "Too many requests");
+        if (!refererAllowed(request, env)) return deny(403, "Forbidden");
+        if (isAtlas && !session) return deny(401, "Unauthorized");
+        const assetUrl = new URL(request.url);
+        assetUrl.pathname = NOTE_FILES_DIR + "geo200-sheets.json";
+        assetUrl.search = "";
+        const res = await env.ASSETS.fetch(new Request(assetUrl.toString(), { method: request.method }));
+        if (res.ok) {
+          const h = new Headers(res.headers);
+          for (const [k, v] of Object.entries(headersOut)) if (!h.has(k)) h.set(k, v);
+          h.delete("set-cookie");
+          h.delete("etag");
+          h.set("Content-Type", "application/json; charset=utf-8");
+          h.set("Cache-Control", "private, max-age=86400");
+          return new Response(request.method === "HEAD" ? null : res.body, { status: 200, headers: h });
+        }
       }
 
       if (path.startsWith("/data/")) {

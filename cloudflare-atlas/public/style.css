@@ -1738,3 +1738,20 @@ body.ar-on .maplibregl-popup {
 .ar-lg-eye:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 .ar-lg-off { opacity: 0.45; }
 .ar-lg-head.ar-lg-off .ar-lg-eye { opacity: 1; }
+
+/* 1:200,000 explanatory note card (warm stone) */
+.g200-note{position:absolute;left:50%;bottom:max(16px, calc(env(safe-area-inset-bottom, 0px) + 16px));transform:translateX(-50%);z-index:3;box-sizing:border-box;width:max-content;max-width:min(360px, calc(100vw - 24px));padding:8px 10px 10px;background:rgba(250,250,249,.96);border:1px solid #d6d3d1;border-radius:12px;box-shadow:0 4px 18px rgba(28,25,23,.12);color:#1c1917;font:12.5px/1.35 Inter,system-ui,sans-serif;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.g200-note[hidden]{display:none !important}
+.g200-note-head{display:flex;align-items:center;gap:8px;margin:0 0 6px}
+.g200-note-id{font-weight:700;font-size:13px;letter-spacing:.01em}
+.g200-note-scale{color:#78716c;font-size:11.5px}
+.g200-note-x{margin-left:auto;width:26px;height:26px;padding:0;border:1px solid #d6d3d1;border-radius:8px;background:rgba(250,250,249,.96);color:#44403c;font:inherit;font-size:17px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.g200-note-x:hover{background:#f5f5f4;color:#1c1917}
+.g200-note-x:focus-visible,.g200-note-btn:focus-visible{outline:2px solid #1c1917;outline-offset:2px}
+.g200-note-links{display:flex;flex-wrap:wrap;gap:6px}
+.g200-note-btn{display:flex;flex-direction:column;gap:1px;flex:1 1 auto;min-width:0;padding:6px 10px;border:1px solid #d6d3d1;border-radius:9px;background:#f5f5f4;color:#1c1917;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.g200-note-btn:hover{background:#e7e5e4;border-color:#a8a29e}
+.g200-note-btn:active{background:#e7e5e4;color:#1c1917}
+.g200-note-btn-t{font-weight:600;font-size:12.5px}
+.g200-note-btn-s{color:#57534e;font-size:11px;overflow-wrap:anywhere}
+@media (max-width:700px){.g200-note{bottom:max(64px, calc(env(safe-area-inset-bottom, 0px) + 64px));max-width:calc(100vw - 20px);padding:7px 8px 8px}.g200-note-links{flex-direction:column}}

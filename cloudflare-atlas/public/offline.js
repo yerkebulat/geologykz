@@ -86,7 +86,7 @@
     var map = window.atlasMap;
     if (!map || !map.getBounds) return Promise.resolve();
     var jobs = [];
-    [['geo200', '/data/geo200-pilot/sheets.json?v=gk10'], ['geo500', '/data/geo500/sheets.json?v=1']].forEach(function (pair) {
+    [['geo200', '/data/geo200-pilot/sheets.json?v=gk11'], ['geo500', '/data/geo500/sheets.json?v=1']].forEach(function (pair) {
       if (!layerOn(pair[0])) return;
       jobs.push(fetch(pair[1], { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
         if (!d || !Array.isArray(d.sheets)) return;

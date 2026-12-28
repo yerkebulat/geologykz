@@ -1635,7 +1635,7 @@
   function loadSheetsList() {
     if (sheetsList || sheetsLoading) return;
     sheetsLoading = true;
-    fetch('/data/geo200-pilot/sheets.json?v=gk10', { credentials: 'same-origin' })
+    fetch('/data/geo200-pilot/sheets.json?v=gk11', { credentials: 'same-origin' })
       .then(r => (r.ok ? r.json() : { sheets: [] }))
       .then(d => {
         sheetsList = (d.sheets || []).map(s => {
