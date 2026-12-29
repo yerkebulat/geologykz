@@ -463,7 +463,28 @@ body.sketch-on .g200-note{display:none !important}
 
 .sketch-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .sketch-grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.sketch-grid-geo{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .sketch-grid-5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.sketch-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.sketch-panel .sketch-grid-sym .sketch-tile{min-height:44px;padding:5px 2px 4px}
+.sketch-grid-sym .sketch-tile-label{font-size:10.5px;white-space:normal;overflow:visible;text-overflow:clip}
+.sketch-grid-geo .sketch-tile-label{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:normal;word-break:normal}
+.sketch-grid-geo .sketch-tile{min-height:50px;justify-content:flex-start}
+.sketch-active-name{text-align:left;padding:1px 2px 0;font-size:12.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.sketch-look-row{display:flex;flex-direction:column;gap:10px}
+.sketch-look-row[hidden]{display:none}
+.sketch-look-row .sketch-colours,.sketch-look-row .sketch-colours-quick{display:flex;width:100%}
+.sketch-look-row .sketch-colours-quick{justify-content:space-between;gap:6px}
+.sketch-look-row .sketch-recent:empty{display:none}
+.sketch-look-row.is-symbol{gap:6px}
+.sketch-look-row.is-symbol .sketch-section{gap:3px}
+.sketch-look-row.is-symbol > .sketch-section:last-child{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:10px}
+.sketch-look-row.is-symbol > .sketch-section:last-child .sketch-sec-head{display:contents}
+.sketch-look-row.is-symbol .sketch-slider{width:100%;min-width:0;height:22px}
+.sketch-strike .sketch-sec-head{display:none}
+.sketch-strike{gap:2px}
+.sketch-strike .sketch-num-row{margin-top:0}
+.sketch-strike .sketch-slider{height:20px}
 
 .sketch-panel .sketch-tile{width:100%;height:auto;min-height:46px;padding:6px 3px 5px;flex-direction:column;gap:3px;background:var(--bg);border:1px solid var(--line);border-radius:8px}
 .sketch-panel .sketch-tile:hover{background:var(--soft);border-color:#d6d3d1}
@@ -558,6 +579,8 @@ body.sketch-on .g200-note{display:none !important}
   .sketch-collapse-ico{transform:rotate(-90deg)}
   .sketch-tab-body{padding:8px 12px calc(10px + env(safe-area-inset-bottom, 0px))}
   .sketch-tab-pane{gap:8px}
+  .sketch-look-row{gap:8px}
+  .sketch-panel .sketch-grid-sym .sketch-tile{min-height:40px}
   .sketch-section{gap:5px}
   .sketch-panel .sketch-color,.sketch-panel .sketch-color-custom{width:34px;height:34px}
   .sketch-panel .sketch-tile{min-height:44px}
@@ -1858,3 +1881,6 @@ body.ar-on .maplibregl-popup {
 @media (prefers-reduced-motion:reduce){
   #geo200-note,#geo200-note *{animation:none;transition:none}
 }
+
+.sketch-sec-sym > .sketch-sec-head{display:none}
+.sketch-active-name{font-size:13px;line-height:18px}

@@ -69,9 +69,9 @@
         { id: 'none', icon: ico.geoNone, labelKey: 'sketch.geoNone', shortKey: 'sketch.geoNone' },
         { id: 'fault', icon: ico.geoFault, labelKey: 'sketch.geoFault', shortKey: 'sketch.geoFault' },
         { id: 'thrust', icon: ico.geoThrust, labelKey: 'sketch.geoThrust', shortKey: 'sketch.geoThrust' },
-        { id: 'anticline', icon: ico.geoAnticline, labelKey: 'sketch.geoAnticline', shortKey: 'sketch.geoAnticlineShort' },
-        { id: 'syncline', icon: ico.geoSyncline, labelKey: 'sketch.geoSyncline', shortKey: 'sketch.geoSynclineShort' },
-        { id: 'inferred', icon: ico.geoInferred, labelKey: 'sketch.geoInferred', shortKey: 'sketch.geoInferredShort' },
+        { id: 'anticline', icon: ico.geoAnticline, labelKey: 'sketch.geoAnticline', shortKey: 'sketch.geoAnticline' },
+        { id: 'syncline', icon: ico.geoSyncline, labelKey: 'sketch.geoSyncline', shortKey: 'sketch.geoSyncline' },
+        { id: 'inferred', icon: ico.geoInferred, labelKey: 'sketch.geoInferred', shortKey: 'sketch.geoInferred' },
         { id: 'concealed', icon: ico.geoConcealed, labelKey: 'sketch.geoConcealed', shortKey: 'sketch.geoConcealed' }
       ];
       const GEO_SPACING = { fault: 28, thrust: 30, anticline: 140, syncline: 140 };
@@ -79,6 +79,7 @@
       const SYMS = ['strike', 'sample', 'outcrop', 'well'];
       const SYM_KEYS = { strike: 'sketch.symStrike', sample: 'sketch.symSample', outcrop: 'sketch.symOutcrop', well: 'sketch.symWell' };
       const SYM_SHORT_KEYS = { strike: 'sketch.symStrikeShort', sample: 'sketch.symSample', outcrop: 'sketch.symOutcrop', well: 'sketch.symWell' };
+      const TOOL_NAME_KEYS = { hand: 'tool.hand', select: 'tool.select', pencil: 'tool.pencil', bezier: 'tool.bezier', shape: 'tool.shapes', fill: 'tool.fill', erase: 'tool.eraser', text: 'tool.text', symbol: 'tool.symbol' };
       const SYM_ICO = { strike: 'symStrike', sample: 'symSample', outcrop: 'symOutcrop', well: 'symWell' };
       const SYM_RADIUS = { strike: 24, sample: 14, outcrop: 13, well: 13 };
       const VALID_TABS = ['draw', 'shapes', 'text', 'symbols', 'layers', 'export'];
@@ -317,8 +318,12 @@
       labelEl(exportViewBtn, 'sketch.tab.export');
       const collapseBtn = mkBtn({ 'data-act': 'collapse', class: 'sketch-collapse' }, ico.collapse); labelEl(collapseBtn, 'sketch.collapse');
       actRight.appendChild(layersViewBtn); actRight.appendChild(exportViewBtn); actRight.appendChild(collapseBtn);
+      const activeName = document.createElement('div');
+      activeName.className = 'sketch-active-name';
+      activeName.setAttribute('aria-live', 'polite');
       actions.appendChild(actLeft); actions.appendChild(actRight);
       head.appendChild(actions);
+      head.appendChild(activeName);
       panel.appendChild(head);
 
       function section(titleKey, withValue) {
@@ -373,21 +378,59 @@
 
       // Symbol type (4-col row)
       const secSym = section('sketch.symbol');
+      secSym.classList.add('sketch-sec-sym');
       const symRow = document.createElement('div');
-      symRow.className = 'sketch-grid-4';
+      symRow.className = 'sketch-grid-4 sketch-grid-sym';
       SYMS.forEach(sk => {
         const b = mkBtn({ 'data-sym': sk, class: 'sketch-tile' }, ico[SYM_ICO[sk]]);
         b.appendChild(textLabel('sketch-tile-label', SYM_SHORT_KEYS[sk]));
-        labelEl(b, SYM_KEYS[sk]);
+        labelEl(b, SYM_SHORT_KEYS[sk]);
         symRow.appendChild(b);
       });
       secSym.appendChild(symRow);
       toolPane.appendChild(secSym);
 
+      // Strike & dip (right under the symbol picker)
+      const secStrike = section('sketch.strike', true);
+      secStrike.classList.add('sketch-strike');
+      const strikeValEl = secStrike._valEl;
+      const strikeDial = document.createElement('input');
+      strikeDial.type = 'range';
+      strikeDial.id = 'sketch-strike-dial';
+      strikeDial.className = 'sketch-slider';
+      strikeDial.min = '0'; strikeDial.max = '359'; strikeDial.step = '1';
+      strikeDial.value = String(symStrike);
+      labelEl(strikeDial, 'sketch.strike');
+      const strikeRow = document.createElement('div');
+      strikeRow.className = 'sketch-num-row';
+      const strikeWrap = document.createElement('label');
+      strikeWrap.className = 'sketch-num';
+      strikeWrap.appendChild(textLabel('sketch-num-label', 'sketch.strike'));
+      const strikeInput = document.createElement('input');
+      strikeInput.type = 'number'; strikeInput.id = 'sketch-strike';
+      strikeInput.min = '0'; strikeInput.max = '359'; strikeInput.step = '1';
+      strikeInput.value = String(symStrike);
+      strikeWrap.appendChild(strikeInput);
+      const dipWrap = document.createElement('label');
+      dipWrap.className = 'sketch-num';
+      dipWrap.appendChild(textLabel('sketch-num-label', 'sketch.dip'));
+      const dipInput = document.createElement('input');
+      dipInput.type = 'number'; dipInput.id = 'sketch-dip';
+      dipInput.min = '0'; dipInput.max = '90'; dipInput.step = '1';
+      dipInput.value = String(symDip);
+      dipWrap.appendChild(dipInput);
+      strikeRow.appendChild(strikeWrap); strikeRow.appendChild(dipWrap);
+      secStrike.appendChild(strikeRow);
+      secStrike.appendChild(strikeDial);
+      toolPane.appendChild(secStrike);
+
       // Colour
       const secColour = section('tool.colour');
       secColour.appendChild(buildColours());
-      toolPane.appendChild(secColour);
+      const lookRow = document.createElement('div');
+      lookRow.className = 'sketch-look-row';
+      toolPane.appendChild(lookRow);
+      lookRow.appendChild(secColour);
 
       // Width / Eraser size slider with live value
       const secWidth = section('tool.width', true);
@@ -420,7 +463,7 @@
       // Geology line styles (4x2 grid)
       const secGeo = section('sketch.geology');
       const geoRow = document.createElement('div');
-      geoRow.className = 'sketch-grid-4';
+      geoRow.className = 'sketch-grid-4 sketch-grid-geo';
       GEOS.forEach(g => {
         const b = mkBtn({ 'data-geo': g.id, class: 'sketch-tile' }, g.icon);
         b.appendChild(textLabel('sketch-tile-label', g.shortKey));
@@ -504,40 +547,8 @@
       symSizeSlider.value = String(symSize);
       symSizeSlider.setAttribute('aria-label', t('sketch.symbolSize'));
       secSSize.appendChild(symSizeSlider);
-      toolPane.appendChild(secSSize);
+      lookRow.appendChild(secSSize);
 
-      // Strike & dip
-      const secStrike = section('sketch.strike', true);
-      const strikeValEl = secStrike._valEl;
-      const strikeDial = document.createElement('input');
-      strikeDial.type = 'range';
-      strikeDial.id = 'sketch-strike-dial';
-      strikeDial.className = 'sketch-slider';
-      strikeDial.min = '0'; strikeDial.max = '359'; strikeDial.step = '1';
-      strikeDial.value = String(symStrike);
-      labelEl(strikeDial, 'sketch.strike');
-      secStrike.appendChild(strikeDial);
-      const strikeRow = document.createElement('div');
-      strikeRow.className = 'sketch-num-row';
-      const strikeWrap = document.createElement('label');
-      strikeWrap.className = 'sketch-num';
-      strikeWrap.appendChild(textLabel('sketch-num-label', 'sketch.strike'));
-      const strikeInput = document.createElement('input');
-      strikeInput.type = 'number'; strikeInput.id = 'sketch-strike';
-      strikeInput.min = '0'; strikeInput.max = '359'; strikeInput.step = '1';
-      strikeInput.value = String(symStrike);
-      strikeWrap.appendChild(strikeInput);
-      const dipWrap = document.createElement('label');
-      dipWrap.className = 'sketch-num';
-      dipWrap.appendChild(textLabel('sketch-num-label', 'sketch.dip'));
-      const dipInput = document.createElement('input');
-      dipInput.type = 'number'; dipInput.id = 'sketch-dip';
-      dipInput.min = '0'; dipInput.max = '90'; dipInput.step = '1';
-      dipInput.value = String(symDip);
-      dipWrap.appendChild(dipInput);
-      strikeRow.appendChild(strikeWrap); strikeRow.appendChild(dipWrap);
-      secStrike.appendChild(strikeRow);
-      toolPane.appendChild(secStrike);
 
       // Calm guidance hint
       const secHint = document.createElement('div');
@@ -997,6 +1008,12 @@
           labelEl(clearBtn, 'tool.clear');
         }
 
+        const nameKey = panelView === 'layers' ? 'sketch.tab.layers' : (panelView === 'export' ? 'sketch.tab.export' : (TOOL_NAME_KEYS[tool] || 'tool.pencil'));
+        activeName.setAttribute('data-tkey', nameKey);
+        activeName.setAttribute('data-tkey-text', '');
+        activeName.textContent = t(nameKey);
+        lookRow.classList.toggle('is-symbol', !secSSize.hidden);
+        lookRow.hidden = secColour.hidden && secSSize.hidden;
         layersViewBtn.setAttribute('aria-pressed', panelView === 'layers' ? 'true' : 'false');
         exportViewBtn.setAttribute('aria-pressed', panelView === 'export' ? 'true' : 'false');
         body.querySelectorAll('[data-view-pane]').forEach(p => {
