@@ -269,7 +269,6 @@
       quickRow.appendChild(sep());
       quickRow.appendChild(expandBtn);
       const barExitBtn = mkBtn({ 'data-act': 'exit', class: 'sketch-exit sketch-exit-bar' }, '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>');
-      barExitBtn.appendChild(textLabel('sketch-exit-label', 'tool.done'));
       labelEl(barExitBtn, 'obs.close');
       quickRow.appendChild(barExitBtn);
       bar.appendChild(quickRow);
@@ -332,14 +331,18 @@
       activeName.setAttribute('aria-live', 'polite');
       actions.appendChild(actLeft); actions.appendChild(actRight);
       head.appendChild(actions);
-      const titleRow = document.createElement('div');
-      titleRow.className = 'sketch-panel-title';
-      titleRow.appendChild(activeName);
-      const panelExitBtn = mkBtn({ 'data-act': 'exit', class: 'sketch-exit' }, '');
-      panelExitBtn.appendChild(textLabel('sketch-exit-label', 'tool.done'));
-      labelEl(panelExitBtn, 'tool.done');
-      titleRow.appendChild(panelExitBtn);
-      head.appendChild(titleRow);
+      head.appendChild(activeName);
+      const toolsCloseRow = document.createElement('div');
+      toolsCloseRow.className = 'sketch-tools-close-row';
+      head.insertBefore(toolsCloseRow, tools);
+      toolsCloseRow.appendChild(tools);
+      const toolsCloseSep = document.createElement('span');
+      toolsCloseSep.className = 'sketch-close-sep';
+      toolsCloseSep.setAttribute('aria-hidden', 'true');
+      toolsCloseRow.appendChild(toolsCloseSep);
+      const panelExitBtn = mkBtn({ 'data-act': 'exit', class: 'sketch-exit' }, '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>');
+      labelEl(panelExitBtn, 'obs.close');
+      toolsCloseRow.appendChild(panelExitBtn);
       panel.appendChild(head);
 
       function section(titleKey, withValue) {

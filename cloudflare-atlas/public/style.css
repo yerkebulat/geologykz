@@ -1956,11 +1956,12 @@ body.ar-on .maplibregl-popup {
 
 
 /* Clear exit from drawing mode and evenly spaced colour swatches */
-.sketch-panel-title{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
-.sketch-panel-title .sketch-active-name{flex:1;min-width:0}
-.sketch-panel-title .sketch-exit{margin-left:auto}
-.sketch-panel .sketch-exit,.sketch-bar .sketch-exit,.sketch-bar>.sketch-row>.sketch-exit{width:auto;min-width:52px;padding:0 12px;flex:none;background:#1c1917;color:#fafaf9;border:1px solid #1c1917;border-radius:8px;font-size:13px;font-weight:600;white-space:nowrap}
-.sketch-panel .sketch-exit:hover,.sketch-bar .sketch-exit:hover{background:#44403c;color:#fafaf9;border-color:#44403c}
+.sketch-tools-close-row{display:flex;align-items:center;gap:4px;width:100%;min-width:0}
+.sketch-tools-close-row>.sketch-tools{flex:1;min-width:0;width:auto;gap:2px}
+.sketch-close-sep{flex:none;width:1px;height:22px;margin:0 1px;background:#d6d3d1}
+.sketch-panel .sketch-exit,.sketch-bar .sketch-exit,.sketch-bar>.sketch-row>.sketch-exit{width:32px;height:32px;min-width:32px;padding:0;flex:none;background:#fff;color:#44403c;border:1px solid #d6d3d1;border-radius:50%}
+.sketch-panel .sketch-exit:hover,.sketch-bar .sketch-exit:hover{background:#eceae7;color:#1c1917;border-color:#a8a29e}
+.sketch-panel .sketch-exit:active,.sketch-bar .sketch-exit:active{background:#e7e5e4;color:#1c1917;border-color:#a8a29e}
 .sketch-panel .sketch-collapse{background:transparent;color:#57534e;border:1px solid transparent}
 .sketch-panel .sketch-collapse:hover{background:#eceae7;color:#1c1917;border-color:transparent}
 
@@ -1970,17 +1971,10 @@ body.ar-on .maplibregl-popup {
 .sketch-popover{width:min(340px,calc(100vw - 20px));box-sizing:border-box}
 
 @media (max-width:700px){
-  .sketch-panel .sketch-exit{height:32px}
-  .sketch-bar>.sketch-row>.sketch-exit{height:34px}
-}
-.sketch-bar .sketch-exit-bar svg{display:none}
-@media (max-width:700px){
-  .sketch-bar>.sketch-row>.sketch-exit-bar{width:34px;min-width:34px;padding:0}
-  .sketch-bar .sketch-exit-bar svg{display:block}
-  .sketch-bar .sketch-exit-bar .sketch-exit-label{display:none}
+  .sketch-panel .sketch-exit,.sketch-bar .sketch-exit,.sketch-bar>.sketch-row>.sketch-exit{width:34px;height:34px;min-width:34px}
 }
 @media (max-width:430px){
-  .sketch-bar>.sketch-row>.sketch-exit-bar{width:32px;min-width:32px}
+  .sketch-bar .sketch-exit,.sketch-bar>.sketch-row>.sketch-exit{width:32px;height:32px;min-width:32px}
   .sketch-bar>.sketch-row>.sketch-sep{display:none}
   .sketch-bar>.sketch-row>.sketch-more-btn{padding:0 8px}
   .sketch-bar .sketch-more-btn svg{display:none}
