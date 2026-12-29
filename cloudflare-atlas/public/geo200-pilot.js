@@ -319,6 +319,111 @@
       if (n.kind === "forecast") return t("note200.forecast");
       return t("note200.geo");
     }
+    const noteMobile = window.matchMedia("(max-width: 700px)");
+    let noteExpanded = false;
+    let noteSheet = null;
+    let noteFrame = 0;
+
+    function noteVisibleRect(el) {
+      if (!el || !el.getClientRects().length) return null;
+      const style = getComputedStyle(el);
+      if (style.display === "none" || style.visibility === "hidden") return null;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 ? r : null;
+    }
+    function placeNoteCard() {
+      if (!noteCard) return;
+      const card = noteCard;
+      const props = ["--g200-left", "--g200-width", "--g200-bottom", "--g200-max-height"];
+      if (!noteMobile.matches) {
+        props.forEach((prop) => card.style.removeProperty(prop));
+        if (card.getAttribute("style") === "") card.removeAttribute("style");
+        return;
+      }
+      if (card.hidden) return;
+      const host = card.offsetParent || card.parentElement;
+      if (!host) return;
+      const hr = host.getBoundingClientRect();
+      const ox = hr.left + host.clientLeft;
+      const oy = hr.top + host.clientTop;
+      const hostRight = ox + host.clientWidth;
+      const hostBottom = oy + host.clientHeight;
+      let left = ox + 72;
+      let right = hostRight - 104;
+      const north = document.querySelector(".north-tools");
+      const nr = noteVisibleRect(north);
+      if (nr) {
+        left = nr.right + 8;
+        north.querySelectorAll("button").forEach((el) => {
+          const r = noteVisibleRect(el);
+          if (r) left = Math.max(left, r.right + 8);
+        });
+      }
+      const tools = document.getElementById("measure-box") || document.querySelector(".measure-box");
+      if (noteVisibleRect(tools)) {
+        let toolLeft = hostRight;
+        tools.querySelectorAll("button, .measure-label, .sketch-bar, .gps-bar").forEach((el) => {
+          const r = noteVisibleRect(el);
+          if (r && r.left > ox + host.clientWidth / 2) toolLeft = Math.min(toolLeft, r.left);
+        });
+        const info = noteVisibleRect(document.querySelector(".maplibregl-ctrl-attrib"));
+        if (info && info.left > ox + host.clientWidth / 2) toolLeft = Math.min(toolLeft, info.left);
+        right = Math.min(toolLeft, hostRight) - 8;
+      } else {
+        right = hostRight - 10;
+      }
+
+      let bottom = hostBottom - 50;
+      const scale = noteVisibleRect(document.getElementById("scalebar"));
+      if (scale) bottom = scale.top - 8;
+      else if (nr) bottom = nr.bottom - 8;
+
+      // Keep the notes clear of other bottom panels in the same free space.
+      [".crust-bar", ".profile-panel", "#gps-bar", ".compare-bar"].forEach((sel) => {
+        document.querySelectorAll(sel).forEach((el) => {
+          const r = noteVisibleRect(el);
+          if (r && r.left < right && r.right > left && r.top < bottom && r.bottom > bottom - 2) {
+            bottom = Math.min(bottom, r.top - 8);
+          }
+        });
+      });
+
+      let top = oy + 8;
+      const layers = noteVisibleRect(document.getElementById("layers-btn"));
+      if (layers) top = Math.max(top, layers.bottom + 8);
+      const legend = noteVisibleRect(document.getElementById("legend"));
+      if (legend && legend.left < right && legend.right > left && !document.getElementById("legend").classList.contains("min")) {
+        top = Math.max(top, legend.bottom + 8);
+      }
+
+      const values = {
+        "--g200-left": Math.ceil(left - ox) + "px",
+        "--g200-width": Math.max(0, Math.floor(right - ox) - Math.ceil(left - ox)) + "px",
+        "--g200-bottom": Math.ceil(hostBottom - bottom) + "px",
+        "--g200-max-height": Math.max(88, Math.floor(bottom - top)) + "px"
+      };
+      Object.keys(values).forEach((prop) => {
+        if (card.style.getPropertyValue(prop) !== values[prop]) card.style.setProperty(prop, values[prop]);
+      });
+    }
+    function scheduleNotePlace() {
+      if (noteFrame || !noteCard) return;
+      noteFrame = requestAnimationFrame(() => {
+        noteFrame = 0;
+        placeNoteCard();
+      });
+    }
+    function syncNoteState() {
+      if (!noteCard) return;
+      noteCard.classList.toggle("is-expanded", noteExpanded);
+      const pill = noteCard.querySelector(".g200-note-pill");
+      if (pill) pill.setAttribute("aria-expanded", String(noteExpanded));
+      placeNoteCard();
+    }
+    function resetNoteExpansion() {
+      noteExpanded = false;
+      noteSheet = null;
+    }
     function ensureCard() {
       if (noteCard) return noteCard;
       const host = document.getElementById("mapview") || document.body;
@@ -328,18 +433,77 @@
       noteCard.hidden = true;
       noteCard.setAttribute("role", "region");
       host.appendChild(noteCard);
+      function collapseNote() {
+        noteExpanded = false;
+        syncNoteState();
+        const pill = noteCard.querySelector(".g200-note-pill");
+        if (pill) pill.focus({ preventScroll: true });
+      }
       noteCard.addEventListener("click", (ev) => {
-        const x = ev.target.closest && ev.target.closest(".g200-note-x");
+        const target = ev.target;
+        if (!target || !target.closest) return;
+        if (noteMobile.matches) {
+          ev.stopPropagation();
+          if (target.closest(".g200-note-pill")) {
+            noteExpanded = true;
+            syncNoteState();
+            const close = noteCard.querySelector(".g200-note-x");
+            if (close) close.focus({ preventScroll: true });
+            return;
+          }
+          if (target.closest(".g200-note-x")) {
+            collapseNote();
+            return;
+          }
+          return;
+        }
+        const x = target.closest(".g200-note-x");
         if (!x) return;
         dismissedId = noteCard.dataset.sheet || null;
         pinnedId = null;
         noteCard.hidden = true;
       });
+      noteCard.addEventListener("keydown", (ev) => {
+        if (noteMobile.matches && noteExpanded && ev.key === "Escape") {
+          ev.stopPropagation();
+          collapseNote();
+        }
+      });
+
+      const controls = [document.getElementById("map-scale"), document.getElementById("measure-box") || document.querySelector(".measure-box"), document.getElementById("legend"), document.getElementById("right-stack")].filter(Boolean);
+      const mutations = new MutationObserver(scheduleNotePlace);
+      mutations.observe(document.body, { attributes: true, attributeFilter: ["class", "style"] });
+      controls.forEach((el) => mutations.observe(el, { attributes: true, childList: true, subtree: true, attributeFilter: ["class", "style", "hidden"] }));
+      if (window.ResizeObserver) {
+        const sizes = new ResizeObserver(scheduleNotePlace);
+        [host, ...controls, document.getElementById("scalebar")].filter(Boolean).forEach((el) => sizes.observe(el));
+      }
+      window.addEventListener("resize", scheduleNotePlace);
+      if (window.visualViewport) window.visualViewport.addEventListener("resize", scheduleNotePlace);
+      document.addEventListener("transitionend", (ev) => {
+        if (noteMobile.matches && controls.some((el) => el === ev.target || el.contains(ev.target))) scheduleNotePlace();
+      });
+      document.addEventListener("animationend", (ev) => {
+        if (noteMobile.matches && controls.some((el) => el === ev.target || el.contains(ev.target))) scheduleNotePlace();
+      });
+      map.on("move", scheduleNotePlace);
+      const changed = () => updateNoteCard();
+      if (noteMobile.addEventListener) noteMobile.addEventListener("change", changed);
+      else if (noteMobile.addListener) noteMobile.addListener(changed);
       return noteCard;
+    }
+    function shortKindLabel(n) {
+      if (n.kind === "hydro") return t("note200.hydro");
+      if (n.kind === "forecast") return t("note200.forecastShort");
+      return t("note200.geo");
     }
     function renderCard(sheet) {
       const card = ensureCard();
       const notes = sheetNotes(sheet);
+      if (noteSheet !== sheet.id) {
+        noteExpanded = false;
+        noteSheet = sheet.id;
+      }
       card.dataset.sheet = sheet.id;
       const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
       const multi = notes.length > 1;
@@ -350,17 +514,42 @@
           '<span class="g200-note-btn-t">' + esc(label) + '</span>' +
           '<span class="g200-note-btn-s">' + esc(sub) + (n.pages ? ", " + esc(t("note200.pages", { n: n.pages })) : "") + "</span></a>";
       }).join("");
-      card.innerHTML = '<div class="g200-note-head"><span class="g200-note-id">' + esc(sheet.id) + '</span>' +
+      const mobileLinks = notes.map((n) =>
+        '<a class="g200-note-btn g200-note-row" href="' + esc(n.url) + '" target="_blank" rel="noopener">' +
+        '<span class="g200-note-btn-t">' + esc(shortKindLabel(n)) + '</span>' +
+        (n.pages ? '<span class="g200-note-btn-s">' + esc(t("note200.pages", { n: n.pages })) + "</span>" : "") +
+        "</a>"
+      ).join("");
+      const pillLabel = multi ? t("note200.pillMulti", { n: notes.length }) : t("note200.pill");
+      const html = '<button type="button" class="g200-note-pill" aria-expanded="false" aria-controls="geo200-note-mobile">' +
+        '<span class="g200-note-icon" aria-hidden="true">📄</span><span class="g200-note-pill-text"><strong>' +
+        esc(sheet.id).replace(/_/g, "_<wbr>") + '</strong> · ' + esc(pillLabel) + '</span></button>' +
+        '<div class="g200-note-head"><span class="g200-note-id">' + esc(sheet.id).replace(/_/g, "_<wbr>") + '</span>' +
         '<span class="g200-note-scale">1:200 000</span>' +
         '<button type="button" class="g200-note-x" aria-label="' + esc(t("note200.close")) + '">&times;</button></div>' +
-        '<div class="g200-note-links">' + links + "</div>";
+        '<div class="g200-note-links g200-note-desktop">' + links + "</div>" +
+        '<div class="g200-note-links g200-note-mobile" id="geo200-note-mobile">' + mobileLinks + "</div>";
+      if (card.dataset.rendered !== html) {
+        const active = document.activeElement;
+        const focused = active && card.contains(active) ? active.className : "";
+        const focusedHref = active && card.contains(active) ? active.getAttribute("href") : null;
+        card.innerHTML = html;
+        card.dataset.rendered = html;
+        if (focused && noteMobile.matches) {
+          const candidates = Array.from(card.querySelectorAll("button, a"));
+          const next = candidates.find((el) => el.className === focused && el.getAttribute("href") === focusedHref);
+          if (next) next.focus({ preventScroll: true });
+        }
+      }
       card.hidden = false;
+      syncNoteState();
     }
     function updateNoteCard() {
       if (!notesOn) return;
       if (!on || !layerShown() || !meta) {
         if (noteCard) noteCard.hidden = true;
         pinnedId = null;
+        resetNoteExpansion();
         return;
       }
       let sheet = null;
@@ -372,8 +561,10 @@
       if (!sheet || !sheetNotes(sheet).length) {
         if (noteCard) noteCard.hidden = true;
         dismissedId = null;
+        resetNoteExpansion();
         return;
       }
+      if (noteMobile.matches) dismissedId = null;
       if (dismissedId === sheet.id && !pinnedId) {
         if (noteCard) noteCard.hidden = true;
         return;
