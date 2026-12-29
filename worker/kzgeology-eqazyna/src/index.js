@@ -15,18 +15,18 @@ const CACHE_TTL_S = 12 * 3600; // 12 hours
 const CLICK_CACHE_TTL_S = 5 * 60;
 const ORIGIN_TIMEOUT_MS = 20000;
 const ORIGIN_GAP_MS = 350;
-const LAYER_CACHE_NAME = "eqazyna-layers-v1";
+const LAYER_CACHE_NAME = "eqazyna-layers-v2";
 
 // Prefer current "system" register layers; add the revoked-exploration
 // legacy layer, which the system set does not include. Skip other legacy
 // TPI layers to avoid drawing the same block twice.
 export const LAYERS = [
   { type: "С_ТпиЛицензияНаРазведку", group: "license", kind: "exploration", label: "Exploration license", color: "#1d6fa8" },
-  { type: "С_ТпиЛицензияНаДобычу", group: "license", kind: "extraction", label: "Extraction license", color: "#0f766e" },
-  { type: "С_ТпиЛицензияНаРазведкуИДобычу", group: "license", kind: "combined", label: "Exploration and extraction license", color: "#5b4cdb" },
-  { type: "С_ТпиКонтрактНаРазведку", group: "contract", kind: "exploration", label: "Exploration contract", color: "#c2410c" },
-  { type: "С_ТпиКонтрактНаДобычу", group: "contract", kind: "extraction", label: "Extraction contract", color: "#9f1239" },
-  { type: "С_ТпиКонтрактНаРазведкуИДобычу", group: "contract", kind: "combined", label: "Exploration and extraction contract", color: "#7c2d12" },
+  { type: "С_ТпиЛицензияНаДобычу", group: "license", kind: "extraction", label: "Extraction license", color: "#f20d0d" },
+  { type: "С_ТпиЛицензияНаРазведкуИДобычу", group: "license", kind: "combined", label: "Exploration and extraction license", color: "#ffe1f2" },
+  { type: "С_ТпиКонтрактНаРазведку", group: "contract", kind: "exploration", label: "Exploration contract", color: "#45d0ff" },
+  { type: "С_ТпиКонтрактНаДобычу", group: "contract", kind: "extraction", label: "Extraction contract", color: "#850f30" },
+  { type: "С_ТпиКонтрактНаРазведкуИДобычу", group: "contract", kind: "combined", label: "Exploration and extraction contract", color: "#ed72ae" },
   { type: "ТПИ_Лицензия_Разведка_Отозван", group: "revoked", kind: "revoked-exploration", label: "Revoked exploration license", color: "#6b7280" }
 ];
 

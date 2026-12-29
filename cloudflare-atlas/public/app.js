@@ -1516,7 +1516,7 @@
       const typ = layer.type;
       if (k === 'eq' || k.startsWith('pr:')) {
         if (typ === 'fill') {
-          if (id === 'eqazyna-fill') setPaint(id, 'fill-opacity', ['*', ['case', ['==', ['get', 'group'], 'revoked'], 0.3, 0.55], v]);
+          if (id === 'eqazyna-fill') setPaint(id, 'fill-opacity', ['*', ['case', ['==', ['get', 'group'], 'revoked'], 0.3, ['to-number', ['coalesce', ['get', 'fillOpacity'], 0.55]]], v]);
           else if (id.indexOf('-clusters-fill') >= 0) setPaint(id, 'fill-opacity', ['interpolate', ['linear'], ['zoom'], 3, 0.54 * v, 8, 0.62 * v]);
           else if (id === 'process-pugfn-fill') setPaint(id, 'fill-opacity', ['interpolate', ['linear'], ['zoom'], 3, 0.28 * v, 8, 0.4 * v]);
           else setPaint(id, 'fill-opacity', ['interpolate', ['linear'], ['zoom'], 3, 0.42 * v, 8, 0.5 * v]);

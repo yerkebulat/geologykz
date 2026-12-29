@@ -2,8 +2,8 @@
 (function () {
   const OPEN_COLOR = "#22c55e";
   const AUCTION_COLOR = "#ea580c";
-  // Purple for the 22 Dec 2026 blocks, kept apart from the blue-violet #5b4cdb of
-  // "Exploration and extraction" licenses and the violet #7c3aed of PUGFN uranium.
+  // Purple dashed outlines for the 22 Dec 2026 blocks, kept apart from the
+  // pink "Exploration and extraction" areas and the violet #7c3aed of PUGFN uranium.
   const DEC_COLOR = "#c026d3";
   function creditHtml() {
     return t('kv.source') + ': <a href="https://minerals.e-qazyna.kz/ru/contracts-map" target="_blank" rel="noopener">e-qazyna</a>';

@@ -17,6 +17,35 @@
     "Exploration and extraction contract": "lic.bothContract",
     "Revoked exploration license": "lic.revoked"
   };
+  // Display colors grouped by activity. Apply these to relay data as well,
+  // including cached responses from the separately deployed relay.
+  const PALETTE = {
+    "Exploration license": { color: "#1d6fa8", outline: "#1d6fa8", opacity: 0.55 },
+    "Extraction license": { color: "#f20d0d", outline: "#b80000", opacity: 0.64 },
+    "Exploration and extraction license": { color: "#ffe1f2", outline: "#b83280", opacity: 0.8 },
+    "Exploration contract": { color: "#45d0ff", outline: "#075985", opacity: 0.64 },
+    "Extraction contract": { color: "#850f30", outline: "#5f0822", opacity: 0.64 },
+    "Exploration and extraction contract": { color: "#ed72ae", outline: "#a3196a", opacity: 0.64 }
+  };
+  function paletteFor(it) {
+    if (!it || it.group === "pugfn" || it.group === "revoked") return null;
+    return Object.prototype.hasOwnProperty.call(PALETTE, it.label) ? PALETTE[it.label] : null;
+  }
+  function withPalette(it) {
+    const p = paletteFor(it);
+    return p ? Object.assign({}, it, { color: p.color }) : it;
+  }
+  function swatchStyle(it, fallback) {
+    const p = paletteFor(it);
+    const color = p ? p.color : ((it && it.color) || fallback);
+    let style = "background:" + esc(color);
+    if (p) {
+      style += ";border-color:" + esc(p.outline);
+      if (it.group === "contract" || / contract$/.test(it.label || "")) style += ";border-width:2px;border-style:solid";
+    }
+    return style;
+  }
+
   function shortLabel(label) {
     return SHORT_KEY[label] ? t(SHORT_KEY[label]) : (label || "");
   }
@@ -32,7 +61,7 @@
       const label = shortLabel(it.label);
       return (
         '<div class="eqazyna-item">' +
-        '<div class="eqazyna-head"><span class="popup-swatch" style="background:' + esc(it.color || "#888") + '"></span><strong>' +
+        '<div class="eqazyna-head"><span class="popup-swatch" style="' + swatchStyle(it, "#888") + '"></span><strong>' +
         esc(it.title || it.company || t("lic.unknown")) + "</strong></div>" +
         (label ? "<div>" + esc(label) + "</div>" : "") +
         '<p class="process-next">' + esc(licenseNext(it)) + "</p>" +
@@ -56,7 +85,7 @@
   function legendRows(meta) {
     if (!meta || !meta.layers) return "";
     return meta.layers.map((l) =>
-      '<div class="lg-row"><span class="sw" style="background:' + esc(l.color) + '"></span><span>' + esc(shortLabel(l.label)) + "</span></div>"
+      '<div class="lg-row"><span class="sw" style="' + swatchStyle(l, "#888") + '"></span><span>' + esc(shortLabel(l.label)) + "</span></div>"
     ).join("");
   }
 
@@ -99,7 +128,7 @@
           layout: { visibility: "none" },
           paint: {
             "fill-color": ["coalesce", ["get", "color"], "#1d6fa8"],
-            "fill-opacity": ["case", ["==", ["get", "group"], "revoked"], 0.3, 0.55]
+            "fill-opacity": ["case", ["==", ["get", "group"], "revoked"], 0.3, ["to-number", ["coalesce", ["get", "fillOpacity"], 0.55]]]
           }
         }, before);
       }
@@ -113,7 +142,9 @@
           layout: { visibility: "none" },
           paint: {
             "line-color": "#ffffff",
-            "line-width": ["interpolate", ["linear"], ["zoom"], 4, 1.6, 9, 3.2],
+            "line-width": ["interpolate", ["linear"], ["zoom"],
+              4, ["case", ["==", ["get", "group"], "contract"], 2.7, 1.6],
+              9, ["case", ["==", ["get", "group"], "contract"], 4, 3.2]],
             "line-opacity": 0.85
           }
         }, before);
@@ -125,10 +156,10 @@
           source: "eqazyna",
           layout: { visibility: "none" },
           paint: {
-            "line-color": ["coalesce", ["get", "color"], "#1d6fa8"],
+            "line-color": ["coalesce", ["get", "outline"], ["get", "color"], "#1d6fa8"],
             "line-width": ["interpolate", ["linear"], ["zoom"],
-              4, ["case", ["boolean", ["feature-state", "hover"], false], 2.2, 0.9],
-              9, ["case", ["boolean", ["feature-state", "hover"], false], 3, 1.8]],
+              4, ["case", ["boolean", ["feature-state", "hover"], false], 2.6, ["==", ["get", "group"], "contract"], 1.5, 0.9],
+              9, ["case", ["boolean", ["feature-state", "hover"], false], 3.2, ["==", ["get", "group"], "contract"], 2.5, 1.8]],
             "line-opacity": 1
           }
         }, before);
@@ -191,7 +222,13 @@
           return r.json();
         })
       ]).then(([info, fc]) => {
-        meta = info;
+        meta = info && Array.isArray(info.layers) ? Object.assign({}, info, { layers: info.layers.map(withPalette) }) : info;
+        if (fc && Array.isArray(fc.features)) {
+          fc.features = fc.features.map((f) => {
+            const p = f && paletteFor(f.properties);
+            return p ? Object.assign({}, f, { properties: Object.assign({}, f.properties, { color: p.color, outline: p.outline, fillOpacity: p.opacity }) }) : f;
+          });
+        }
         renderPanelLegend();
         map.getSource("eqazyna").setData(fc);
         doneText = "";
@@ -268,7 +305,7 @@
         return fetch(q).then((r) => {
           if (!r.ok) throw new Error("HTTP " + r.status);
           return r.json();
-        }).then((data) => (data.features && data.features.length ? data.features : []));
+        }).then((data) => (data.features && data.features.length ? data.features.map(withPalette) : []));
       },
       closePopup: () => { if (popup) { popup.remove(); popup = null; } },
       syncOrder,
