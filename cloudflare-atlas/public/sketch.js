@@ -23,9 +23,9 @@
       const LAYER_RANK = { 'atlas-sketch-fill': 0, 'atlas-sketch-fill-pattern': 0, 'atlas-sketch-halo': 1, 'atlas-sketch-line': 2, 'atlas-sketch-line-dash': 3, 'atlas-sketch-line-dot': 4, 'atlas-sketch-geo-fault': 2, 'atlas-sketch-geo-thrust': 2, 'atlas-sketch-geo-anticline': 2, 'atlas-sketch-geo-syncline': 2, 'atlas-sketch-symbol': 6 };
       const ico = {
         hand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>',
-        select: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3l12 8.2-5.6 1.1L9.6 19z"/></svg>',
-        pencil: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 20.2 5.1 16 16.6 4.5a2 2 0 0 1 2.8 0l.1.1a2 2 0 0 1 0 2.8L8 19.1 3.8 20.4 4 20.2zm10.1-13.4 2.9 2.9"/></svg>',
-        bezier: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 21l1.7-4.9L19.7 4.1a1.6 1.6 0 0 1 2.3 0l1.8 1.8a1.6 1.6 0 0 1 0 2.3L11.8 20.2 7 22l-1-1z"/><circle cx="12.4" cy="9.6" r="1.2" fill="currentColor"/></svg>',
+        select: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M6 4l12 8.2-5.6 1.1L9.6 19.5z"/></svg>',
+        pencil: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8.2 17.8 4 19l1.2-4.2Z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="m14.2 5.8 3 3"/></svg>',
+        bezier: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M5 18.5C5 10.5 19 13.5 19 5.5"/><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M5 18.5V11M19 5.5V13" opacity="0.55"/><circle cx="5" cy="18.5" r="2.2" fill="currentColor"/><circle cx="19" cy="5.5" r="2.2" fill="currentColor"/><circle cx="5" cy="11" r="1.4" fill="currentColor" opacity="0.65"/><circle cx="19" cy="13" r="1.4" fill="currentColor" opacity="0.65"/></svg>',
         fill: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M10.5 3.5 18 11l-6.4 6.4a1.6 1.6 0 0 1-2.2 0L4 12a1.6 1.6 0 0 1 0-2.2z"/><path fill="currentColor" d="M4.6 11h12.6l-5.6 5.6a1.6 1.6 0 0 1-2.2 0z"/><path fill="currentColor" d="M20 14.5s2 2.4 2 3.6a2 2 0 0 1-4 0c0-1.2 2-3.6 2-3.6z"/></svg>',
         eraser: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>',
         undo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M8 8H4v4"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M5.2 15.2A7 7 0 1 0 6 8.4"/></svg>',
@@ -53,8 +53,9 @@
         symOutcrop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M7 7l10 10M17 7 7 17"/></svg>',
         symWell: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M12 7.5v9M7.5 12h9"/></svg>',
         delete: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7m3 0-.6 12a2 2 0 0 1-2 1.9H8.6a2 2 0 0 1-2-1.9L6 7"/></svg>',
-        panel: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M9 4v16"/></svg>',
-        collapse: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>',
+        panel: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
+        collapse: '<svg viewBox="0 0 24 24" class="sketch-collapse-ico" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>',
+        rename: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8.5 17.5 4 19l1.5-4.5Z"/></svg>',
         layers: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 3 3 8l9 5 9-5-9-5z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="m3 13 9 5 9-5"/></svg>',
         eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
         eyeOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.6 5.9A9.5 9.5 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.5 3.4M6.2 6.2A16.5 16.5 0 0 0 2.5 12S6 18.5 12 18.5c1.2 0 2.3-.2 3.3-.6"/></svg>',
@@ -65,28 +66,25 @@
         import: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 19V8m0 0-4 4m4-4 4 4M5 4h14"/></svg>'
       };
       const GEOS = [
-        { id: 'none', icon: ico.geoNone, labelKey: 'sketch.geoNone' },
-        { id: 'fault', icon: ico.geoFault, labelKey: 'sketch.geoFault' },
-        { id: 'thrust', icon: ico.geoThrust, labelKey: 'sketch.geoThrust' },
-        { id: 'anticline', icon: ico.geoAnticline, labelKey: 'sketch.geoAnticline' },
-        { id: 'syncline', icon: ico.geoSyncline, labelKey: 'sketch.geoSyncline' },
-        { id: 'inferred', icon: ico.geoInferred, labelKey: 'sketch.geoInferred' },
-        { id: 'concealed', icon: ico.geoConcealed, labelKey: 'sketch.geoConcealed' }
+        { id: 'none', icon: ico.geoNone, labelKey: 'sketch.geoNone', shortKey: 'sketch.geoNone' },
+        { id: 'fault', icon: ico.geoFault, labelKey: 'sketch.geoFault', shortKey: 'sketch.geoFault' },
+        { id: 'thrust', icon: ico.geoThrust, labelKey: 'sketch.geoThrust', shortKey: 'sketch.geoThrust' },
+        { id: 'anticline', icon: ico.geoAnticline, labelKey: 'sketch.geoAnticline', shortKey: 'sketch.geoAnticlineShort' },
+        { id: 'syncline', icon: ico.geoSyncline, labelKey: 'sketch.geoSyncline', shortKey: 'sketch.geoSynclineShort' },
+        { id: 'inferred', icon: ico.geoInferred, labelKey: 'sketch.geoInferred', shortKey: 'sketch.geoInferredShort' },
+        { id: 'concealed', icon: ico.geoConcealed, labelKey: 'sketch.geoConcealed', shortKey: 'sketch.geoConcealed' }
       ];
       const GEO_SPACING = { fault: 28, thrust: 30, anticline: 140, syncline: 140 };
       const GEO_PR = 6; // geology tick images are drawn large and scaled down, so thick lines stay crisp and the atlas does not bleed
       const SYMS = ['strike', 'sample', 'outcrop', 'well'];
+      const SYM_KEYS = { strike: 'sketch.symStrike', sample: 'sketch.symSample', outcrop: 'sketch.symOutcrop', well: 'sketch.symWell' };
+      const SYM_SHORT_KEYS = { strike: 'sketch.symStrikeShort', sample: 'sketch.symSample', outcrop: 'sketch.symOutcrop', well: 'sketch.symWell' };
+      const SYM_ICO = { strike: 'symStrike', sample: 'symSample', outcrop: 'symOutcrop', well: 'symWell' };
       const SYM_RADIUS = { strike: 24, sample: 14, outcrop: 13, well: 13 };
-      const TABS = [
-        { id: 'draw', icon: ico.pencil, labelKey: 'sketch.tab.draw' },
-        { id: 'shapes', icon: ico.line, labelKey: 'sketch.tab.shapes' },
-        { id: 'text', icon: ico.text, labelKey: 'sketch.tab.text' },
-        { id: 'symbols', icon: ico.symStrike, labelKey: 'sketch.tab.symbols' },
-        { id: 'layers', icon: ico.layers, labelKey: 'sketch.tab.layers' },
-        { id: 'export', icon: ico.export, labelKey: 'sketch.tab.export' }
-      ];
+      const VALID_TABS = ['draw', 'shapes', 'text', 'symbols', 'layers', 'export'];
       let on = false, tool = 'pencil', shape = 'line';
-      let panelOpen = false, tab = 'draw';
+      let panelOpen = false, tab = 'draw', panelView = 'tool';
+      let clearConfirm = false, clearConfirmTimer = null;
       let colour = COLOURS[0].hex, width = 2.5, dash = 'solid', pat = 'solid', eraser = 22;
       let geo = 'none', geoFlip = false;
       let fontSel = 'serif', textSize = 16, textBold = false, textBg = 'none';
@@ -153,7 +151,10 @@
             if (typeof raw.symStrike === 'number') symStrike = ((Math.round(raw.symStrike) % 360) + 360) % 360;
             if (typeof raw.symDip === 'number') symDip = Math.max(0, Math.min(90, Math.round(raw.symDip)));
             if (Array.isArray(raw.recent)) recent = raw.recent.filter(r => /^#[0-9a-f]{6}$/i.test(r) && QUICK.indexOf(r.toLowerCase()) < 0).slice(0, 3);
-            if (TABS.some(tb => tb.id === raw.tab)) tab = raw.tab;
+            if (VALID_TABS.indexOf(raw.tab) >= 0) {
+              tab = raw.tab;
+              panelView = (tab === 'layers' || tab === 'export') ? tab : 'tool';
+            }
           } else {
             migrate();
           }
@@ -244,8 +245,28 @@
       const colourSwatch = mkBtn({ 'data-act': 'colour-open', class: 'sketch-color' }, '<span class="sketch-sw sketch-sw-current"></span>'); labelEl(colourSwatch, 'tool.colour');
       const undoBtn = mkBtn({ 'data-act': 'undo' }, ico.undo); labelEl(undoBtn, 'tool.undo');
       const redoBtn = mkBtn({ 'data-act': 'redo' }, ico.redo); labelEl(redoBtn, 'tool.redo');
-      const expandBtn = mkBtn({ 'data-act': 'expand' }, ico.panel); labelEl(expandBtn, 'sketch.expand');
-      quickRow.appendChild(pencilBtn); quickRow.appendChild(eraseBtn); quickRow.appendChild(handBtn); quickRow.appendChild(colourSwatch); quickRow.appendChild(undoBtn); quickRow.appendChild(redoBtn); quickRow.appendChild(expandBtn);
+      function textLabel(cls, key) {
+        const sp = document.createElement('span');
+        sp.className = cls;
+        sp.setAttribute('data-tkey', key);
+        sp.setAttribute('data-tkey-text', '');
+        sp.textContent = t(key);
+        return sp;
+      }
+      function sep() {
+        const d = document.createElement('span');
+        d.className = 'sketch-sep';
+        d.setAttribute('aria-hidden', 'true');
+        return d;
+      }
+      const expandBtn = mkBtn({ 'data-act': 'expand', class: 'sketch-more-btn' }, ico.panel);
+      expandBtn.appendChild(textLabel('sketch-more-label', 'sketch.more'));
+      labelEl(expandBtn, 'sketch.more');
+      quickRow.appendChild(pencilBtn); quickRow.appendChild(eraseBtn); quickRow.appendChild(handBtn); quickRow.appendChild(colourSwatch);
+      quickRow.appendChild(sep());
+      quickRow.appendChild(undoBtn); quickRow.appendChild(redoBtn);
+      quickRow.appendChild(sep());
+      quickRow.appendChild(expandBtn);
       bar.appendChild(quickRow);
 
       const popover = document.createElement('div');
@@ -265,225 +286,272 @@
       head.className = 'sketch-panel-head';
       const tools = document.createElement('div');
       tools.className = 'sketch-tools';
-      const selectBtn = mkBtn({ 'data-tool': 'select' }, ico.select); labelEl(selectBtn, 'tool.select');
       const panelHand = mkBtn({ 'data-tool': 'hand' }, ico.hand); labelEl(panelHand, 'tool.hand');
+      const selectBtn = mkBtn({ 'data-tool': 'select' }, ico.select); labelEl(selectBtn, 'tool.select');
       const panelPencil = mkBtn({ 'data-tool': 'pencil' }, ico.pencil); labelEl(panelPencil, 'tool.pencil');
       const bezierBtn = mkBtn({ 'data-tool': 'bezier' }, ico.bezier); labelEl(bezierBtn, 'tool.bezier');
       const shapeBtn = mkBtn({ 'data-tool': 'shape' }, ico.line); labelEl(shapeBtn, 'tool.shapes');
       const fillBtn = mkBtn({ 'data-tool': 'fill' }, ico.fill); labelEl(fillBtn, 'tool.fill');
       const panelErase = mkBtn({ 'data-tool': 'erase' }, ico.eraser); labelEl(panelErase, 'tool.eraser');
       const textBtn = mkBtn({ 'data-tool': 'text' }, ico.text); labelEl(textBtn, 'tool.text');
-      tools.appendChild(panelHand); tools.appendChild(selectBtn); tools.appendChild(panelPencil); tools.appendChild(bezierBtn); tools.appendChild(shapeBtn); tools.appendChild(fillBtn); tools.appendChild(panelErase); tools.appendChild(textBtn);
+      const symbolBtn = mkBtn({ 'data-tool': 'symbol' }, ico.symStrike); labelEl(symbolBtn, 'tool.symbol');
+      tools.appendChild(panelHand); tools.appendChild(selectBtn); tools.appendChild(panelPencil); tools.appendChild(bezierBtn); tools.appendChild(shapeBtn); tools.appendChild(fillBtn); tools.appendChild(panelErase); tools.appendChild(textBtn); tools.appendChild(symbolBtn);
       head.appendChild(tools);
       const actions = document.createElement('div');
       actions.className = 'sketch-tools-actions';
+      const actLeft = document.createElement('div');
+      actLeft.className = 'sketch-act-group';
       const panelUndo = mkBtn({ 'data-act': 'undo' }, ico.undo); labelEl(panelUndo, 'tool.undo');
       const panelRedo = mkBtn({ 'data-act': 'redo' }, ico.redo); labelEl(panelRedo, 'tool.redo');
       const clearBtn = mkBtn({ 'data-act': 'clear' }, ico.clear); labelEl(clearBtn, 'tool.clear');
       const deleteBtn = mkBtn({ 'data-act': 'delete' }, ico.delete); labelEl(deleteBtn, 'tool.delete');
       deleteBtn.hidden = true;
-      actions.appendChild(panelUndo); actions.appendChild(panelRedo); actions.appendChild(clearBtn); actions.appendChild(deleteBtn);
+      actLeft.appendChild(panelUndo); actLeft.appendChild(panelRedo); actLeft.appendChild(clearBtn); actLeft.appendChild(deleteBtn);
+      const actRight = document.createElement('div');
+      actRight.className = 'sketch-act-group sketch-act-right';
+      const layersViewBtn = mkBtn({ 'data-view': 'layers', class: 'sketch-view-btn' }, ico.layers);
+      layersViewBtn.appendChild(textLabel('sketch-view-label', 'sketch.tab.layers'));
+      labelEl(layersViewBtn, 'sketch.tab.layers');
+      const exportViewBtn = mkBtn({ 'data-view': 'export', class: 'sketch-view-btn' }, ico.export);
+      exportViewBtn.appendChild(textLabel('sketch-view-label', 'sketch.tab.export'));
+      labelEl(exportViewBtn, 'sketch.tab.export');
+      const collapseBtn = mkBtn({ 'data-act': 'collapse', class: 'sketch-collapse' }, ico.collapse); labelEl(collapseBtn, 'sketch.collapse');
+      actRight.appendChild(layersViewBtn); actRight.appendChild(exportViewBtn); actRight.appendChild(collapseBtn);
+      actions.appendChild(actLeft); actions.appendChild(actRight);
       head.appendChild(actions);
-      const collapseBtn = mkBtn({ 'data-act': 'collapse' }, ico.collapse); labelEl(collapseBtn, 'sketch.collapse');
-      head.appendChild(collapseBtn);
       panel.appendChild(head);
 
-      function textLabel(cls, key) {
-        const sp = document.createElement('span');
-        sp.className = cls;
-        sp.setAttribute('data-tkey', key);
-        sp.setAttribute('data-tkey-text', '');
-        sp.textContent = t(key);
-        return sp;
+      function section(titleKey, withValue) {
+        const wrap = document.createElement('div');
+        wrap.className = 'sketch-section';
+        const row = document.createElement('div');
+        row.className = 'sketch-sec-head';
+        const h = document.createElement('div');
+        h.className = 'sketch-section-label';
+        h.setAttribute('data-tkey', titleKey);
+        h.setAttribute('data-tkey-text', '');
+        h.textContent = t(titleKey);
+        row.appendChild(h);
+        let valEl = null;
+        if (withValue) {
+          valEl = document.createElement('span');
+          valEl.className = 'sketch-val';
+          row.appendChild(valEl);
+        }
+        wrap.appendChild(row);
+        wrap._labelEl = h;
+        wrap._valEl = valEl;
+        return wrap;
       }
-      function numField(key, input) {
-        const l = document.createElement('label');
-        l.className = 'sketch-num';
-        l.appendChild(textLabel('sketch-num-label', key));
-        l.appendChild(input);
-        labelEl(input, key);
-        return l;
-      }
-      const tabs = document.createElement('div');
-      tabs.className = 'sketch-tabs';
-      TABS.forEach(tb => {
-        const b = mkBtn({ 'data-tab': tb.id }, tb.icon);
-        b.appendChild(textLabel('sketch-tab-label', tb.labelKey));
-        labelEl(b, tb.labelKey);
-        tabs.appendChild(b);
-      });
-      panel.appendChild(tabs);
 
       const body = document.createElement('div');
       body.className = 'sketch-tab-body';
-      const drawPane = document.createElement('div');
-      drawPane.className = 'sketch-tab-pane';
-      drawPane.setAttribute('data-tab', 'draw');
-      const colourSec = document.createElement('div');
-      colourSec.className = 'sketch-section';
-      colourSec.appendChild(textLabel('sketch-section-label', 'tool.colour'));
-      colourSec.appendChild(buildColours());
-      drawPane.appendChild(colourSec);
-      const widthRow = makeRow();
+
+      const toolPane = document.createElement('div');
+      toolPane.className = 'sketch-tab-pane';
+      toolPane.setAttribute('data-view-pane', 'tool');
+
+      // Shape type (5-col row)
+      const secShape = section('tool.shapeType');
+      const shapeGrid = document.createElement('div');
+      shapeGrid.className = 'sketch-grid-5';
+      const shapeItems = [
+        ['line', 'tool.line', 'tool.line'],
+        ['arrow', 'tool.arrow', 'tool.arrow'],
+        ['rect', 'tool.rect', 'tool.rectShort'],
+        ['ellipse', 'tool.ellipse', 'tool.ellipse'],
+        ['polygon', 'tool.polygon', 'tool.polygonShort']
+      ];
+      shapeItems.forEach(s => {
+        const b = mkBtn({ 'data-shape': s[0], class: 'sketch-tile' }, ico[s[0]]);
+        b.appendChild(textLabel('sketch-tile-label', s[2]));
+        labelEl(b, s[1]);
+        shapeGrid.appendChild(b);
+      });
+      secShape.appendChild(shapeGrid);
+      toolPane.appendChild(secShape);
+
+      // Symbol type (4-col row)
+      const secSym = section('sketch.symbol');
+      const symRow = document.createElement('div');
+      symRow.className = 'sketch-grid-4';
+      SYMS.forEach(sk => {
+        const b = mkBtn({ 'data-sym': sk, class: 'sketch-tile' }, ico[SYM_ICO[sk]]);
+        b.appendChild(textLabel('sketch-tile-label', SYM_SHORT_KEYS[sk]));
+        labelEl(b, SYM_KEYS[sk]);
+        symRow.appendChild(b);
+      });
+      secSym.appendChild(symRow);
+      toolPane.appendChild(secSym);
+
+      // Colour
+      const secColour = section('tool.colour');
+      secColour.appendChild(buildColours());
+      toolPane.appendChild(secColour);
+
+      // Width / Eraser size slider with live value
+      const secWidth = section('tool.width', true);
+      const widthLabelEl = secWidth._labelEl;
+      const widthValEl = secWidth._valEl;
       const widthSlider = document.createElement('input');
-      widthSlider.type = 'range';
       widthSlider.id = 'sketch-width';
-      labelEl(widthSlider, 'tool.width');
-      widthRow.appendChild(widthSlider);
-      drawPane.appendChild(widthRow);
-      const dashSec = document.createElement('div');
-      dashSec.className = 'sketch-section';
-      dashSec.appendChild(textLabel('sketch-section-label', 'tool.lineStyle'));
-      const dashRow = makeRow();
-      DASHES.forEach(d => {
-        const b = mkBtn({ 'data-act': 'dash', 'data-dash': d }, ico[d]);
-        labelEl(b, 'tool.line' + d[0].toUpperCase() + d.slice(1));
+      widthSlider.type = 'range';
+      widthSlider.className = 'sketch-slider';
+      widthSlider.min = '1'; widthSlider.max = '12'; widthSlider.step = '0.5';
+      widthSlider.value = String(width);
+      widthSlider.setAttribute('aria-label', t('tool.width'));
+      secWidth.appendChild(widthSlider);
+      toolPane.appendChild(secWidth);
+
+      // Line style (3-col row)
+      const secDash = section('tool.lineStyle');
+      const dashRow = document.createElement('div');
+      dashRow.className = 'sketch-grid-3';
+      const dashItems = [['solid', ico.solid, 'tool.lineSolid'], ['dash', ico.dash, 'tool.lineDash'], ['dot', ico.dot, 'tool.lineDot']];
+      dashItems.forEach(d => {
+        const b = mkBtn({ 'data-act': 'dash', 'data-dash': d[0], class: 'sketch-tile sketch-tile-sm' }, d[1]);
+        b.appendChild(textLabel('sketch-tile-label', d[2]));
+        labelEl(b, d[2]);
         dashRow.appendChild(b);
       });
-      dashSec.appendChild(dashRow);
-      drawPane.appendChild(dashSec);
-      const fillSec = document.createElement('div');
-      fillSec.className = 'sketch-section';
-      fillSec.appendChild(textLabel('sketch-section-label', 'sketch.fill'));
-      const fillGrid = document.createElement('div');
-      fillGrid.className = 'sketch-fill-grid';
-      PATS.forEach(p => {
-        const b = mkBtn({ 'data-pat': p }, '<span class="sketch-fill-sw" data-pat="' + p + '"></span>');
-        labelEl(b, 'sketch.pat' + p[0].toUpperCase() + p.slice(1));
-        fillGrid.appendChild(b);
-      });
-      const fillNoneBtn = mkBtn({ 'data-fill-none': '1' }, '<span class="sketch-fill-sw sketch-fill-none"></span>');
-      labelEl(fillNoneBtn, 'sketch.fillNone');
-      fillGrid.appendChild(fillNoneBtn);
-      fillSec.appendChild(fillGrid);
-      drawPane.appendChild(fillSec);
-      const geoSec = document.createElement('div');
-      geoSec.className = 'sketch-section';
-      geoSec.appendChild(textLabel('sketch-section-label', 'sketch.geology'));
-      const geoGrid = document.createElement('div');
-      geoGrid.className = 'sketch-geo-grid';
+      secDash.appendChild(dashRow);
+      toolPane.appendChild(secDash);
+
+      // Geology line styles (4x2 grid)
+      const secGeo = section('sketch.geology');
+      const geoRow = document.createElement('div');
+      geoRow.className = 'sketch-grid-4';
       GEOS.forEach(g => {
-        const b = mkBtn({ 'data-act': 'geo', 'data-geo': g.id }, g.icon);
+        const b = mkBtn({ 'data-geo': g.id, class: 'sketch-tile' }, g.icon);
+        b.appendChild(textLabel('sketch-tile-label', g.shortKey));
         labelEl(b, g.labelKey);
-        geoGrid.appendChild(b);
+        geoRow.appendChild(b);
       });
-      geoSec.appendChild(geoGrid);
-      const geoFlipRow = makeRow();
-      const geoFlipBtn = mkBtn({ 'data-act': 'geo-flip', class: 'sketch-geo-flip' }, ico.geoFlip);
-      geoFlipBtn.appendChild(textLabel('sketch-geo-flip-label', 'sketch.geoFlip'));
+      const geoFlipBtn = mkBtn({ 'data-act': 'geo-flip', class: 'sketch-tile' }, ico.geoFlip);
+      geoFlipBtn.appendChild(textLabel('sketch-tile-label', 'sketch.geoFlip'));
       labelEl(geoFlipBtn, 'sketch.geoFlip');
-      geoFlipRow.appendChild(geoFlipBtn);
-      geoSec.appendChild(geoFlipRow);
-      drawPane.appendChild(geoSec);
-      body.appendChild(drawPane);
-      const shapesPane = document.createElement('div');
-      shapesPane.className = 'sketch-tab-pane';
-      shapesPane.setAttribute('data-tab', 'shapes');
-      const shapeRow = makeRow();
-      shapeRow.id = 'sketch-shape-row';
-      SHAPES.forEach(s => { const b = mkBtn({ 'data-shape': s }, ico[s]); labelEl(b, 'tool.' + s); shapeRow.appendChild(b); });
-      shapesPane.appendChild(shapeRow);
-      body.appendChild(shapesPane);
-      const textPane = document.createElement('div');
-      textPane.className = 'sketch-tab-pane';
-      textPane.setAttribute('data-tab', 'text');
-      const fontSec = document.createElement('div');
-      fontSec.className = 'sketch-section';
-      fontSec.appendChild(textLabel('sketch-section-label', 'sketch.textFont'));
-      const fontRow = makeRow();
-      const fontSerifBtn = mkBtn({ 'data-act': 'text-font', 'data-font': 'serif' }, '<span class="sketch-text-font-label">' + t('sketch.fontSerif') + '</span>');
-      const fontSansBtn = mkBtn({ 'data-act': 'text-font', 'data-font': 'sans' }, '<span class="sketch-text-font-label">' + t('sketch.fontSans') + '</span>');
-      labelEl(fontSerifBtn, 'sketch.fontSerif');
-      labelEl(fontSansBtn, 'sketch.fontSans');
-      fontRow.appendChild(fontSerifBtn);
-      fontRow.appendChild(fontSansBtn);
-      fontSec.appendChild(fontRow);
-      textPane.appendChild(fontSec);
-      const textSizeSec = document.createElement('div');
-      textSizeSec.className = 'sketch-section';
-      textSizeSec.appendChild(textLabel('sketch-section-label', 'sketch.textSize'));
-      const textSizeRow = makeRow();
+      geoRow.appendChild(geoFlipBtn);
+      secGeo.appendChild(geoRow);
+      toolPane.appendChild(secGeo);
+
+      // Fill pattern (3x2 grid)
+      const secPat = section('sketch.fill');
+      const patRow = document.createElement('div');
+      patRow.className = 'sketch-grid-3';
+      const patKeys = { solid: 'sketch.patSolid', dots: 'sketch.patDots', hatch: 'sketch.patHatch', crosshatch: 'sketch.patCrosshatch', brick: 'sketch.patBrick' };
+      PATS.forEach(p => {
+        const b = mkBtn({ 'data-pat': p, class: 'sketch-pat-btn' }, '<span class="sketch-pat-sw sketch-pat-' + p + '"></span>');
+        b.appendChild(textLabel('sketch-pat-label', patKeys[p] || p));
+        labelEl(b, patKeys[p] || p);
+        patRow.appendChild(b);
+      });
+      const fillNoneBtn = mkBtn({ 'data-fill-none': '1', class: 'sketch-pat-btn' }, '<span class="sketch-pat-sw sketch-fill-none"></span>');
+      fillNoneBtn.appendChild(textLabel('sketch-pat-label', 'sketch.fillNone'));
+      labelEl(fillNoneBtn, 'sketch.fillNone');
+      patRow.appendChild(fillNoneBtn);
+      secPat.appendChild(patRow);
+      toolPane.appendChild(secPat);
+
+      // Text font & bold
+      const secFont = section('sketch.textFont');
+      const fontRow = document.createElement('div');
+      fontRow.className = 'sketch-font-row';
+      const sansBtn = mkBtn({ 'data-act': 'text-font', 'data-font': 'sans', class: 'sketch-text-opt' }, '');
+      sansBtn.appendChild(textLabel('sketch-text-opt-label', 'sketch.fontSans'));
+      labelEl(sansBtn, 'sketch.fontSans');
+      const serifBtn = mkBtn({ 'data-act': 'text-font', 'data-font': 'serif', class: 'sketch-text-opt sketch-font-serif' }, '');
+      serifBtn.appendChild(textLabel('sketch-text-opt-label', 'sketch.fontSerif'));
+      labelEl(serifBtn, 'sketch.fontSerif');
+      const boldBtn = mkBtn({ 'data-act': 'text-bold', class: 'sketch-text-opt sketch-bold-btn' }, 'B');
+      labelEl(boldBtn, 'sketch.textBold');
+      fontRow.appendChild(sansBtn); fontRow.appendChild(serifBtn); fontRow.appendChild(boldBtn);
+      secFont.appendChild(fontRow);
+      toolPane.appendChild(secFont);
+
+      // Text size slider with live value
+      const secTSize = section('sketch.textSize', true);
+      const textSizeValEl = secTSize._valEl;
       const textSizeSlider = document.createElement('input');
       textSizeSlider.type = 'range';
-      textSizeSlider.id = 'sketch-text-size';
+      textSizeSlider.className = 'sketch-slider';
       textSizeSlider.min = '10'; textSizeSlider.max = '48'; textSizeSlider.step = '1';
-      labelEl(textSizeSlider, 'sketch.textSize');
-      textSizeRow.appendChild(textSizeSlider);
-      const boldBtn = mkBtn({ 'data-act': 'text-bold' }, '<span class="sketch-text-bold-label">B</span>');
-      labelEl(boldBtn, 'sketch.textBold');
-      textSizeRow.appendChild(boldBtn);
-      textSizeSec.appendChild(textSizeRow);
-      textPane.appendChild(textSizeSec);
-      const bgSec = document.createElement('div');
-      bgSec.className = 'sketch-section';
-      bgSec.appendChild(textLabel('sketch-section-label', 'sketch.textBg'));
-      const bgRow = makeRow();
+      textSizeSlider.value = String(textSize);
+      textSizeSlider.setAttribute('aria-label', t('sketch.textSize'));
+      secTSize.appendChild(textSizeSlider);
+      toolPane.appendChild(secTSize);
+
+      // Text background (4-col row)
+      const secTBg = section('sketch.textBg');
+      const tbgRow = document.createElement('div');
+      tbgRow.className = 'sketch-grid-4';
+      const bgKeys = { none: 'sketch.bgNone', white: 'sketch.bgWhite', dark: 'sketch.bgDark', tint: 'sketch.bgTint' };
       ['none', 'white', 'dark', 'tint'].forEach(bg => {
-        const b = mkBtn({ 'data-act': 'text-bg', 'data-bg': bg }, '<span class="sketch-text-bg-swatch" data-bg="' + bg + '"></span>');
-        labelEl(b, 'sketch.bg' + bg[0].toUpperCase() + bg.slice(1));
-        bgRow.appendChild(b);
+        const b = mkBtn({ 'data-act': 'text-bg', 'data-bg': bg, class: 'sketch-bg-btn' }, '<span class="sketch-bg-sw sketch-bg-' + bg + '"></span>');
+        b.appendChild(textLabel('sketch-tile-label', bgKeys[bg]));
+        labelEl(b, bgKeys[bg]);
+        tbgRow.appendChild(b);
       });
-      bgSec.appendChild(bgRow);
-      textPane.appendChild(bgSec);
-      const textColourSec = document.createElement('div');
-      textColourSec.className = 'sketch-section';
-      textColourSec.appendChild(textLabel('sketch-section-label', 'tool.colour'));
-      textColourSec.appendChild(buildColours());
-      textPane.appendChild(textColourSec);
-      body.appendChild(textPane);
-      const symbolsPane = document.createElement('div');
-      symbolsPane.className = 'sketch-tab-pane';
-      symbolsPane.setAttribute('data-tab', 'symbols');
-      const symSec = document.createElement('div');
-      symSec.className = 'sketch-section';
-      symSec.appendChild(textLabel('sketch-section-label', 'sketch.symbol'));
-      const symGrid = document.createElement('div');
-      symGrid.className = 'sketch-sym-grid';
-      SYMS.forEach(s => {
-        const b = mkBtn({ 'data-act': 'sym', 'data-sym': s }, ico['sym' + s[0].toUpperCase() + s.slice(1)]);
-        labelEl(b, 'sketch.sym' + s[0].toUpperCase() + s.slice(1));
-        symGrid.appendChild(b);
-      });
-      symSec.appendChild(symGrid);
-      symbolsPane.appendChild(symSec);
-      const symSizeRow = makeRow();
+      secTBg.appendChild(tbgRow);
+      toolPane.appendChild(secTBg);
+
+      // Symbol size slider with live value
+      const secSSize = section('sketch.symbolSize', true);
+      const symSizeValEl = secSSize._valEl;
       const symSizeSlider = document.createElement('input');
       symSizeSlider.type = 'range';
-      symSizeSlider.id = 'sketch-sym-size';
+      symSizeSlider.className = 'sketch-slider';
       symSizeSlider.min = '0.6'; symSizeSlider.max = '2'; symSizeSlider.step = '0.1';
-      labelEl(symSizeSlider, 'sketch.symbolSize');
-      symSizeRow.appendChild(symSizeSlider);
-      symbolsPane.appendChild(symSizeRow);
-      const sdSec = document.createElement('div');
-      sdSec.className = 'sketch-section';
-      sdSec.appendChild(textLabel('sketch-section-label', 'sketch.symStrike'));
-      const sdRow = makeRow();
-      const strikeInput = document.createElement('input');
-      strikeInput.type = 'number';
-      strikeInput.id = 'sketch-strike';
-      strikeInput.min = '0'; strikeInput.max = '359'; strikeInput.step = '1';
-      const dipInput = document.createElement('input');
-      dipInput.type = 'number';
-      dipInput.id = 'sketch-dip';
-      dipInput.min = '0'; dipInput.max = '90'; dipInput.step = '1';
-      sdRow.appendChild(numField('sketch.strike', strikeInput));
-      sdRow.appendChild(numField('sketch.dip', dipInput));
-      sdSec.appendChild(sdRow);
+      symSizeSlider.value = String(symSize);
+      symSizeSlider.setAttribute('aria-label', t('sketch.symbolSize'));
+      secSSize.appendChild(symSizeSlider);
+      toolPane.appendChild(secSSize);
+
+      // Strike & dip
+      const secStrike = section('sketch.strike', true);
+      const strikeValEl = secStrike._valEl;
       const strikeDial = document.createElement('input');
       strikeDial.type = 'range';
       strikeDial.id = 'sketch-strike-dial';
+      strikeDial.className = 'sketch-slider';
       strikeDial.min = '0'; strikeDial.max = '359'; strikeDial.step = '1';
+      strikeDial.value = String(symStrike);
       labelEl(strikeDial, 'sketch.strike');
-      sdSec.appendChild(strikeDial);
-      symbolsPane.appendChild(sdSec);
-      body.appendChild(symbolsPane);
+      secStrike.appendChild(strikeDial);
+      const strikeRow = document.createElement('div');
+      strikeRow.className = 'sketch-num-row';
+      const strikeWrap = document.createElement('label');
+      strikeWrap.className = 'sketch-num';
+      strikeWrap.appendChild(textLabel('sketch-num-label', 'sketch.strike'));
+      const strikeInput = document.createElement('input');
+      strikeInput.type = 'number'; strikeInput.id = 'sketch-strike';
+      strikeInput.min = '0'; strikeInput.max = '359'; strikeInput.step = '1';
+      strikeInput.value = String(symStrike);
+      strikeWrap.appendChild(strikeInput);
+      const dipWrap = document.createElement('label');
+      dipWrap.className = 'sketch-num';
+      dipWrap.appendChild(textLabel('sketch-num-label', 'sketch.dip'));
+      const dipInput = document.createElement('input');
+      dipInput.type = 'number'; dipInput.id = 'sketch-dip';
+      dipInput.min = '0'; dipInput.max = '90'; dipInput.step = '1';
+      dipInput.value = String(symDip);
+      dipWrap.appendChild(dipInput);
+      strikeRow.appendChild(strikeWrap); strikeRow.appendChild(dipWrap);
+      secStrike.appendChild(strikeRow);
+      toolPane.appendChild(secStrike);
+
+      // Calm guidance hint
+      const secHint = document.createElement('div');
+      secHint.className = 'sketch-hint';
+      toolPane.appendChild(secHint);
+
+      body.appendChild(toolPane);
       const layersPane = document.createElement('div');
       layersPane.className = 'sketch-tab-pane';
-      layersPane.setAttribute('data-tab', 'layers');
+      layersPane.setAttribute('data-view-pane', 'layers');
       body.appendChild(layersPane);
       const exportPane = document.createElement('div');
       exportPane.className = 'sketch-tab-pane';
-      exportPane.setAttribute('data-tab', 'export');
+      exportPane.setAttribute('data-view-pane', 'export');
       const onlyVisibleLabel = document.createElement('label');
       onlyVisibleLabel.className = 'sketch-export-check';
       const onlyVisibleInput = document.createElement('input');
@@ -720,10 +788,12 @@
           } else {
             const nb = mkBtn({ 'data-layer-activate': String(l.id) }, '');
             nb.textContent = l.name;
-            labelEl(nb, 'sketch.layerRename');
+            nb.title = l.name;
             nameWrap.appendChild(nb);
           }
           row.appendChild(nameWrap);
+          const ren = mkBtn({ 'data-layer-rename': String(l.id) }, ico.rename);
+          labelEl(ren, 'sketch.layerRename');
           const up = mkBtn({ 'data-layer-up': String(l.id) }, ico.up);
           up.disabled = layers.indexOf(l) === 0;
           labelEl(up, 'sketch.layerMoveUp');
@@ -741,21 +811,32 @@
           } else {
             labelEl(del, 'sketch.layerDelete');
           }
+          row.appendChild(ren);
           row.appendChild(up);
           row.appendChild(down);
           row.appendChild(del);
           list.appendChild(row);
           if (String(l.id) === String(activeLayer)) {
-            const op = document.createElement('label');
+            const op = document.createElement('div');
             op.className = 'sketch-layer-opacity';
-            op.appendChild(textLabel('sketch-layer-opacity-label', 'sketch.layerOpacity'));
+            const opHead = document.createElement('div');
+            opHead.className = 'sketch-sec-head';
+            opHead.appendChild(textLabel('sketch-section-label', 'sketch.layerOpacity'));
+            const opVal = document.createElement('span');
+            opVal.className = 'sketch-val';
+            const curOp = typeof l.opacity === 'number' ? l.opacity : 1;
+            opVal.textContent = Math.round(curOp * 100) + '%';
+            opHead.appendChild(opVal);
+            op.appendChild(opHead);
             const s = document.createElement('input');
             s.type = 'range';
+            s.className = 'sketch-slider';
             s.min = '0'; s.max = '1'; s.step = '0.05';
-            s.value = String(typeof l.opacity === 'number' ? l.opacity : 1);
+            s.value = String(curOp);
             s.setAttribute('aria-label', t('sketch.layerOpacity'));
             s.addEventListener('input', () => {
               l.opacity = Number(s.value);
+              opVal.textContent = Math.round(l.opacity * 100) + '%';
               if (layerOpPrevJSON == null) layerOpPrevJSON = snap();
               save(); paint();
             });
@@ -785,17 +866,24 @@
       function qAll(sel) {
         return Array.prototype.slice.call(bar.querySelectorAll(sel)).concat(Array.prototype.slice.call(panel.querySelectorAll(sel)));
       }
+      function resetClearConfirm() {
+        if (clearConfirmTimer) { clearTimeout(clearConfirmTimer); clearConfirmTimer = null; }
+        clearConfirm = false;
+      }
       function renderBar() {
-        qAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-tool') === tool ? 'true' : 'false'));
+        const isToolView = panelView === 'tool';
+        qAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', (isToolView && b.getAttribute('data-tool') === tool) ? 'true' : 'false'));
         qAll('[data-shape]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-shape') === shape ? 'true' : 'false'));
         shapeBtn.innerHTML = ico[shape];
         renderRecent();
-        const cur = colour.toLowerCase();
+        const sfs = selFeatures();
+        const stf = selected();
+        const cur = (stf && stf.properties && stf.properties.colour ? stf.properties.colour : colour).toLowerCase();
         qAll('[data-colour]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-colour').toLowerCase() === cur ? 'true' : 'false'));
         const isQuick = QUICK.indexOf(cur) >= 0;
         const inRecent = recent.some(r => r.toLowerCase() === cur);
         customLabels.forEach(cl => cl.setAttribute('aria-pressed', (!isQuick && !inRecent) ? 'true' : 'false'));
-        colourInputs.forEach(ci => { ci.value = colour; });
+        colourInputs.forEach(ci => { ci.value = cur; });
         const sw = colourSwatch.querySelector('.sketch-sw');
         if (sw) sw.style.background = colour;
         const noUndo = undoStack.length === 0;
@@ -803,47 +891,117 @@
         panelUndo.disabled = noUndo;
         redoBtn.disabled = redoStack.length === 0;
         panelRedo.disabled = redoStack.length === 0;
+
         const eraseMode = tool === 'erase';
+        const curW = eraseMode ? eraser : ((stf && typeof stf.properties.width === 'number') ? stf.properties.width : width);
         widthSlider.min = eraseMode ? '6' : '1';
         widthSlider.max = eraseMode ? '60' : '12';
         widthSlider.step = eraseMode ? '1' : '0.5';
-        widthSlider.value = String(eraseMode ? eraser : width);
+        widthSlider.value = String(curW);
         const wKey = eraseMode ? 'tool.eraserSize' : 'tool.width';
+        widthLabelEl.setAttribute('data-tkey', wKey);
+        widthLabelEl.textContent = t(wKey);
+        widthValEl.textContent = eraseMode ? (Math.round(curW) + ' px') : (Number(curW).toFixed(1).replace(/\.0$/, '') + ' px');
         widthSlider.setAttribute('data-tkey', wKey);
         widthSlider.title = t(wKey) + (phone ? '' : ' ([ ])'); if (!phone) widthSlider.setAttribute('data-kbd', '[ ]');
         widthSlider.setAttribute('aria-label', t(wKey));
-        panel.querySelectorAll('[data-dash]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-dash') === dash ? 'true' : 'false'));
-        const pstf = selected();
-        const ppp = (pstf && pstf.geometry && pstf.geometry.type === 'Polygon') ? pstf.properties : null;
+
+        const curDash = (stf && stf.properties && stf.properties.dash) ? stf.properties.dash : dash;
+        panel.querySelectorAll('[data-dash]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-dash') === curDash ? 'true' : 'false'));
+
+        const polySels = sfs.filter(f => f.geometry && f.geometry.type === 'Polygon');
+        const ppp = polySels.length ? polySels[0].properties : null;
         const cpat = ppp ? (PATS.indexOf(ppp.pat) >= 0 ? ppp.pat : 'solid') : pat;
         panel.querySelectorAll('[data-pat]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-pat') === cpat ? 'true' : 'false'));
         const fnb = panel.querySelector('[data-fill-none]');
-        if (fnb) fnb.setAttribute('aria-pressed', (ppp && ppp.fill == null) ? 'true' : 'false');
-        const stf = selected();
+        if (fnb) {
+          const hasFilledPoly = polySels.some(f => f.properties.fill != null);
+          fnb.disabled = !hasFilledPoly;
+          fnb.setAttribute('aria-pressed', (ppp && ppp.fill == null) ? 'true' : 'false');
+        }
+
         const tp = (stf && stf.properties.kind === 'text') ? stf.properties : { font: fontSel, size: textSize, bold: textBold, bg: textBg };
         panel.querySelectorAll('[data-act="text-font"]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-font') === tp.font ? 'true' : 'false'));
         textSizeSlider.value = String(tp.size);
+        textSizeValEl.textContent = Math.round(tp.size) + ' px';
         panel.querySelectorAll('[data-act="text-bold"]').forEach(b => b.setAttribute('aria-pressed', tp.bold ? 'true' : 'false'));
         panel.querySelectorAll('[data-act="text-bg"]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-bg') === tp.bg ? 'true' : 'false'));
-        const gsf = (stf && stf.geometry && stf.geometry.type === 'LineString') ? stf.properties : null;
+
+        const lineSels = sfs.filter(f => f.geometry && f.geometry.type === 'LineString');
+        const gsf = lineSels.length ? lineSels[0].properties : null;
         const ggeo = gsf ? (gsf.geo || 'none') : geo;
         const gflip = gsf ? !!gsf.flip : geoFlip;
         panel.querySelectorAll('[data-geo]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-geo') === ggeo ? 'true' : 'false'));
         const gf = panel.querySelector('[data-act="geo-flip"]');
         if (gf) gf.setAttribute('aria-pressed', gflip ? 'true' : 'false');
+
         const symf = (stf && stf.properties.kind === 'symbol') ? stf.properties : null;
         const csym = symf ? symf.sym : symKind;
         panel.querySelectorAll('[data-sym]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-sym') === csym ? 'true' : 'false'));
-        symSizeSlider.value = String(symf ? symf.size : symSize);
+        const cSymSize = symf ? symf.size : symSize;
+        symSizeSlider.value = String(cSymSize);
+        symSizeValEl.textContent = Number(cSymSize).toFixed(1) + '×';
         const cStrike = symf ? symf.strike : symStrike;
         const cDip = symf ? symf.dip : symDip;
         strikeInput.value = String(cStrike);
         dipInput.value = String(cDip);
         strikeDial.value = String(cStrike);
+        strikeValEl.textContent = cStrike + '°';
+
+        const selHasLine = lineSels.length > 0;
+        const selHasPoly = polySels.length > 0;
+        const selHasText = !!(stf && stf.properties.kind === 'text');
+        const selHasSym = !!(stf && stf.properties.kind === 'symbol');
+        const selHasStrike = !!(symf && symf.sym === 'strike');
+        const isSelect = tool === 'select';
+        const isLineTool = tool === 'pencil' || tool === 'bezier';
+        const isShapeLine = tool === 'shape' && (shape === 'line' || shape === 'arrow');
+
+        secShape.hidden = tool !== 'shape';
+        secSym.hidden = !(tool === 'symbol' || (isSelect && selHasSym));
+        secColour.hidden = !(isLineTool || tool === 'shape' || tool === 'fill' || tool === 'text' || tool === 'symbol' || (isSelect && sfs.length > 0));
+        secWidth.hidden = !(isLineTool || tool === 'shape' || tool === 'erase' || (isSelect && (selHasLine || selHasPoly)));
+        secDash.hidden = !(isLineTool || tool === 'shape' || (isSelect && (selHasLine || selHasPoly)));
+        secGeo.hidden = !(isLineTool || isShapeLine || (isSelect && selHasLine));
+        secPat.hidden = !(tool === 'fill' || (isSelect && selHasPoly));
+        secFont.hidden = !(tool === 'text' || (isSelect && selHasText));
+        secTSize.hidden = !(tool === 'text' || (isSelect && selHasText));
+        secTBg.hidden = !(tool === 'text' || (isSelect && selHasText));
+        secSSize.hidden = !(tool === 'symbol' || (isSelect && selHasSym));
+        secStrike.hidden = !((tool === 'symbol' && symKind === 'strike') || (isSelect && selHasStrike));
+
+        if (tool === 'hand') {
+          secHint.hidden = false;
+          secHint.setAttribute('data-tkey', 'sketch.handHint');
+          secHint.setAttribute('data-tkey-text', '');
+          secHint.textContent = t('sketch.handHint');
+        } else if (isSelect && sfs.length === 0) {
+          secHint.hidden = false;
+          secHint.setAttribute('data-tkey', 'sketch.selectHint');
+          secHint.setAttribute('data-tkey-text', '');
+          secHint.textContent = t('sketch.selectHint');
+        } else {
+          secHint.hidden = true;
+        }
+
         deleteBtn.hidden = selIds.length === 0;
         clearBtn.hidden = selIds.length !== 0;
-        tabs.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-tab') === tab ? 'true' : 'false'));
-        body.querySelectorAll('[data-tab]').forEach(p => { p.hidden = p.getAttribute('data-tab') !== tab; });
+        clearBtn.disabled = features.length === 0;
+        if (clearConfirm && features.length > 0) {
+          clearBtn.classList.add('sketch-clear-confirm');
+          clearBtn.textContent = t('sketch.clearConfirm');
+          labelEl(clearBtn, 'sketch.clearConfirm');
+        } else {
+          clearBtn.classList.remove('sketch-clear-confirm');
+          clearBtn.innerHTML = ico.clear;
+          labelEl(clearBtn, 'tool.clear');
+        }
+
+        layersViewBtn.setAttribute('aria-pressed', panelView === 'layers' ? 'true' : 'false');
+        exportViewBtn.setAttribute('aria-pressed', panelView === 'export' ? 'true' : 'false');
+        body.querySelectorAll('[data-view-pane]').forEach(p => {
+          p.hidden = p.getAttribute('data-view-pane') !== panelView;
+        });
         renderLayers();
         bar.hidden = !on || panelOpen;
         panel.hidden = !on || !panelOpen;
@@ -875,10 +1033,12 @@
       }
       function clearAll() {
         if (!features.length) return;
+        resetClearConfirm();
+        const prev = snap();
         cancelSelectDrag();
-        commit(snap());
         features = [];
         deselect();
+        commit(prev);
         paint();
       }
 
@@ -2283,6 +2443,9 @@
         hideSnap();
         if (t !== 'select') deselect();
         tool = t;
+        panelView = 'tool';
+        tab = t === 'shape' ? 'shapes' : (t === 'text' ? 'text' : (t === 'symbol' ? 'symbols' : 'draw'));
+        resetClearConfirm();
         if (t === 'hand') { try { map.dragPan.enable(); } catch (err) {} }
         renderBar();
         syncPanCursor();
@@ -2298,10 +2461,17 @@
         document.body.classList.toggle('sketch-on', on);
         syncPanCursor();
         if (on) {
+          const savedView = panelView;
+          const savedTab = tab;
           setTool('pencil');
-          if (tab === 'shapes') setTool('shape');
-          else if (tab === 'text') setTool('text');
-          else if (tab === 'symbols') setTool('symbol');
+          if (savedTab === 'shapes') setTool('shape');
+          else if (savedTab === 'text') setTool('text');
+          else if (savedTab === 'symbols') setTool('symbol');
+          if (savedView === 'layers' || savedView === 'export') {
+            panelView = savedView;
+            tab = savedView;
+            renderBar();
+          }
           ensure();
           paint();
           closeFeaturePopup();
@@ -2793,20 +2963,19 @@
       bezDoneBtn.addEventListener('click', ev => { ev.stopPropagation(); if (tool === 'bezier' && bez) finishBezier(false); });
 
       btn.addEventListener('click', ev => { ev.stopPropagation(); setOn(!on); });
-      function applyTabTool() {
-        if (tab === 'shapes') { setTool('shape'); return; }
-        if (tab === 'text') { setTool('text'); return; }
-        if (tab === 'symbols') { setTool('symbol'); return; }
-        if (tab === 'draw' && tool !== 'pencil' && tool !== 'erase' && tool !== 'fill' && tool !== 'select' && tool !== 'hand') setTool('pencil');
-      }
-      function setTab(id) {
-        if (!TABS.some(tb => tb.id === id)) return;
-        tab = id;
-        applyTabTool();
+      function setView(v) {
+        resetClearConfirm();
+        if (v === 'layers' || v === 'export') {
+          panelView = (panelView === v) ? 'tool' : v;
+          tab = panelView === 'tool' ? (tool === 'shape' ? 'shapes' : (tool === 'text' ? 'text' : (tool === 'symbol' ? 'symbols' : 'draw'))) : panelView;
+        } else {
+          panelView = 'tool';
+        }
         save();
         renderBar();
       }
       function setPanelOpen(v) {
+        resetClearConfirm();
         panelOpen = !!v;
         if (panelOpen) popover.hidden = true;
         renderBar();
@@ -2815,8 +2984,10 @@
         ev.stopPropagation();
         const b = ev.target.closest('button');
         if (!b) return;
-        if (b.getAttribute('data-tool')) { setTool(b.getAttribute('data-tool')); return; }
-        if (b.getAttribute('data-tab')) { setTab(b.getAttribute('data-tab')); return; }
+        const actEarly = b.getAttribute('data-act');
+        if (actEarly !== 'clear' && clearConfirm) resetClearConfirm();
+        if (b.getAttribute('data-tool')) { setTool(b.getAttribute('data-tool')); save(); return; }
+        if (b.getAttribute('data-view')) { setView(b.getAttribute('data-view')); return; }
         if (b.getAttribute('data-shape')) {
           const ns = b.getAttribute('data-shape');
           if (isPoly() && ns !== 'polygon') finishPolygon(true);
@@ -2855,6 +3026,7 @@
           return;
         }
         if (b.getAttribute('data-layer-eye')) { toggleLayer(b.getAttribute('data-layer-eye')); return; }
+        if (b.getAttribute('data-layer-rename')) { layerRename = b.getAttribute('data-layer-rename'); renderBar(); return; }
         if (b.getAttribute('data-layer-up')) { moveLayer(b.getAttribute('data-layer-up'), -1); return; }
         if (b.getAttribute('data-layer-down')) { moveLayer(b.getAttribute('data-layer-down'), 1); return; }
         if (b.getAttribute('data-layer-del')) { deleteLayer(b.getAttribute('data-layer-del')); return; }
@@ -2931,7 +3103,18 @@
         }
         if (act === 'undo') { undo(); return; }
         if (act === 'redo') { redo(); return; }
-        if (act === 'clear') { clearAll(); return; }
+        if (act === 'clear') {
+          if (!features.length) return;
+          if (!clearConfirm) {
+            clearConfirm = true;
+            if (clearConfirmTimer) clearTimeout(clearConfirmTimer);
+            clearConfirmTimer = setTimeout(() => { clearConfirm = false; clearConfirmTimer = null; renderBar(); }, 4000);
+            renderBar();
+            return;
+          }
+          clearAll();
+          return;
+        }
         if (act === 'delete') { deleteSelected(); return; }
         if (act === 'colour-open') { popover.hidden = !popover.hidden; return; }
         if (act === 'expand') { setPanelOpen(true); return; }
@@ -2947,8 +3130,13 @@
       document.addEventListener('click', ev => { if (!popover.hidden && !bar.contains(ev.target)) popover.hidden = true; });
       widthSlider.addEventListener('input', () => {
         const v = Number(widthSlider.value);
-        if (tool === 'erase') { eraser = v; ringSize(); save(); return; }
+        if (tool === 'erase') {
+          eraser = v;
+          widthValEl.textContent = Math.round(v) + ' px';
+          ringSize(); save(); return;
+        }
         width = v;
+        widthValEl.textContent = Number(v).toFixed(1).replace(/\.0$/, '') + ' px';
         const fs = selFeatures();
         if (fs.length) {
           if (widthPrevJSON == null) widthPrevJSON = snap();
@@ -2962,6 +3150,7 @@
       textSizeSlider.addEventListener('input', () => {
         const v = Number(textSizeSlider.value);
         textSize = v;
+        textSizeValEl.textContent = Math.round(v) + ' px';
         const tf = selected();
         if (tf && tf.properties.kind === 'text') {
           if (textSizePrevJSON == null) textSizePrevJSON = snap();
@@ -2979,6 +3168,7 @@
       symSizeSlider.addEventListener('input', () => {
         const v = Number(symSizeSlider.value);
         symSize = Math.max(0.6, Math.min(2, v));
+        symSizeValEl.textContent = symSize.toFixed(1) + '×';
         const sf = selected();
         if (sf && sf.properties.kind === 'symbol') {
           if (symSizePrevJSON == null) symSizePrevJSON = snap();
@@ -2998,6 +3188,7 @@
           sf.properties.strike = nv;
         }
         strikeDial.value = String(nv);
+        strikeValEl.textContent = nv + '°';
         if (document.activeElement !== strikeInput) strikeInput.value = String(nv);
         save(); paint();
       }
@@ -3062,7 +3253,7 @@
         }
         if (e.key === 'Delete' || e.key === 'Backspace') {
           if (selIds.length) { e.preventDefault(); deleteSelected(); return; }
-          if (tab === 'layers' && layers.length > 1 && !textEditor) { e.preventDefault(); deleteLayer(activeLayer); return; }
+          if (panelView === 'layers' && layers.length > 1 && !textEditor) { e.preventDefault(); deleteLayer(activeLayer); return; }
         }
         if (e.key === 'Escape') {
           if (tool === 'bezier' && bez) { e.preventDefault(); cancelBezier(); return; }
