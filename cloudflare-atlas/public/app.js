@@ -4802,7 +4802,7 @@
       if (loading) return loading;
       loading = new Promise((resolve, reject) => {
         const s = document.createElement('script');
-        s.src = '/sketch.js?v=20';
+        s.src = '/sketch.js?v=21';
         s.async = true;
         s.onload = () => {
           if (window.atlasInitSketch && !window.atlasSketch) window.atlasInitSketch(deps);

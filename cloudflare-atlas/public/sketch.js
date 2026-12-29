@@ -304,7 +304,27 @@
       const panelErase = mkBtn({ 'data-tool': 'erase' }, ico.eraser); labelEl(panelErase, 'tool.eraser');
       const textBtn = mkBtn({ 'data-tool': 'text' }, ico.text); labelEl(textBtn, 'tool.text');
       const symbolBtn = mkBtn({ 'data-tool': 'symbol' }, ico.symStrike); labelEl(symbolBtn, 'tool.symbol');
-      tools.appendChild(panelHand); tools.appendChild(selectBtn); tools.appendChild(panelPencil); tools.appendChild(bezierBtn); tools.appendChild(shapeBtn); tools.appendChild(fillBtn); tools.appendChild(panelErase); tools.appendChild(textBtn); tools.appendChild(symbolBtn);
+      const moreIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>';
+      const extraTools = document.createElement('div');
+      extraTools.id = 'sketch-extra-tools';
+      extraTools.className = 'sketch-extra-tools';
+      extraTools.hidden = true;
+      const extraToolButtons = { bezier: bezierBtn, fill: fillBtn, text: textBtn, erase: panelErase };
+      [panelHand, selectBtn, panelPencil, shapeBtn, symbolBtn, bezierBtn, fillBtn, textBtn, panelErase].forEach(b => {
+        const id = b.getAttribute('data-tool');
+        labelEl(b, 'tool.short.' + id);
+        b.appendChild(textLabel('sketch-tool-label', 'tool.short.' + id));
+        (extraToolButtons[id] ? extraTools : tools).appendChild(b);
+      });
+      const moreToolsBtn = mkBtn({ 'data-act': 'more-tools', class: 'sketch-more-tools', 'aria-expanded': 'false', 'aria-controls': 'sketch-extra-tools', 'aria-pressed': 'false' }, moreIcon);
+      labelEl(moreToolsBtn, 'sketch.more');
+      moreToolsBtn.appendChild(textLabel('sketch-tool-label', 'sketch.more'));
+      tools.appendChild(moreToolsBtn);
+      let moreToolsState = '';
+      function setMoreTools(open) {
+        extraTools.hidden = !open;
+        moreToolsBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
       head.appendChild(tools);
       const actions = document.createElement('div');
       actions.className = 'sketch-tools-actions';
@@ -336,13 +356,10 @@
       toolsCloseRow.className = 'sketch-tools-close-row';
       head.insertBefore(toolsCloseRow, tools);
       toolsCloseRow.appendChild(tools);
-      const toolsCloseSep = document.createElement('span');
-      toolsCloseSep.className = 'sketch-close-sep';
-      toolsCloseSep.setAttribute('aria-hidden', 'true');
-      toolsCloseRow.appendChild(toolsCloseSep);
       const panelExitBtn = mkBtn({ 'data-act': 'exit', class: 'sketch-exit' }, '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>');
       labelEl(panelExitBtn, 'obs.close');
       toolsCloseRow.appendChild(panelExitBtn);
+      head.insertBefore(extraTools, actions);
       panel.appendChild(head);
 
       function section(titleKey, withValue) {
@@ -901,6 +918,7 @@
         qAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', (isToolView && b.getAttribute('data-tool') === tool) ? 'true' : 'false'));
         qAll('[data-shape]').forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-shape') === shape ? 'true' : 'false'));
         shapeBtn.innerHTML = ico[shape];
+        shapeBtn.appendChild(textLabel('sketch-tool-label', 'tool.short.shape'));
         renderRecent();
         const sfs = selFeatures();
         const stf = selected();
@@ -1013,6 +1031,18 @@
         activeName.setAttribute('data-tkey', nameKey);
         activeName.setAttribute('data-tkey-text', '');
         activeName.textContent = t(nameKey);
+        activeName.hidden = isToolView;
+        const extraActive = !!extraToolButtons[tool];
+        const nextMoreState = extraActive ? tool : 'more';
+        if (nextMoreState !== moreToolsState) {
+          moreToolsState = nextMoreState;
+          const moreKey = extraActive ? 'tool.short.' + tool : 'sketch.more';
+          moreToolsBtn.innerHTML = extraActive ? extraToolButtons[tool].querySelector('svg').outerHTML : moreIcon;
+          moreToolsBtn.appendChild(textLabel('sketch-tool-label', moreKey));
+          labelEl(moreToolsBtn, moreKey);
+        }
+        moreToolsBtn.setAttribute('aria-pressed', isToolView && extraActive ? 'true' : 'false');
+        if (!on || !panelOpen) setMoreTools(false);
         lookRow.classList.toggle('is-symbol', !secSSize.hidden);
         lookRow.hidden = secColour.hidden && secSSize.hidden;
         layersViewBtn.setAttribute('aria-pressed', panelView === 'layers' ? 'true' : 'false');
@@ -2454,6 +2484,7 @@
       }
       function isPoly() { return tool === 'shape' && shape === 'polygon'; }
       function setTool(t) {
+        setMoreTools(false);
         if (isPoly()) finishPolygon(true);
         if (tool === 'bezier' && t !== 'bezier') cancelBezier();
         if (tool === 'erase' && t !== 'erase') { finishErase(); showRing(false); }
@@ -2983,6 +3014,7 @@
 
       btn.addEventListener('click', ev => { ev.stopPropagation(); setOn(!on); });
       function setView(v) {
+        setMoreTools(false);
         resetClearConfirm();
         if (v === 'layers' || v === 'export') {
           panelView = (panelView === v) ? 'tool' : v;
@@ -3005,7 +3037,12 @@
         if (!b) return;
         const actEarly = b.getAttribute('data-act');
         if (actEarly !== 'clear' && clearConfirm) resetClearConfirm();
-        if (b.getAttribute('data-tool')) { setTool(b.getAttribute('data-tool')); save(); return; }
+        if (b.getAttribute('data-tool')) {
+          const fromExtra = extraTools.contains(b);
+          setTool(b.getAttribute('data-tool')); save();
+          if (fromExtra) moreToolsBtn.focus({ preventScroll: true });
+          return;
+        }
         if (b.getAttribute('data-view')) { setView(b.getAttribute('data-view')); return; }
         if (b.getAttribute('data-shape')) {
           const ns = b.getAttribute('data-shape');
@@ -3137,11 +3174,22 @@
         if (act === 'delete') { deleteSelected(); return; }
         if (act === 'colour-open') { popover.hidden = !popover.hidden; return; }
         if (act === 'expand') { setPanelOpen(true); return; }
+        if (act === 'more-tools') { setMoreTools(extraTools.hidden); return; }
         if (act === 'collapse') { setPanelOpen(false); return; }
         if (act === 'exit') { popover.hidden = true; setOn(false); save(); return; }
       }
       bar.addEventListener('click', onUiClick);
       panel.addEventListener('click', onUiClick);
+      document.addEventListener('click', ev => {
+        if (!extraTools.hidden && !extraTools.contains(ev.target) && !moreToolsBtn.contains(ev.target)) setMoreTools(false);
+      }, true);
+      document.addEventListener('keydown', ev => {
+        if (ev.key === 'Escape' && !extraTools.hidden) {
+          ev.preventDefault(); ev.stopImmediatePropagation();
+          setMoreTools(false);
+          moreToolsBtn.focus({ preventScroll: true });
+        }
+      }, true);
       importInput.addEventListener('change', () => {
         const file = importInput.files && importInput.files[0];
         if (file) handleImportFile(file);
