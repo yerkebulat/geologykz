@@ -197,8 +197,6 @@
     "sketch.collapse": { en: "Collapse", kk: "Бүктеу", ru: "Свернуть" },
     "sketch.more": { en: "More", kk: "Тағы", ru: "Ещё" },
     "sketch.clearConfirm": { en: "Clear?", kk: "Тазалау?", ru: "Очистить?" },
-    "sketch.selectHint": { en: "Tap a drawing on the map to select and edit it.", kk: "Таңдап өңдеу үшін картадағы сызбаны басыңыз.", ru: "Нажмите на объект на карте, чтобы выбрать и изменить его." },
-    "sketch.handHint": { en: "Drag to pan the map. Pick a tool above to draw.", kk: "Картаны жылжыту үшін сүйреңіз. Сызу үшін жоғарыдан құрал таңдаңыз.", ru: "Перетаскивайте карту. Выберите инструмент выше для рисования." },
     "sketch.bgNone": { en: "None", kk: "Жоқ", ru: "Нет" },
     "sketch.bgWhite": { en: "White", kk: "Ақ", ru: "Белый" },
     "sketch.bgDark": { en: "Dark", kk: "Қараңғы", ru: "Тёмный" },

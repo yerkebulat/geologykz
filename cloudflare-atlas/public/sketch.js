@@ -550,10 +550,6 @@
       lookRow.appendChild(secSSize);
 
 
-      // Calm guidance hint
-      const secHint = document.createElement('div');
-      secHint.className = 'sketch-hint';
-      toolPane.appendChild(secHint);
 
       body.appendChild(toolPane);
       const layersPane = document.createElement('div');
@@ -980,20 +976,6 @@
         secTBg.hidden = !(tool === 'text' || (isSelect && selHasText));
         secSSize.hidden = !(tool === 'symbol' || (isSelect && selHasSym));
         secStrike.hidden = !((tool === 'symbol' && symKind === 'strike') || (isSelect && selHasStrike));
-
-        if (tool === 'hand') {
-          secHint.hidden = false;
-          secHint.setAttribute('data-tkey', 'sketch.handHint');
-          secHint.setAttribute('data-tkey-text', '');
-          secHint.textContent = t('sketch.handHint');
-        } else if (isSelect && sfs.length === 0) {
-          secHint.hidden = false;
-          secHint.setAttribute('data-tkey', 'sketch.selectHint');
-          secHint.setAttribute('data-tkey-text', '');
-          secHint.textContent = t('sketch.selectHint');
-        } else {
-          secHint.hidden = true;
-        }
 
         deleteBtn.hidden = selIds.length === 0;
         clearBtn.hidden = selIds.length !== 0;
