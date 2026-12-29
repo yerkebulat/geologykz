@@ -670,6 +670,11 @@ async function renderSpa(env, request, rest, lang, ctxInfo) {
       }
     } catch (e) {}
   }
+  // Remove atlas-only elements in a separate pass so later translation handlers
+  // cannot reinsert their translated text into the public page.
+  const publicAsset = new HTMLRewriter()
+    .on("a#logout-btn", { element(el) { el.remove(); } }) // atlas-only link; /__auth/logout is 404 on the public site
+    .transform(asset);
   let rw = new HTMLRewriter()
     .on("html", {
       element(el) {
@@ -679,7 +684,6 @@ async function renderSpa(env, request, rest, lang, ctxInfo) {
       },
     })
     .on("title", { element(el) { el.setInnerContent(meta.title); } })
-    .on("a#logout-btn", { element(el) { el.remove(); } }) // atlas-only link; /__auth/logout is 404 on the public site
     .on("h1.brand", {
       element(el) {
         const label = sv(S, "seo.brandLabel", lang) || "kzgeology: Kazakhstan geology map";
@@ -730,7 +734,7 @@ async function renderSpa(env, request, rest, lang, ctxInfo) {
   } else {
     rw = rw.on(".lang-switch [data-lang]", { element(el) { el.setAttribute("aria-pressed", String(el.getAttribute("data-lang") === "en")); } });
   }
-  const out = rw.transform(asset);
+  const out = rw.transform(publicAsset);
   const headers = new Headers(out.headers);
   headers.delete("Content-Length");
   headers.delete("ETag");
