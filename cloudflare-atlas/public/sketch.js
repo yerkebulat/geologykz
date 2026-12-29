@@ -282,6 +282,11 @@
       panel.className = 'sketch-panel';
       panel.hidden = true;
       (document.querySelector('.wrap') || map.getContainer() || document.body).appendChild(panel);
+      function syncPanelHeight() {
+        const h = panel.hidden ? 0 : Math.round(panel.getBoundingClientRect().height);
+        document.documentElement.style.setProperty('--sketch-panel-h', h + 'px');
+      }
+      if (window.ResizeObserver) new ResizeObserver(syncPanelHeight).observe(panel);
 
       const head = document.createElement('div');
       head.className = 'sketch-panel-head';
@@ -1005,6 +1010,7 @@
         bar.hidden = !on || panelOpen;
         panel.hidden = !on || !panelOpen;
         document.body.classList.toggle('sketch-panel-open', on && panelOpen);
+        syncPanelHeight();
         updateBezierDone();
       }
       function commit(prevJSON) {

@@ -4802,7 +4802,7 @@
       if (loading) return loading;
       loading = new Promise((resolve, reject) => {
         const s = document.createElement('script');
-        s.src = '/sketch.js?v=17';
+        s.src = '/sketch.js?v=18';
         s.async = true;
         s.onload = () => {
           if (window.atlasInitSketch && !window.atlasSketch) window.atlasInitSketch(deps);
@@ -4927,6 +4927,10 @@
   }
   map.on('click', e => {
     if (window.atlasSketch && window.atlasSketch.active && window.atlasSketch.active()) return;
+    if (window.matchMedia('(max-width:700px)').matches) {
+      const lg = $('legend');
+      if (lg && !lg.hidden && !lg.classList.contains('min')) setLegend(false);
+    }
     if (window.atlasCompare && window.atlasCompare.active && window.atlasCompare.active()) return;
     if (window.atlasCrust && window.atlasCrust.onMapClick && window.atlasCrust.onMapClick(e)) return;
     if (window.atlasProfile && window.atlasProfile.click && window.atlasProfile.click(e)) return;

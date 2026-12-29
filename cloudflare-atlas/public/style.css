@@ -1942,3 +1942,15 @@ body.ar-on .maplibregl-popup {
   body.panel-closed .maplibregl-popup.atlas-pop .maplibregl-popup-content,
   body.panel-closed .maplibregl-popup.coord-popup .maplibregl-popup-content{max-height:calc(100vh - 433px - env(safe-area-inset-bottom, 0px));max-height:calc(100dvh - 433px - env(safe-area-inset-bottom, 0px))}
 }
+
+/* Phone polish: compass button in the expanded drawing row, empty Move/Select panel, rounded popups, attribution above the drawing panel */
+@media (max-width:700px){
+  body.sketch-panel-open .north{width:36px;height:36px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:var(--shadow);filter:none}
+  body.sketch-panel-open .north-wrap,body.sketch-panel-open .north-svg{width:30px;height:30px}
+  body.sketch-panel-open .north-tools{align-items:center}
+  .sketch-panel .sketch-tab-body:not(:has(.sketch-tab-pane:not([hidden]) > :not([hidden]))){display:none}
+  .sketch-panel:has(.sketch-tab-body:not(:has(.sketch-tab-pane:not([hidden]) > :not([hidden])))) .sketch-panel-head{border-bottom:0;padding-bottom:calc(10px + env(safe-area-inset-bottom, 0px))}
+  .sketch-panel:has(.sketch-tab-pane[data-view-pane="tool"]:not([hidden])):has(.sketch-tools [data-tool="hand"][aria-pressed="true"], .sketch-tools [data-tool="select"][aria-pressed="true"]) .sketch-active-name{display:none}
+  .maplibregl-popup.atlas-pop .maplibregl-popup-content,.maplibregl-popup.coord-popup .maplibregl-popup-content{border-radius:var(--r)}
+  body.sketch-panel-open .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib{margin-bottom:calc(var(--sketch-panel-h, 48vh) + 8px)}
+}
