@@ -252,7 +252,7 @@
     "sketch.geoAnticline": { en: "Anticline", kk: "Антиклиналь", ru: "Антиклиналь" },
     "sketch.geoSyncline": { en: "Syncline", kk: "Синклиналь", ru: "Синклиналь" },
     "sketch.geoInferred": { en: "Inferred", kk: "Болжамды", ru: "Предполагаемый" },
-    "sketch.geoConcealed": { en: "Concealed", kk: "Жасырын", ru: "Скрытый" },
+    "sketch.geoConcealed": { en: "Concealed", kk: "Жасырын", ru: "Перекрытый" },
     "sketch.geoFlip": { en: "Flip", kk: "Аудару", ru: "Отразить" },
     "sketch.tab.symbols": { en: "Symbols", kk: "Белгілер", ru: "Символы" },
     "sketch.symbol": { en: "Symbol", kk: "Белгі", ru: "Символ" },

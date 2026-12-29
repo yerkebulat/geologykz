@@ -356,16 +356,16 @@
       toolPane.className = 'sketch-tab-pane';
       toolPane.setAttribute('data-view-pane', 'tool');
 
-      // Shape type (5-col row)
+      // Shape type (two full rows)
       const secShape = section('tool.shapeType');
       const shapeGrid = document.createElement('div');
-      shapeGrid.className = 'sketch-grid-5';
+      shapeGrid.className = 'sketch-grid-shapes';
       const shapeItems = [
         ['line', 'tool.line', 'tool.line'],
         ['arrow', 'tool.arrow', 'tool.arrow'],
-        ['rect', 'tool.rect', 'tool.rectShort'],
         ['ellipse', 'tool.ellipse', 'tool.ellipse'],
-        ['polygon', 'tool.polygon', 'tool.polygonShort']
+        ['rect', 'tool.rect', 'tool.rect'],
+        ['polygon', 'tool.polygon', 'tool.polygon']
       ];
       shapeItems.forEach(s => {
         const b = mkBtn({ 'data-shape': s[0], class: 'sketch-tile' }, ico[s[0]]);
@@ -460,7 +460,7 @@
       secDash.appendChild(dashRow);
       toolPane.appendChild(secDash);
 
-      // Geology line styles (4x2 grid)
+      // Geology line styles (None across the top, then three pairs)
       const secGeo = section('sketch.geology');
       const geoRow = document.createElement('div');
       geoRow.className = 'sketch-grid-4 sketch-grid-geo';
@@ -470,10 +470,10 @@
         labelEl(b, g.labelKey);
         geoRow.appendChild(b);
       });
-      const geoFlipBtn = mkBtn({ 'data-act': 'geo-flip', class: 'sketch-tile' }, ico.geoFlip);
+      const geoFlipBtn = mkBtn({ 'data-act': 'geo-flip', class: 'sketch-geo-flip' }, ico.geoFlip);
       geoFlipBtn.appendChild(textLabel('sketch-tile-label', 'sketch.geoFlip'));
       labelEl(geoFlipBtn, 'sketch.geoFlip');
-      geoRow.appendChild(geoFlipBtn);
+      secGeo.querySelector('.sketch-sec-head').appendChild(geoFlipBtn);
       secGeo.appendChild(geoRow);
       toolPane.appendChild(secGeo);
 

@@ -418,6 +418,7 @@ body.sketch-on .g200-note{display:none !important}
 .sketch-panel[hidden]{display:none}
 @media (min-width:701px){
   body.sketch-panel-open .panel,body.sketch-panel-open .layers-btn{display:none !important}
+  body.sketch-panel-open .map-scale{left:360px}
 }
 .sketch-panel-head{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--bg);flex:none}
 .sketch-tools{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px;width:100%}
@@ -463,24 +464,30 @@ body.sketch-on .g200-note{display:none !important}
 
 .sketch-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .sketch-grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-.sketch-grid-geo{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.sketch-grid-5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.sketch-grid-geo{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .sketch-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .sketch-panel .sketch-grid-sym .sketch-tile{min-height:44px;padding:5px 2px 4px}
 .sketch-grid-sym .sketch-tile-label{font-size:10.5px;white-space:normal;overflow:visible;text-overflow:clip}
-.sketch-grid-geo .sketch-tile-label{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:normal;word-break:normal}
-.sketch-grid-geo .sketch-tile{min-height:50px;justify-content:flex-start}
+.sketch-grid-geo .sketch-tile-label,.sketch-grid-shapes .sketch-tile-label{font-size:11.5px;text-align:left;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:normal;word-break:normal}
+.sketch-panel .sketch-grid-geo .sketch-tile,.sketch-panel .sketch-grid-shapes .sketch-tile{min-height:34px;padding:5px 10px;flex-direction:row;justify-content:flex-start;gap:8px;color:var(--text);background:var(--bg)}
+.sketch-panel .sketch-grid-geo .sketch-tile:hover,.sketch-panel .sketch-grid-shapes .sketch-tile:hover{background:var(--soft);color:var(--text)}
+.sketch-panel .sketch-grid-geo .sketch-tile[aria-pressed="true"],.sketch-panel .sketch-grid-shapes .sketch-tile[aria-pressed="true"]{background:var(--text);color:#fff;border-color:var(--text)}
+.sketch-panel .sketch-grid-geo [data-geo="none"]{grid-column:1 / -1}
+.sketch-sec-head:has(.sketch-geo-flip){align-items:center}
+.sketch-panel .sketch-geo-flip{width:auto;height:28px;margin:0 0 0 auto;padding:0 9px;gap:5px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px}
+.sketch-panel .sketch-geo-flip:hover{background:var(--soft);color:var(--text);border-color:#d6d3d1}
+.sketch-panel .sketch-geo-flip .sketch-tile-label{font-size:11.5px}
+.sketch-panel .sketch-geo-flip svg{width:14px;height:14px}
+.sketch-panel .sketch-geo-flip[aria-pressed="true"]{background:var(--soft);color:var(--text);border-color:var(--text)}
+.sketch-grid-shapes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.sketch-panel .sketch-grid-shapes .sketch-tile{grid-column:span 2}
+.sketch-panel .sketch-grid-shapes [data-shape="rect"],.sketch-panel .sketch-grid-shapes [data-shape="polygon"]{grid-column:span 3}
 .sketch-active-name{text-align:left;padding:1px 2px 0;font-size:12.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
 .sketch-look-row{display:flex;flex-direction:column;gap:10px}
 .sketch-look-row[hidden]{display:none}
 .sketch-look-row .sketch-colours,.sketch-look-row .sketch-colours-quick{display:flex;width:100%}
 .sketch-look-row .sketch-colours-quick{justify-content:space-between;gap:6px}
 .sketch-look-row .sketch-recent:empty{display:none}
-.sketch-look-row.is-symbol{gap:6px}
-.sketch-look-row.is-symbol .sketch-section{gap:3px}
-.sketch-look-row.is-symbol > .sketch-section:last-child{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:10px}
-.sketch-look-row.is-symbol > .sketch-section:last-child .sketch-sec-head{display:contents}
-.sketch-look-row.is-symbol .sketch-slider{width:100%;min-width:0;height:22px}
 .sketch-strike .sketch-sec-head{display:none}
 .sketch-strike{gap:2px}
 .sketch-strike .sketch-num-row{margin-top:0}
