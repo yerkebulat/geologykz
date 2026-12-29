@@ -1348,7 +1348,7 @@ h1{font-size:20px;margin:0 0 4px}.sub{color:#78716c;font-size:13px;margin:0 0 20
 .videos video{width:240px;border-radius:8px;border:1px solid #e7e5e4;background:#000;display:block}
 .video .cap{font-size:11px;color:#78716c;margin:4px 0 0;line-height:1.35;overflow-wrap:anywhere}
 .actions{display:flex;gap:8px;margin-top:12px}
-button{font:inherit;font-size:13px;padding:7px 14px;border-radius:9px;border:1px solid #e7e5e4;background:#fff;cursor:pointer}
+button{font:inherit;color:#1c1917;font-size:13px;padding:7px 14px;border-radius:9px;border:1px solid #e7e5e4;background:#fff;cursor:pointer}
 .approve{border-color:#1c1917;background:#1c1917;color:#fff}
 .reject{border-color:#b91c1c;color:#b91c1c}
 button:disabled{opacity:.5;cursor:default}

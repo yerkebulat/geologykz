@@ -2,6 +2,7 @@
 @font-face{font-family:"Source Serif Pro";src:url("/fonts/source-serif-pro-regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:"Source Serif Pro";src:url("/fonts/source-serif-pro-semibold.woff2") format("woff2");font-weight:600;font-style:normal;font-display:swap}
 *{box-sizing:border-box}
+:where(button, input[type="button"], input[type="submit"], input[type="reset"]){color:var(--text,#1c1917)}
 html,body{margin:0}
 body{background:var(--paper);color:var(--text);font:16px/1.55 var(--sans);-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;flex-direction:column}
 a{color:var(--text);text-underline-offset:2px}
