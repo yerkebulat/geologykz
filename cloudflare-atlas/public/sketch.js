@@ -268,6 +268,10 @@
       quickRow.appendChild(undoBtn); quickRow.appendChild(redoBtn);
       quickRow.appendChild(sep());
       quickRow.appendChild(expandBtn);
+      const barExitBtn = mkBtn({ 'data-act': 'exit', class: 'sketch-exit sketch-exit-bar' }, '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>');
+      barExitBtn.appendChild(textLabel('sketch-exit-label', 'tool.done'));
+      labelEl(barExitBtn, 'obs.close');
+      quickRow.appendChild(barExitBtn);
       bar.appendChild(quickRow);
 
       const popover = document.createElement('div');
@@ -328,7 +332,14 @@
       activeName.setAttribute('aria-live', 'polite');
       actions.appendChild(actLeft); actions.appendChild(actRight);
       head.appendChild(actions);
-      head.appendChild(activeName);
+      const titleRow = document.createElement('div');
+      titleRow.className = 'sketch-panel-title';
+      titleRow.appendChild(activeName);
+      const panelExitBtn = mkBtn({ 'data-act': 'exit', class: 'sketch-exit' }, '');
+      panelExitBtn.appendChild(textLabel('sketch-exit-label', 'tool.done'));
+      labelEl(panelExitBtn, 'tool.done');
+      titleRow.appendChild(panelExitBtn);
+      head.appendChild(titleRow);
       panel.appendChild(head);
 
       function section(titleKey, withValue) {
@@ -3124,6 +3135,7 @@
         if (act === 'colour-open') { popover.hidden = !popover.hidden; return; }
         if (act === 'expand') { setPanelOpen(true); return; }
         if (act === 'collapse') { setPanelOpen(false); return; }
+        if (act === 'exit') { popover.hidden = true; setOn(false); save(); return; }
       }
       bar.addEventListener('click', onUiClick);
       panel.addEventListener('click', onUiClick);
