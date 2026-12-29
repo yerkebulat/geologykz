@@ -157,6 +157,8 @@
     "obs.close": { en: "Close", kk: "Жабу", ru: "Закрыть" },
     "obs.share": { en: "Share", kk: "Бөлісу", ru: "Поделиться" },
     "tool.gps": { en: "GPS", kk: "GPS", ru: "GPS" },
+    "gps.open": { en: "Saved points", kk: "Сақталған нүктелер", ru: "Сохранённые точки" },
+    "gps.close": { en: "Close saved points", kk: "Сақталған нүктелерді жабу", ru: "Закрыть сохранённые точки" },
     "gps.note": { en: "Note", kk: "Ескертпе", ru: "Заметка" },
     "gps.log": { en: "Log point", kk: "Нүктені жазу", ru: "Сохранить точку" },
     "gps.waiting": { en: "Waiting for GPS…", kk: "GPS күтілуде…", ru: "Ожидание GPS…" },

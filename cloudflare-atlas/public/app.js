@@ -4172,7 +4172,22 @@
     else if (left) left.insertBefore(btn, left.firstChild);
     else if (box) box.appendChild(btn);
 
-    let gpsOn = false, watchId = null, lastFix = null, follow = true;
+    let gpsOn = false, watchId = null, lastFix = null, follow = true, gpsError = false;
+    const pin = document.createElement('button');
+    pin.type = 'button';
+    pin.id = 'gps-pin';
+    pin.className = 'measure-btn topview-btn gps-pin';
+    pin.hidden = true;
+    pin.setAttribute('aria-controls', 'gps-bar');
+    pin.setAttribute('aria-expanded', 'false');
+    pin.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+    btn.insertAdjacentElement('afterend', pin);
+    const errorEl = document.createElement('div');
+    errorEl.id = 'gps-error';
+    errorEl.className = 'gps-error';
+    errorEl.setAttribute('role', 'alert');
+    errorEl.hidden = true;
+    btn.parentElement.appendChild(errorEl);
     let panel = null, listEl = null, statusEl = null, noteInp = null, logBtn = null;
     let dotMarker = null;
     let points = [];
@@ -4319,30 +4334,95 @@
         download(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }), base + '.csv');
       }
     }
-    function placePanel() {
-      if (!panel || panel.hidden) return;
-      const host = panel.offsetParent;
+    function shown(el) {
+      if (!el || el.closest('[hidden]')) return false;
+      const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+      return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+    }
+    function topRow() {
+      return window.innerWidth <= 700 && document.body.classList.contains('sketch-panel-open');
+    }
+    function setPos(el, x, y) {
+      const host = el.offsetParent;
       if (!host) return;
       const hr = host.getBoundingClientRect();
-      const br = btn.getBoundingClientRect();
-      const ph = panel.getBoundingClientRect().height;
-      // Bottom edge lined up with the location button, kept inside the map.
-      let bottom = hr.bottom - br.bottom;
+      el.style.left = Math.round(x - hr.left - host.clientLeft) + 'px';
+      el.style.top = Math.round(y - hr.top - host.clientTop) + 'px';
+      el.style.bottom = 'auto';
+    }
+    function placeFloat(el) {
+      if (!el || el.hidden || !shown(btn) || !el.offsetParent) return;
       const wrapEl = document.querySelector('.wrap');
-      const wr = wrapEl ? wrapEl.getBoundingClientRect() : { top: 0 };
-      const maxBottom = hr.bottom - wr.top - ph - 10;
-      if (bottom > maxBottom) bottom = maxBottom;
-      panel.style.left = Math.round(br.right - hr.left + 8) + 'px';
-      panel.style.bottom = Math.round(bottom) + 'px';
-      // Lift the panel above the tools grid if the two would overlap.
-      const pr = panel.getBoundingClientRect();
-      const grid = $('tools-grid');
-      const gr = grid && grid.getBoundingClientRect();
-      if (gr && gr.width && pr.right > gr.left - 6 && pr.left < gr.right + 6 && pr.bottom > gr.top - 8 && pr.top < gr.bottom) {
-        bottom += pr.bottom - (gr.top - 8);
+      const wr = wrapEl ? wrapEl.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+      const minX = Math.max(0, wr.left) + 8, maxX = Math.min(innerWidth, wr.right) - 8;
+      const minY = Math.max(0, wr.top) + 8, maxY = Math.min(innerHeight, wr.bottom) - 8;
+      const br = btn.getBoundingClientRect();
+      const horizontal = topRow();
+      const container = btn.parentElement;
+      let x = horizontal ? container.getBoundingClientRect().left : br.right + 8;
+      x = Math.max(minX, x);
+      if (el === panel) el.style.width = Math.round(Math.min(260, maxX - x)) + 'px';
+      el.style.maxHeight = '';
+      let w = el.getBoundingClientRect().width;
+      x = Math.max(minX, Math.min(x, maxX - w));
+      let h = el.getBoundingClientRect().height;
+
+      const obstacles = [];
+      const add = other => {
+        if (!shown(other) || other === el || other.contains(el)) return;
+        const r = other.getBoundingClientRect();
+        if (r.right <= minX || r.left >= maxX || r.bottom <= minY || r.top >= maxY) return;
+        obstacles.push({ left: r.left - 6, right: r.right + 6, top: r.top - 6, bottom: r.bottom + 6 });
+      };
+      document.querySelectorAll('.north-tools > button, .north-tools > .zoom-group, .north-wrap, #layers-btn, #legend, #panel, #sketch-panel, #sketch-bar, .scalebar, .measure-box button, .measure-box .measure-label, .maplibregl-ctrl-attrib, #crust-xsec-panel, .crust-bar, .profile-panel, .compare-bar, .crust-xsec-btn').forEach(add);
+      if (el !== errorEl) add(errorEl);
+
+      let y = horizontal ? container.getBoundingClientRect().bottom + 8 : br.bottom - h;
+      y = Math.max(minY, Math.min(y, maxY - h));
+      const preferredX = x, preferredY = y;
+      function find(height) {
+        const xs = [preferredX];
+        if (!horizontal) xs.push(minX);
+        obstacles.forEach(o => { xs.push(o.right, o.left - w); });
+        const ys = [preferredY, minY, maxY - height];
+        obstacles.forEach(o => { ys.push(o.top - height, o.bottom); });
+        let best = null, score = Infinity;
+        for (const cx of [...new Set(xs)]) {
+          if (cx < minX - .5 || cx + w > maxX + .5) continue;
+          for (const cy of [...new Set(ys)]) {
+            if (cy < minY - .5 || cy + height > maxY + .5) continue;
+            const d = Math.abs(cx - preferredX) * 3 + Math.abs(cy - preferredY);
+            if (d >= score) continue;
+            if (obstacles.some(o => cx < o.right - .5 && cx + w > o.left + .5 && cy < o.bottom - .5 && cy + height > o.top + .5)) continue;
+            best = [cx, cy]; score = d;
+          }
+        }
+        return best;
       }
-      if (bottom > maxBottom) bottom = maxBottom;
-      panel.style.bottom = Math.round(bottom) + 'px';
+      let pos = find(h);
+      // If the available space is short, keep the panel between the other controls and let it scroll.
+      if (!pos && el === panel) {
+        for (let height = h - 16; height >= 120 && !pos; height -= 16) {
+          pos = find(height);
+          if (pos) { el.style.maxHeight = Math.round(height) + 'px'; }
+        }
+      }
+      if (pos) { x = pos[0]; y = pos[1]; }
+      setPos(el, x, y);
+    }
+    function placePanel() {
+      if (!pin.hidden && !topRow() && pin.offsetParent && shown(btn)) {
+        const br = btn.getBoundingClientRect();
+        pin.style.width = btn.offsetWidth + 'px';
+        pin.style.height = btn.offsetHeight + 'px';
+        setPos(pin, br.right + 6, br.top + (br.height - btn.offsetHeight) / 2);
+      } else if (topRow()) {
+        pin.style.width = ''; pin.style.height = '';
+        pin.style.left = ''; pin.style.top = ''; pin.style.bottom = '';
+      }
+      errorEl.hidden = !gpsError || !!(panel && !panel.hidden);
+      placeFloat(panel);
+      placeFloat(errorEl);
     }
     function buildPanel() {
       if (panel) return;
@@ -4350,7 +4430,7 @@
       panel.id = 'gps-bar';
       panel.className = 'gps-bar';
       panel.hidden = true;
-      panel.innerHTML = '<div class="gps-status"></div>' +
+      panel.innerHTML = '<div class="gps-head"><div class="gps-status"></div><button type="button" id="gps-close" class="gps-close"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
         '<div class="gps-log"><input type="text" class="gps-note" maxlength="120" placeholder="' + esc(t('gps.note')) + '" aria-label="' + esc(t('gps.note')) + '">' +
         '<button type="button" class="gps-log-btn" disabled>' + esc(t('gps.log')) + '</button></div>' +
         '<div class="gps-list"></div>' +
@@ -4363,6 +4443,8 @@
       listEl = panel.querySelector('.gps-list');
       noteInp = panel.querySelector('.gps-note');
       logBtn = panel.querySelector('.gps-log-btn');
+      panel.querySelector('#gps-close').addEventListener('click', () => setPanel(false));
+      labelControls();
       logBtn.addEventListener('click', logPoint);
       panel.addEventListener('click', ev => {
         const del = ev.target.closest('.gps-del');
@@ -4378,14 +4460,38 @@
         if (ex) exportGps(ex.getAttribute('data-exp'));
       });
     }
+    function labelControls() {
+      [[pin, 'gps.open'], [panel && panel.querySelector('#gps-close'), 'gps.close']].forEach(([el, key]) => {
+        if (el) { el.title = t(key); el.setAttribute('aria-label', t(key)); }
+      });
+    }
+    function setPanel(open) {
+      if (open && !gpsOn) return;
+      buildPanel();
+      const hadFocus = panel.contains(document.activeElement) || document.activeElement === pin;
+      panel.hidden = !open;
+      pin.hidden = !gpsOn || open;
+      pin.setAttribute('aria-expanded', String(open));
+      placePanel();
+      if (hadFocus) {
+        const target = open ? panel.querySelector('#gps-close') : (gpsOn ? pin : btn);
+        target.focus({ preventScroll: true });
+      }
+    }
+    pin.addEventListener('click', ev => {
+      ev.stopPropagation();
+      setPanel(true);
+    });
+    ['pointerdown', 'touchstart'].forEach(type => pin.addEventListener(type, ev => ev.stopPropagation(), { passive: type === 'touchstart' }));
+    labelControls();
     function startWatch() {
-      if (!navigator.geolocation) { status(t('gps.denied')); return; }
+      gpsError = false;
+      buildPanel();
+      if (!navigator.geolocation) { onErr(); return; }
       gpsOn = true;
       follow = true;
       btn.setAttribute('aria-pressed', 'true');
-      buildPanel();
-      panel.hidden = false;
-      placePanel();
+      setPanel(false);
       status(t('gps.waiting'));
       renderList();
       drawPoints();
@@ -4401,7 +4507,11 @@
       if (dotMarker) { dotMarker.remove(); dotMarker = null; }
       if (map.getLayer('atlas-gps-acc')) map.removeLayer('atlas-gps-acc');
       if (map.getSource('atlas-gps')) map.removeSource('atlas-gps');
+      gpsError = false;
       if (panel) panel.hidden = true;
+      pin.hidden = true;
+      pin.setAttribute('aria-expanded', 'false');
+      errorEl.hidden = true;
     }
     function onFix(pos) {
       if (!pos || !pos.coords) return;
@@ -4412,15 +4522,20 @@
         acc: c.accuracy || 0,
         heading: (c.heading != null && isFinite(c.heading)) ? c.heading : null
       };
+      gpsError = false;
       placeMarker();
       drawAccuracy();
       status(Math.round(lastFix.acc) + ' ' + t('unit.m'));
+      placePanel();
       if (logBtn) logBtn.disabled = false;
       if (follow) map.easeTo({ center: [lastFix.lng, lastFix.lat], duration: 600 });
     }
     function onErr(err) {
+      gpsError = true;
       status(t('gps.denied'));
+      errorEl.textContent = t('gps.denied');
       if (logBtn) logBtn.disabled = true;
+      placePanel();
     }
     (function bindTap(el, fn) {
       let last = 0;
@@ -4436,6 +4551,36 @@
     })(btn, () => { if (gpsOn) stopWatch(); else startWatch(); });
     map.on('resize', placePanel);
     window.addEventListener('resize', placePanel);
+    let layoutFrame = 0;
+    function scheduleLayout() {
+      if (!gpsOn && !gpsError) return;
+      cancelAnimationFrame(layoutFrame);
+      layoutFrame = requestAnimationFrame(() => {
+        placePanel();
+        if (window.ResizeObserver) {
+          const sketch = $('sketch-panel');
+          if (sketch && sketch !== observedSketch) { layoutObserver.observe(sketch); observedSketch = sketch; }
+          const sketchBar = $('sketch-bar');
+          if (sketchBar && sketchBar !== observedBar) { layoutObserver.observe(sketchBar); observedBar = sketchBar; }
+        }
+      });
+    }
+    let observedSketch = null, observedBar = null;
+    const layoutObserver = window.ResizeObserver ? new ResizeObserver(() => {
+      if (gpsOn || gpsError) requestAnimationFrame(placePanel);
+    }) : null;
+    if (layoutObserver) {
+      [btn.parentElement, $('panel'), $('legend'), $('measure-box')].forEach(el => { if (el) layoutObserver.observe(el); });
+    }
+    new MutationObserver(scheduleLayout).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    const panelObserver = new MutationObserver(scheduleLayout);
+    ['panel', 'legend', 'measure-box'].forEach(id => {
+      const el = $(id);
+      if (el) panelObserver.observe(el, { attributes: true, attributeFilter: ['class', 'hidden'] });
+    });
+    document.addEventListener('transitionend', ev => {
+      if (ev.target === $('panel') || ev.target === $('sketch-panel') || (ev.target === btn)) scheduleLayout();
+    });
     window.addEventListener('atlas-3d', () => requestAnimationFrame(placePanel));
     map.on('zoom', drawAccuracy);
     map.on('rotate', () => { if (gpsOn) placeMarker(); });
@@ -4448,6 +4593,12 @@
       relabel: () => {
         btn.title = t('tool.gps');
         btn.setAttribute('aria-label', t('tool.gps'));
+        labelControls();
+        if (gpsError) {
+          status(t('gps.denied'));
+          errorEl.textContent = t('gps.denied');
+          placePanel();
+        }
         if (panel) {
           const note = panel.querySelector('.gps-note');
           if (note) { note.placeholder = t('gps.note'); note.setAttribute('aria-label', t('gps.note')); }
@@ -4878,7 +5029,7 @@
   {
     const leftTools = document.querySelector('.north-tools');
     if (leftTools) {
-      const want = [leftTools.querySelector('.zoom-group'), $('gps-btn'), $('ar-btn'), $('globe-toggle'), $('topview-btn'), $('map-north')];
+      const want = [leftTools.querySelector('.zoom-group'), $('gps-btn'), $('gps-pin'), $('ar-btn'), $('globe-toggle'), $('topview-btn'), $('map-north')];
       want.forEach(el => { if (el && el.parentElement === leftTools) leftTools.appendChild(el); });
     }
   }

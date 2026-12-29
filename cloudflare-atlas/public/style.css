@@ -2043,3 +2043,31 @@ body .sat-menu button[aria-selected="true"],body .sat-menu button[aria-selected=
 body .crust-lg-info[aria-expanded="true"],body .crust-lg-info[aria-expanded="true"]:hover,body .crust-lg-info[aria-expanded="true"]:active{background:#fff;color:rgba(0,0,0,.92);border-color:rgba(0,0,0,.3);box-shadow:0 1px 2px rgba(0,0,0,.10),0 3px 8px rgba(0,0,0,.10)}
 #sketch-panel .sketch-tile[aria-pressed="true"]:focus-visible,#sketch-panel .sketch-pat-btn[aria-pressed="true"]:focus-visible,#sketch-panel .sketch-bg-btn[aria-pressed="true"]:focus-visible,#sketch-panel .sketch-text-opt[aria-pressed="true"]:focus-visible,#sketch-panel .sketch-color[aria-pressed="true"]:focus-visible,#sketch-panel .sketch-color-custom[aria-pressed="true"]:focus-visible,.sketch-popover .sketch-color[aria-pressed="true"]:focus-visible,.sketch-popover .sketch-color-custom[aria-pressed="true"]:focus-visible,#sketch-panel .sketch-geo-flip[aria-pressed="true"]:focus-visible,#sketch-panel .sketch-view-btn[aria-pressed="true"]:focus-visible,#sketch-bar button[data-tool][aria-pressed="true"]:focus-visible,.map-btn.on:focus-visible,.bm-btn.on:focus-visible,.measure-box button:not(.north)[aria-pressed="true"]:focus-visible,.north-tools .measure-btn:not(.north)[aria-pressed="true"]:focus-visible,.crust-xsec-btn.on:focus-visible,.crust-xsec-btn[aria-pressed="true"]:focus-visible,.ar-ov-btn.on:focus-visible,.ar-ov-btn[aria-expanded="true"]:focus-visible,.ar-side-btn.on:focus-visible,.ar-side-btn[aria-expanded="true"]:focus-visible{outline:2px solid rgba(0,0,0,.65);outline-offset:1px}
 .measure-box button:not(.north)[aria-pressed="true"]:not(:disabled) svg,.measure-box button:not(.north)[aria-pressed="true"]:not(:disabled) span,.north-tools .measure-btn:not(.north)[aria-pressed="true"]:not(:disabled) svg,.north-tools .measure-btn:not(.north)[aria-pressed="true"]:not(:disabled) span,.crust-xsec-btn.on:not(:disabled) svg,.crust-xsec-btn.on:not(:disabled) span,.crust-xsec-btn[aria-pressed="true"]:not(:disabled) svg,.crust-xsec-btn[aria-pressed="true"]:not(:disabled) span,.ar-ov-btn.on:not(:disabled) svg,.ar-ov-btn.on:not(:disabled) span,.ar-ov-btn[aria-expanded="true"]:not(:disabled) svg,.ar-ov-btn[aria-expanded="true"]:not(:disabled) span,.ar-side-btn.on:not(:disabled) svg,.ar-side-btn.on:not(:disabled) span,.ar-side-btn[aria-expanded="true"]:not(:disabled) svg,.ar-side-btn[aria-expanded="true"]:not(:disabled) span{color:#fff}
+
+/* Optional GPS point logging */
+#gps-pin{position:absolute;z-index:3;animation:none;margin:0;-webkit-tap-highlight-color:transparent;font:inherit;color:var(--text)}
+#gps-pin[hidden]{display:none !important}
+#gps-pin:hover,#gps-pin:active{background:var(--soft);color:var(--text);border-color:var(--line)}
+#gps-pin:active{transform:none}
+.gps-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+.gps-head .gps-status{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
+.gps-bar .gps-close{width:32px;height:32px;min-width:32px;padding:0;flex:none;display:inline-flex;align-items:center;justify-content:center;background:#fff;color:#44403c;border:1px solid #d6d3d1;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.gps-bar .gps-close:hover{background:#eceae7;color:#1c1917;border-color:#a8a29e}
+.gps-bar .gps-close:active{background:#e7e5e4;color:#1c1917;border-color:#a8a29e;transform:none}
+.gps-bar .gps-close:focus-visible{outline:2px solid var(--text);outline-offset:-2px}
+.gps-bar .gps-close svg{width:16px;height:16px;display:block;flex:none}
+.gps-error{position:absolute;z-index:4;width:max-content;max-width:min(240px,calc(100vw - 90px));padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);box-shadow:var(--shadow);font:12px/1.4 var(--sans)}
+.gps-error[hidden]{display:none}
+@media (max-width:700px){
+  .gps-bar .gps-close{width:34px;height:34px;min-width:34px}
+  body.sketch-panel-open .north-tools #gps-pin{position:relative;left:auto;top:auto;bottom:auto;width:36px;height:36px}
+}
+@media (max-width:359px){
+  body.sketch-panel-open .north-tools:has(#gps-pin:not([hidden])){gap:3px}
+  body.sketch-panel-open .north-tools:has(#gps-pin:not([hidden])) .zoom-group{width:auto}
+  body.sketch-panel-open .north-tools:has(#gps-pin:not([hidden])) .zoom-group button{width:31px}
+  body.sketch-panel-open .north-tools:has(#gps-pin:not([hidden])) .topview-btn{width:33px;height:33px}
+  body.sketch-panel-open .north-tools:has(#gps-pin:not([hidden])) .north-wrap,
+  body.sketch-panel-open .north-tools:has(#gps-pin:not([hidden])) .north,
+  body.sketch-panel-open .north-tools:has(#gps-pin:not([hidden])) .north-svg{width:36px;height:36px}
+}
