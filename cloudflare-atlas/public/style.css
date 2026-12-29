@@ -1891,3 +1891,14 @@ body.ar-on .maplibregl-popup {
 
 .sketch-sec-sym > .sketch-sec-head{display:none}
 .sketch-active-name{font-size:13px;line-height:18px}
+
+/* Keep the phone's basic drawing bar clear of the left map controls */
+@media (max-width:420px){
+  .sketch-bar{padding:5px 4px}
+  .sketch-bar>.sketch-row{gap:2px}
+  .sketch-bar>.sketch-row>button{width:32px}
+  .sketch-bar>.sketch-row>.sketch-more-btn{width:auto;padding:0 7px}
+  .sketch-bar>.sketch-row>.sketch-sep{margin:0 1px}
+}
+@media (max-width:374px){.sketch-bar{bottom:calc(100% + 144px)}}
+@media (max-width:374px) and (max-height:700px){.sketch-bar{bottom:calc(100% + 88px)}}
