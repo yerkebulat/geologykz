@@ -1040,6 +1040,28 @@ const app = {
         }
       }
 
+      // Blocks opened for exploration license applications on 22 Dec 2026, shipped with the Worker assets.
+      if (path === "/data/process/dec-clusters.json" || path === "/data/process/dec-cells.json") {
+        if (request.method !== "GET" && request.method !== "HEAD") return deny(405, "Method not allowed");
+        if (!(await rateLimit(request, env, "data", DATA_RATE_LIMIT))) return deny(429, "Too many requests");
+        if (!refererAllowed(request, env)) return deny(403, "Forbidden");
+        if (isAtlas && !session) return deny(401, "Unauthorized");
+        const assetUrl = new URL(request.url);
+        assetUrl.pathname = "/docs/process-dec/" + path.slice("/data/process/".length);
+        assetUrl.search = "";
+        const res = await env.ASSETS.fetch(new Request(assetUrl.toString(), { method: request.method }));
+        if (res.ok) {
+          const h = new Headers(res.headers);
+          for (const [k, v] of Object.entries(headersOut)) if (!h.has(k)) h.set(k, v);
+          h.delete("set-cookie");
+          h.delete("etag");
+          h.set("Content-Type", "application/json; charset=utf-8");
+          h.set("Cache-Control", "private, max-age=86400");
+          return new Response(request.method === "HEAD" ? null : res.body, { status: 200, headers: h });
+        }
+        return deny(404, "Not found");
+      }
+
       if (path.startsWith("/data/")) {
         const key = path.replace(/^\/+/, "");
         if (!DATA_RE.test(key) || key.includes("..")) return deny(404, "Not found");

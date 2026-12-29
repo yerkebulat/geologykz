@@ -1381,6 +1381,7 @@
     if (pr && pr.isOn) {
       if (pr.isOn('pugfn')) keys.push('pr:pugfn');
       if (pr.isOn('auction')) keys.push('pr:auction');
+      if (pr.isOn('dec')) keys.push('pr:dec');
       if (pr.isOn('open')) keys.push('pr:open');
     }
     if (ovOn.has(DEP) && ovs[DEP]) keys.push('ov:' + DEP);
@@ -1400,6 +1401,7 @@
   function keyTitle(k) {
     if (k === 'eq') return t('layer.licenses');
     if (k === 'pr:open') return t('layer.openApply');
+    if (k === 'pr:dec') return t('layer.decBlocks');
     if (k === 'pr:auction') return t('layer.atAuction');
     if (k === 'pr:pugfn') return t('layer.pugfn');
     if (k.startsWith('m:')) return pickName(all[k.slice(2)] || {}, 'title') || k;
@@ -1427,6 +1429,7 @@
   function keyBbox(k) {
     if (k === 'eq') return dataBbox(sourceData('eqazyna-fill')) || KZ_BBOX;
     if (k === 'pr:open') return dataBbox((window.atlasProcess && window.atlasProcess.sourceData && (window.atlasProcess.sourceData('process-open-cells-fill') || window.atlasProcess.sourceData('process-open-clusters-fill'))) || null) || KZ_BBOX;
+    if (k === 'pr:dec') return dataBbox((window.atlasProcess && window.atlasProcess.sourceData && (window.atlasProcess.sourceData('process-dec-cells-fill') || window.atlasProcess.sourceData('process-dec-clusters-fill'))) || null) || KZ_BBOX;
     if (k === 'pr:auction') return dataBbox((window.atlasProcess && window.atlasProcess.sourceData && (window.atlasProcess.sourceData('process-auction-cells-fill') || window.atlasProcess.sourceData('process-auction-clusters-fill'))) || null) || KZ_BBOX;
     if (k === 'pr:pugfn') return dataBbox((window.atlasProcess && window.atlasProcess.sourceData && window.atlasProcess.sourceData('process-pugfn-fill')) || null) || KZ_BBOX;
     if (k.startsWith('m:')) return (all[k.slice(2)] || {}).bbox;
@@ -1440,6 +1443,7 @@
   function swatchOf(k) {
     if (k === 'eq') return { c: '#1d6fa8', g: '' };
     if (k === 'pr:open') return { c: '#22c55e', g: '' };
+    if (k === 'pr:dec') return { c: '#c026d3', g: '' };
     if (k === 'pr:auction') return { c: '#ea580c', g: '' };
     if (k === 'pr:pugfn') return { c: '#d97706', g: '' };
     if (k === 'fig1b') return { c: '#a8cdf1', g: '' };
@@ -2094,7 +2098,7 @@
     const shown = Object.values(ovs).filter(m => ovOn.has(m.id) && !layerHid.has('ov:' + m.id)).sort((a, b) => OV_ORDER[b.kind] - OV_ORDER[a.kind]);
     activeKeys().filter(k => k.startsWith('m:') && !layerHid.has(k)).forEach(k => { if (all[k.slice(2)]) shown.push(all[k.slice(2)]); });
     const eqOn = !!(window.atlasEqazyna && window.atlasEqazyna.isOn()) && !layerHid.has('eq');
-    const prOn = !!(window.atlasProcess && window.atlasProcess.isOn && ['pr:open', 'pr:auction', 'pr:pugfn'].some(k => window.atlasProcess.isOn(k.slice(3)) && !layerHid.has(k)));
+    const prOn = !!(window.atlasProcess && window.atlasProcess.isOn && ['pr:open', 'pr:dec', 'pr:auction', 'pr:pugfn'].some(k => window.atlasProcess.isOn(k.slice(3)) && !layerHid.has(k)));
     const sheetOn = SHEET_KEYS.filter(k => { const g = sheetApi(k); return !!(g && g.isOn && g.isOn()) && !layerHid.has(k); });
     const figShown = fig1bOn && !layerHid.has('fig1b');
     const itmShown = itmOn && !layerHid.has('itm');
@@ -2245,6 +2249,7 @@
   const subWrap = document.createElement('div');
   subWrap.innerHTML =
     layerBlock('<button type="button" class="map-btn ov-btn" id="process-open-toggle" aria-pressed="false"><span class="ov-box"></span>' + esc(t('layer.openApply')) + '</button>') +
+    layerBlock('<button type="button" class="map-btn ov-btn" id="process-dec-toggle" aria-pressed="false"><span class="ov-box"></span>' + esc(t('layer.decBlocks')) + '</button>') +
     layerBlock('<button type="button" class="map-btn ov-btn" id="process-auction-toggle" aria-pressed="false"><span class="ov-box"></span>' + esc(t('layer.atAuction')) + '</button>') +
     layerBlock('<button type="button" class="map-btn ov-btn" id="eqazyna-toggle" aria-pressed="false"><span class="ov-box"></span>' + esc(t('layer.licenses')) + '</button>') +
     '<div id="eqazyna-status" class="eqazyna-status" hidden></div>' +
@@ -2898,7 +2903,7 @@
     if (window.atlasCrust) window.atlasCrust.activeShorts().forEach(s => sp.push(s));
     if (window.atlasEqazyna && window.atlasEqazyna.isOn && window.atlasEqazyna.isOn()) sp.push('eq');
     const pr = window.atlasProcess;
-    if (pr && pr.isOn) ['open', 'auction', 'pugfn'].forEach(id => { if (pr.isOn(id)) sp.push('pr:' + id); });
+    if (pr && pr.isOn) ['open', 'dec', 'auction', 'pugfn'].forEach(id => { if (pr.isOn(id)) sp.push('pr:' + id); });
     SHEET_KEYS.forEach(k => { const g = sheetApi(k); if (g && g.isOn && g.isOn()) sp.push(k); });
     if (!ov.length) p.delete('ov'); else p.set('ov', ov.join(','));
     if (!mn.length) p.delete('m'); else p.set('m', mn.join(','));
@@ -2932,7 +2937,7 @@
     if (window.atlasCrust) window.atlasCrust.activeShorts().forEach(s => sp.push(s));
     if (window.atlasEqazyna && window.atlasEqazyna.isOn && window.atlasEqazyna.isOn()) sp.push('eq');
     const pr = window.atlasProcess;
-    if (pr && pr.isOn) ['open', 'auction', 'pugfn'].forEach(id => { if (pr.isOn(id)) sp.push('pr:' + id); });
+    if (pr && pr.isOn) ['open', 'dec', 'auction', 'pugfn'].forEach(id => { if (pr.isOn(id)) sp.push('pr:' + id); });
     SHEET_KEYS.forEach(k => { const g = sheetApi(k); if (g && g.isOn && g.isOn()) sp.push(k); });
     try {
       localStorage.setItem(VIEW_STORE, JSON.stringify({
@@ -4854,7 +4859,7 @@
           const out = [];
           const add = (k, title) => { if (!out.some(o => o.key === k)) out.push({ key: k, title, layers: keyLayers(k).concat(isSheet(k) ? styleLayers().map(l => l.id).filter(id => id.startsWith(k + '-label')) : []) }); };
           SHEET_KEYS.forEach(k => { const g = sheetApi(k); if (g && g.isOn && g.isOn() && !layerHid.has(k)) add(k, t('layer.' + k)); });
-          if (window.atlasProcess && window.atlasProcess.isOn) ['pr:open', 'pr:auction', 'pr:pugfn'].forEach(k => { if (window.atlasProcess.isOn(k.slice(3)) && !layerHid.has(k)) add(k, t('layer.subsoil')); });
+          if (window.atlasProcess && window.atlasProcess.isOn) ['pr:open', 'pr:dec', 'pr:auction', 'pr:pugfn'].forEach(k => { if (window.atlasProcess.isOn(k.slice(3)) && !layerHid.has(k)) add(k, t('layer.subsoil')); });
           if (window.atlasEqazyna && window.atlasEqazyna.isOn() && !layerHid.has('eq')) add('eq', t('layer.licenses'));
           if (fig1bOn && !layerHid.has('fig1b')) add('fig1b', t('layer.orocline'));
           if (itmOn && !layerHid.has('itm')) add('itm', t('layer.itm'));
@@ -4969,7 +4974,7 @@
     if (SPEC) {
       const has = k => SPEC.includes(k);
       if (has('eq') && window.atlasEqazyna && window.atlasEqazyna.setOn) window.atlasEqazyna.setOn(true);
-      ['open', 'auction', 'pugfn'].forEach(id => {
+      ['open', 'dec', 'auction', 'pugfn'].forEach(id => {
         if (has('pr:' + id) && window.atlasProcess && window.atlasProcess.setOn) window.atlasProcess.setOn(id, true);
       });
       SHEET_KEYS.forEach(k => { if (has(k) && sheetApi(k) && sheetApi(k).setOn) sheetApi(k).setOn(true); });
@@ -5031,6 +5036,7 @@
     });
     SHEET_KEYS.forEach(k => setMapBtnLabel($(k + '-toggle'), t('layer.' + k)));
     setMapBtnLabel($('process-open-toggle'), t('layer.openApply'));
+    setMapBtnLabel($('process-dec-toggle'), t('layer.decBlocks'));
     setMapBtnLabel($('process-auction-toggle'), t('layer.atAuction'));
     setMapBtnLabel($('eqazyna-toggle'), t('layer.licenses'));
     setMapBtnLabel($('process-pugfn-toggle'), t('layer.pugfn'));

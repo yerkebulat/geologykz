@@ -1,11 +1,15 @@
-/* Open-to-apply, at-auction, and official PUGFN layers. All off by default. */
+/* Open-to-apply, new blocks of 22 Dec 2026, at-auction, and official PUGFN layers. All off by default. */
 (function () {
   const OPEN_COLOR = "#22c55e";
   const AUCTION_COLOR = "#ea580c";
+  // Purple for the 22 Dec 2026 blocks, kept apart from the blue-violet #5b4cdb of
+  // "Exploration and extraction" licenses and the violet #7c3aed of PUGFN uranium.
+  const DEC_COLOR = "#c026d3";
   function creditHtml() {
     return t('kv.source') + ': <a href="https://minerals.e-qazyna.kz/ru/contracts-map" target="_blank" rel="noopener">e-qazyna</a>';
   }
   const ANNOUNCE = "https://minerals.e-qazyna.kz/ru/u/reestr/announcements/view/342675818925000000";
+  const DEC_ANNOUNCE = "https://minerals.e-qazyna.kz/ru/u/reestr/announcements/view/346316851403000000";
   const APPLY = "https://minerals.e-qazyna.kz/ru/u/reestr/announcements/view/342675818925000000";
   const CODE = "https://adilet.zan.kz/rus/docs/K1700000125";
   const TAX = "https://adilet.zan.kz/rus/docs/K2500000214";
@@ -48,6 +52,16 @@
       cellUrl: "data/process/open-cells.json"
     },
     {
+      id: "dec",
+      toggle: "process-dec-toggle",
+      store: "atlas-process-dec-v1",
+      label: "New blocks, 22 Dec 2026",
+      color: DEC_COLOR,
+      dashed: true,
+      clusterUrl: "data/process/dec-clusters.json",
+      cellUrl: "data/process/dec-cells.json"
+    },
+    {
       id: "auction",
       toggle: "process-auction-toggle",
       store: "atlas-process-auction-v1",
@@ -67,6 +81,7 @@
     if (!s) return "";
     if (s.id === "open") return t("layer.openApply");
     if (s.id === "auction") return t("layer.atAuction");
+    if (s.id === "dec") return t("layer.decBlocks");
     return t("layer.pugfn");
   }
 
@@ -88,8 +103,8 @@
   window.initAtlasProcess = function (map, hooks) {
     const hooksSafe = hooks || {};
     const EMPTY = { type: "FeatureCollection", features: [] };
-    const state = { open: false, auction: false, pugfn: false };
-    const loading = { open: false, auction: false, pugfn: false };
+    const state = { open: false, dec: false, auction: false, pugfn: false };
+    const loading = { open: false, dec: false, auction: false, pugfn: false };
     const cache = {};
     const meta = {};
     const loaded = {};
@@ -170,12 +185,21 @@
       }
     }
 
+    // Dashed outline for the 22 Dec 2026 blocks, so they read apart from solid license outlines.
+    function dashLines(id) {
+      ["-clusters-line", "-cells-line"].forEach((suf) => {
+        const lid = "process-" + id + suf;
+        if (map.getLayer(lid)) map.setPaintProperty(lid, "line-dasharray", [2.2, 1.4]);
+      });
+    }
+
     function addLayers() {
       SPECS.forEach((s) => {
         ensureSource("process-" + s.id + "-clusters");
         ensureSource("process-" + s.id + "-cells");
         addFillLine("process-" + s.id + "-clusters", "process-" + s.id + "-clusters", s.color, ["==", ["get", "kind"], "cluster"], null, 7.25, true);
         addFillLine("process-" + s.id + "-cells", "process-" + s.id + "-cells", s.color, ["==", ["get", "kind"], "cell"], 6.5, null, false);
+        if (s.dashed) dashLines(s.id);
         const before = beforeLicenses();
         const dotId = "process-" + s.id + "-clusters-dot";
         if (!map.getLayer(dotId)) {
@@ -228,6 +252,8 @@
     const PROCESS_IDS = [
       "process-open-clusters-fill", "process-open-clusters-casing", "process-open-clusters-line", "process-open-clusters-dot",
       "process-open-cells-fill", "process-open-cells-line",
+      "process-dec-clusters-fill", "process-dec-clusters-casing", "process-dec-clusters-line", "process-dec-clusters-dot",
+      "process-dec-cells-fill", "process-dec-cells-line",
       "process-auction-clusters-fill", "process-auction-clusters-casing", "process-auction-clusters-line", "process-auction-clusters-dot",
       "process-auction-cells-fill", "process-auction-cells-line",
       "process-pugfn-fill", "process-pugfn-line"
@@ -282,6 +308,7 @@
     function legendRowsFor(id) {
       const rows = [];
       if (id === "open" && state.open) rows.push([OPEN_COLOR, t("process.openFrom")]);
+      if (id === "dec" && state.dec) rows.push([DEC_COLOR, t("layer.decBlocks")]);
       if (id === "auction" && state.auction) rows.push([AUCTION_COLOR, t("layer.atAuction")]);
       if (id === "pugfn" && state.pugfn) {
         rows.push(["#d97706", t("process.hcAuction")]);
@@ -400,7 +427,7 @@
       if (state[s.id]) {
         placeUnderLicenses();
         loadSpec(s);
-      } else if (!state.open && !state.auction && !state.pugfn) {
+      } else if (!anySpecOn() && !state.pugfn) {
         setStatus("");
       }
       if (hooksSafe.onUpdate) hooksSafe.onUpdate();
@@ -415,7 +442,7 @@
       if (state.pugfn) {
         placeUnderLicenses();
         loadPugfn();
-      } else if (!state.open && !state.auction && !state.pugfn) {
+      } else if (!anySpecOn() && !state.pugfn) {
         setStatus("");
       }
       if (hooksSafe.onUpdate) hooksSafe.onUpdate();
@@ -432,16 +459,16 @@
     map.on("zoomend", () => {
       SPECS.forEach((s) => { if (state[s.id]) maybeLoadCells(s); });
     });
-    if (state.open) setSpec(SPECS[0], true);
-    if (state.auction) setSpec(SPECS[1], true);
+    SPECS.forEach((s) => { if (state[s.id]) setSpec(s, true); });
     if (state.pugfn) setPugfn(true);
 
     const FILL_IDS = [
       "process-open-cells-fill", "process-open-clusters-fill",
+      "process-dec-cells-fill", "process-dec-clusters-fill",
       "process-auction-cells-fill", "process-auction-clusters-fill",
       "process-pugfn-fill"
     ];
-    const DOT_IDS = ["process-open-clusters-dot", "process-auction-clusters-dot"];
+    const DOT_IDS = ["process-open-clusters-dot", "process-dec-clusters-dot", "process-auction-clusters-dot"];
 
     function hits(point) {
       const ids = FILL_IDS.filter((id) => map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== "none");
@@ -476,6 +503,10 @@
         "process-open-cells-line": "process-open-cells",
         "process-open-clusters-fill": "process-open-clusters",
         "process-open-clusters-line": "process-open-clusters",
+        "process-dec-cells-fill": "process-dec-cells",
+        "process-dec-cells-line": "process-dec-cells",
+        "process-dec-clusters-fill": "process-dec-clusters",
+        "process-dec-clusters-line": "process-dec-clusters",
         "process-auction-cells-fill": "process-auction-cells",
         "process-auction-cells-line": "process-auction-cells",
         "process-auction-clusters-fill": "process-auction-clusters",
@@ -487,6 +518,8 @@
       if (!sid) return null;
       if (sid === "process-open-cells") return cache["open-cells"] || null;
       if (sid === "process-open-clusters") return cache["open-clusters"] || null;
+      if (sid === "process-dec-cells") return cache["dec-cells"] || null;
+      if (sid === "process-dec-clusters") return cache["dec-clusters"] || null;
       if (sid === "process-auction-cells") return cache["auction-cells"] || null;
       if (sid === "process-auction-clusters") return cache["auction-clusters"] || null;
       if (sid === "process-pugfn") return cache.pugfn || null;
@@ -509,6 +542,15 @@
         }
         links.push('<a href="' + ANNOUNCE + '" target="_blank" rel="noopener">' + t("process.announcement") + '</a>');
         links.push('<a href="https://minerals.e-qazyna.kz/" target="_blank" rel="noopener">e-qazyna</a>');
+      } else if (stage === "dec") {
+        title = t("layer.decBlocks");
+        if (p.kind === "cluster" && count > 1) {
+          next = t("process.clusterNote", { n: count });
+        } else {
+          next = t("process.applyVia");
+        }
+        links.push('<a href="' + DEC_ANNOUNCE + '" target="_blank" rel="noopener">' + t("process.announcement") + '</a>');
+        links.push('<a href="https://minerals.e-qazyna.kz/" target="_blank" rel="noopener">e-qazyna</a>');
       } else if (stage === "auction") {
         title = t("layer.atAuction");
         const st = statusLabel(p.status);
@@ -523,7 +565,7 @@
         }
         links.push('<a href="https://minerals.e-qazyna.kz/ru/contracts-map" target="_blank" rel="noopener">' + t("process.officialMap") + '</a>');
       }
-      const color = stage === "open" ? OPEN_COLOR : stage === "auction" ? AUCTION_COLOR : (p.color || "#d97706");
+      const color = stage === "open" ? OPEN_COLOR : stage === "dec" ? DEC_COLOR : stage === "auction" ? AUCTION_COLOR : (p.color || "#d97706");
       let sub = "";
       if (stage === "pugfn") sub = esc(p.label || pugfnLabel(p.kind) || "");
       else if (p.kind === "cluster" && count > 1) sub = esc(code);
@@ -534,28 +576,29 @@
         (sub ? '<div class="pp-l">' + sub + "</div>" : "") +
         '<p class="process-next">' + esc(next) + "</p>" +
         (links.length ? '<div class="eqazyna-links">' + links.join(" · ") + "</div>" : "") +
-        (stage === "open" ? howForOpen() : "") +
+        (stage === "open" || stage === "dec" ? howForOpen() : "") +
         "</div>"
       );
     }
 
     function popupHtml(fs) {
       if (!fs || !fs.length) return "";
-      // Stable process order: open, auction, pugfn
-      const order = { open: 0, auction: 1, pugfn: 2 };
+      // Stable process order: open, dec, auction, pugfn
+      const order = { open: 0, dec: 1, auction: 2, pugfn: 3 };
       const items = fs.slice().sort((a, b) => (order[(a.properties || {}).stage] || 9) - (order[(b.properties || {}).stage] || 9));
       return '<div class="eqazyna-pop"><div class="process-body">' + items.map(popupItem).join("") +
         '<p class="eqazyna-credit">' + creditHtml() + "</p></div></div>";
     }
 
     function legendHtml() {
-      const parts = ["open", "auction", "pugfn"].map(legendRowsFor).filter(Boolean);
+      const parts = ["open", "dec", "auction", "pugfn"].map(legendRowsFor).filter(Boolean);
       if (!parts.length) return "";
       return '<div class="lg-map" data-layer="pr">' + t('layer.subsoil') + '</div>' + parts.join("");
     }
     function legendHtmlFor(id) { return legendRowsFor(id); }
 
-    function anyOn() { return !!(state.open || state.auction || state.pugfn); }
+    function anySpecOn() { return SPECS.some((s) => state[s.id]); }
+    function anyOn() { return !!(anySpecOn() || state.pugfn); }
 
     function setOn(id, next) {
       if (id === "pugfn") setPugfn(next);

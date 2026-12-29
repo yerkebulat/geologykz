@@ -385,6 +385,7 @@
     "popup.unnamedGlacier": { en: "Unnamed glacier", kk: "Атауы жоқ мұздық", ru: "Ледник без названия" },
     "layer.licenses": { en: "Active licenses", kk: "Қолданыстағы лицензиялар", ru: "Действующие лицензии" },
     "layer.openApply": { en: "Open to apply", kk: "Өтініш қабылдауға ашық", ru: "Открыто для заявок" },
+    "layer.decBlocks": { en: "New blocks, 22 Dec 2026", kk: "Жаңа блоктар, 22 желтоқсан 2026", ru: "Новые блоки, 22 декабря 2026" },
     "layer.atAuction": { en: "At auction", kk: "Аукционда", ru: "На аукционе" },
     "layer.pugfn": { en: "PUGFN: oil, gas, uranium", kk: "PUGFN: мұнай, газ, уран", ru: "ПУГФН: нефть, газ, уран" },
     "legend200.open": { en: "Geological legend", kk: "Геологиялық легенда", ru: "Геологическая легенда" },
