@@ -65,5 +65,5 @@ html[lang="kk"] .cover p,html[lang="ru"] .cover p,html[lang="kk"] .dead p,html[l
   html[lang="kk"] .pick .tag,html[lang="ru"] .pick .tag{font-size:13px}
 }
 
-.game-lang{border-color:rgba(255,255,255,.24);background:transparent}
-.game-lang button[aria-pressed="true"],.game-lang button[aria-pressed="true"]:hover{background:rgba(255,255,255,.18);color:#fff}
+.game-lang{border-color:rgba(255,255,255,.16);background:rgba(255,255,255,.06)}
+.game-lang button[aria-pressed="true"],.game-lang button[aria-pressed="true"]:hover{background:#fafaf9;color:#181818;box-shadow:0 1px 3px rgba(0,0,0,.5)}

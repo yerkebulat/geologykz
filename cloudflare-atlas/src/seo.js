@@ -769,7 +769,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : ""}
 <meta name="theme-color" content="#fafaf9">
 <link rel="preload" href="/fonts/source-serif-pro-semibold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts/fonts.css?v=1">
-<link rel="stylesheet" href="/seo.css?v=7">
+<link rel="stylesheet" href="/seo.css?v=8">
 ${head}
 </head>
 <body>

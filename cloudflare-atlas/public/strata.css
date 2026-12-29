@@ -94,8 +94,8 @@ html[lang="kk"] .cover p,html[lang="ru"] .cover p,html[lang="kk"] .dead p,html[l
   html[lang="kk"] .pick .tag,html[lang="ru"] .pick .tag{font-size:13px}
 }
 
-.game-lang{border-color:rgba(255,255,255,.24);background:transparent}
-.game-lang button[aria-pressed="true"],.game-lang button[aria-pressed="true"]:hover{background:rgba(255,255,255,.18);color:#fff}
+.game-lang{border-color:rgba(255,255,255,.16);background:rgba(255,255,255,.06)}
+.game-lang button[aria-pressed="true"],.game-lang button[aria-pressed="true"]:hover{background:#fafaf9;color:#181818;box-shadow:0 1px 3px rgba(0,0,0,.5)}
 /* Games set aria-pressed to true when music or sound is muted. */
-.toolbar button[aria-pressed="false"],.toolbar button[aria-pressed="false"]:hover{background:rgba(255,255,255,.18);color:#fff;border-color:rgba(255,255,255,.55)}
-.toolbar button[aria-pressed="true"],.toolbar button[aria-pressed="true"]:hover{background:transparent;color:#a8a29e;border-color:rgba(255,255,255,.24)}
+.toolbar button[aria-pressed="false"],.toolbar button[aria-pressed="false"]:hover{background:#fafaf9;color:#181818;border-color:#fafaf9;box-shadow:0 2px 5px rgba(0,0,0,.5)}
+.toolbar button[aria-pressed="true"],.toolbar button[aria-pressed="true"]:hover{background:rgba(255,255,255,.06);color:#c8c5c1;border-color:rgba(255,255,255,.24);box-shadow:none}
