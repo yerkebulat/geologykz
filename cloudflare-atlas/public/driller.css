@@ -101,3 +101,9 @@ html[lang="kk"] .cover p,html[lang="ru"] .cover p,html[lang="kk"] .dead p,html[l
   html[lang="kk"] .pick .name,html[lang="ru"] .pick .name{font-size:16px}
   html[lang="kk"] .pick .tag,html[lang="ru"] .pick .tag{font-size:13px}
 }
+
+.game-lang{border-color:rgba(255,255,255,.24);background:transparent}
+.game-lang button[aria-pressed="true"],.game-lang button[aria-pressed="true"]:hover{background:rgba(255,255,255,.18);color:#fff}
+/* Games set aria-pressed to true when music or sound is muted. */
+.toolbar button[aria-pressed="false"],.toolbar button[aria-pressed="false"]:hover{background:rgba(255,255,255,.18);color:#fff;border-color:rgba(255,255,255,.55)}
+.toolbar button[aria-pressed="true"],.toolbar button[aria-pressed="true"]:hover{background:transparent;color:#a8a29e;border-color:rgba(255,255,255,.24)}
