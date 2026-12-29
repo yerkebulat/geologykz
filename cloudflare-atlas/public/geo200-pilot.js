@@ -423,6 +423,11 @@
     function resetNoteExpansion() {
       noteExpanded = false;
       noteSheet = null;
+      if (noteCard) {
+        noteCard.classList.remove("is-expanded");
+        const pill = noteCard.querySelector(".g200-note-pill");
+        if (pill) pill.setAttribute("aria-expanded", "false");
+      }
     }
     function ensureCard() {
       if (noteCard) return noteCard;
@@ -446,6 +451,7 @@
           ev.stopPropagation();
           if (target.closest(".g200-note-pill")) {
             noteExpanded = true;
+            noteCard.classList.add("g200-note-was-toggled");
             syncNoteState();
             const close = noteCard.querySelector(".g200-note-x");
             if (close) close.focus({ preventScroll: true });
@@ -498,6 +504,7 @@
       return t("note200.geo");
     }
     function renderCard(sheet) {
+      if (map.getZoom() < 7) return;
       const card = ensureCard();
       const notes = sheetNotes(sheet);
       if (noteSheet !== sheet.id) {
@@ -546,7 +553,7 @@
     }
     function updateNoteCard() {
       if (!notesOn) return;
-      if (!on || !layerShown() || !meta) {
+      if (!on || !layerShown() || !meta || map.getZoom() < 7) {
         if (noteCard) noteCard.hidden = true;
         pinnedId = null;
         resetNoteExpansion();
@@ -574,8 +581,24 @@
     }
     if (notesOn) {
       map.on("moveend", updateNoteCard);
+      let noteZoomAllowed = map.getZoom() >= 7;
+      map.on("zoom", () => {
+        const allowed = map.getZoom() >= 7;
+        if (allowed === noteZoomAllowed) return;
+        noteZoomAllowed = allowed;
+        updateNoteCard();
+      });
+      map.on("zoomend", () => {
+        noteZoomAllowed = map.getZoom() >= 7;
+        updateNoteCard();
+      });
       map.on("click", (e) => {
         if (!on || !layerShown() || !meta) return;
+        if (map.getZoom() < 7) {
+          pinnedId = null;
+          updateNoteCard();
+          return;
+        }
         if (e.originalEvent && e.originalEvent.defaultPrevented) return;
         const s = sheetAt(e.lngLat);
         if (s && sheetNotes(s).length) {

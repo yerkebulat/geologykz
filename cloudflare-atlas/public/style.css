@@ -1741,7 +1741,7 @@ body.ar-on .maplibregl-popup {
 
 /* 1:200,000 explanatory note card (warm stone) */
 .g200-note{position:absolute;left:50%;bottom:max(16px, calc(env(safe-area-inset-bottom, 0px) + 16px));transform:translateX(-50%);z-index:3;box-sizing:border-box;width:max-content;max-width:min(360px, calc(100vw - 24px));padding:8px 10px 10px;background:rgba(250,250,249,.96);border:1px solid #d6d3d1;border-radius:12px;box-shadow:0 4px 18px rgba(28,25,23,.12);color:#1c1917;font:12.5px/1.35 Inter,system-ui,sans-serif;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-.g200-note[hidden]{display:none !important}
+.g200-note[hidden]{display:none !important;pointer-events:none !important}
 .g200-note-head{display:flex;align-items:center;gap:8px;margin:0 0 6px}
 .g200-note-id{font-weight:700;font-size:13px;letter-spacing:.01em}
 .g200-note-scale{color:#78716c;font-size:11.5px}
@@ -1783,4 +1783,19 @@ body.ar-on .maplibregl-popup {
   #geo200-note.is-expanded{padding:4px 4px 4px}
   #geo200-note .g200-note-row{grid-template-columns:minmax(0,1fr);gap:1px;padding:6px 4px}
   #geo200-note .g200-note-row .g200-note-btn-s{grid-row:2;margin-left:0}
+}
+
+/* Independent translate/scale properties preserve the desktop centering transform. */
+@keyframes g200-note-appear{from{opacity:0;translate:0 4px}to{opacity:1;translate:0 0}}
+@keyframes g200-note-content{from{opacity:0;translate:0 3px}to{opacity:1;translate:0 0}}
+@media (prefers-reduced-motion:no-preference){
+  #geo200-note.g200-note{animation:g200-note-appear 180ms ease-out}
+}
+@media (max-width:700px) and (prefers-reduced-motion:no-preference){
+  #geo200-note.is-expanded > .g200-note-head,
+  #geo200-note.is-expanded > .g200-note-mobile{animation:g200-note-content 200ms ease-out}
+  #geo200-note.g200-note-was-toggled:not(.is-expanded) > .g200-note-pill{animation:g200-note-content 160ms ease-out}
+}
+@media (prefers-reduced-motion:reduce){
+  #geo200-note,#geo200-note *{animation:none;transition:none}
 }
