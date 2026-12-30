@@ -836,16 +836,21 @@
       }
     },
     "Miocene. Miocene (?) (N1?)": {
-      "en": "Miocene, partly uncertain (N1?)",
-      "ru": "Миоцен, возраст частично под вопросом (N1?)",
-      "kk": "Миоцен, жасы ішінара күмәнді (N1?)",
+      "en": "Miocene (N1?)",
+      "ru": "Миоцен (N1?)",
+      "kk": "Миоцен (N1?)",
       "before": {
         "ru": "Миоцен. Миоцен (?) (N1?)",
         "kk": "Миоцен. Миоцен (?) (N1?)"
       },
       "raw": [
         "Miocene. Miocene (?) (N,?)"
-      ]
+      ],
+      "previous": {
+        "en": "Miocene, partly uncertain (N1?)",
+        "ru": "Миоцен, возраст частично под вопросом (N1?)",
+        "kk": "Миоцен, жасы ішінара күмәнді (N1?)"
+      }
     },
     "Lower - Middle Devonian. Pragian and Eifelian (Dp+ef). Lower Devonian - Eifelian (D1-D2ef)": {
       "en": "Lower - Middle Devonian: Pragian and Eifelian (Dp+ef); Lower Devonian - Eifelian (D1-D2ef)",
@@ -872,154 +877,219 @@
       ]
     },
     "Middle - Upper Devonian. Givetian - Upper Devonian (D2gv-D3). Givetian - Famennian (D2gv-fm). Givetian - Frasnian (D2gv-f) Middle Devonian. Middle Devonian (?) (D2?). Eifelian - Givetian (D2ef-gv)": {
-      "en": "Middle - Upper Devonian: from Givetian to Frasnian (D2gv-f), Famennian (D2gv-fm) or Upper Devonian (D2gv-D3); Middle Devonian, partly uncertain (D2?); Eifelian - Givetian (D2ef-gv)",
-      "ru": "Средний - верхний девон: от Живетского яруса до Франского яруса (D2gv-f), Фаменского яруса (D2gv-fm) или верхнего девона (D2gv-D3); средний девон, возраст частично под вопросом (D2?); Эйфельский ярус - Живетский ярус (D2ef-gv)",
-      "kk": "Ортаңғы - жоғарғы девон: Живет жікқабатынан Фран жікқабатына (D2gv-f), Фамен жікқабатына (D2gv-fm) немесе жоғарғы девонға (D2gv-D3) дейін; ортаңғы девон, жасы ішінара күмәнді (D2?); Эйфель жікқабаты - Живет жікқабаты (D2ef-gv)",
+      "en": "Middle - Upper Devonian: Givetian - Frasnian (D2gv-f); Givetian - Famennian (D2gv-fm); Givetian - Upper Devonian (D2gv-D3). Middle Devonian (D2?); Eifelian - Givetian (D2ef-gv)",
+      "ru": "Средний - верхний девон: Живетский ярус - Франский ярус (D2gv-f); Живетский ярус - Фаменский ярус (D2gv-fm); Живетский ярус - верхний девон (D2gv-D3). Средний девон (D2?); Эйфельский ярус - Живетский ярус (D2ef-gv)",
+      "kk": "Ортаңғы - жоғарғы девон: Живет жікқабаты - Фран жікқабаты (D2gv-f); Живет жікқабаты - Фамен жікқабаты (D2gv-fm); Живет жікқабаты - жоғарғы девон (D2gv-D3). Ортаңғы девон (D2?); Эйфель жікқабаты - Живет жікқабаты (D2ef-gv)",
       "before": {
         "ru": "Средний - верхний девон. Живетский ярус - Верхний девон (D2gv-D3). Живетский ярус - Фаменский ярус (D2gv-fm). Живетский ярус - Франский ярус (D2gv-f) Средний девон. Средний девон (?) (D2?). Эйфельский ярус - Живетский ярус (D2ef-gv)",
         "kk": "Ортаңғы - жоғарғы девон. Живет жікқабаты - Жоғарғы девон (D2gv-D3). Живет жікқабаты - Фамен жікқабаты (D2gv-fm). Живет жікқабаты - Фран жікқабаты (D2gv-f) Ортаңғы девон. Ортаңғы девон (?) (D2?). Эйфель жікқабаты - Живет жікқабаты (D2ef-gv)"
       },
       "raw": [
         "Middle - Upper Devonian. Givetian - Upper Devonian (D,2v-D3). Givetian - Famennian (D2v-fm). Givetian - Frasnian (D2v-f) Middle Devonian. Middle Devonian (?) (D,?). Eifelian - Givetian (D2ef-2v)"
-      ]
+      ],
+      "previous": {
+        "en": "Middle - Upper Devonian: from Givetian to Frasnian (D2gv-f), Famennian (D2gv-fm) or Upper Devonian (D2gv-D3); Middle Devonian, partly uncertain (D2?); Eifelian - Givetian (D2ef-gv)",
+        "ru": "Средний - верхний девон: от Живетского яруса до Франского яруса (D2gv-f), Фаменского яруса (D2gv-fm) или верхнего девона (D2gv-D3); средний девон, возраст частично под вопросом (D2?); Эйфельский ярус - Живетский ярус (D2ef-gv)",
+        "kk": "Ортаңғы - жоғарғы девон: Живет жікқабатынан Фран жікқабатына (D2gv-f), Фамен жікқабатына (D2gv-fm) немесе жоғарғы девонға (D2gv-D3) дейін; ортаңғы девон, жасы ішінара күмәнді (D2?); Эйфель жікқабаты - Живет жікқабаты (D2ef-gv)"
+      }
     },
     "Tournaisian. Upper Tournaisian (C1t2). Lower Tournaisian (C1t1)": {
-      "en": "Tournaisian, lower and upper parts (C1t1, C1t2)",
-      "ru": "Турнейский ярус, нижняя и верхняя части (C1t1, C1t2)",
-      "kk": "Турне жікқабаты, төменгі және жоғарғы бөліктері (C1t1, C1t2)",
+      "en": "Lower Tournaisian (C1t1); Upper Tournaisian (C1t2)",
+      "ru": "Нижний турне (C1t1); верхний турне (C1t2)",
+      "kk": "Төменгі турне (C1t1); жоғарғы турне (C1t2)",
       "before": {
         "ru": "Турнейский ярус. Верхний турне (C1t2). Нижний турне (C1t1)",
         "kk": "Турне жікқабаты. Жоғарғы турне (C1t2). Төменгі турне (C1t1)"
       },
       "raw": [
         "Tournaisian. Upper Tournaisian (C,t2). Lower Tournaisian (C,t,)"
-      ]
+      ],
+      "previous": {
+        "en": "Tournaisian, lower and upper parts (C1t1, C1t2)",
+        "ru": "Турнейский ярус, нижняя и верхняя части (C1t1, C1t2)",
+        "kk": "Турне жікқабаты, төменгі және жоғарғы бөліктері (C1t1, C1t2)"
+      }
     },
     "Lower Cretaceous. Lower Cretaceous (?) (K1?) / Lower Cretaceous (lower part)": {
-      "en": "Lower Cretaceous, including lower part; partly uncertain (K1?)",
-      "ru": "Нижний мел, включая нижнюю часть; возраст частично под вопросом (K1?)",
-      "kk": "Төменгі бор, төменгі бөлігін қоса; жасы ішінара күмәнді (K1?)",
+      "en": "Lower Cretaceous (K1?); Lower Cretaceous, lower part",
+      "ru": "Нижний мел (K1?); нижний мел, нижняя часть",
+      "kk": "Төменгі бор (K1?); төменгі бор, төменгі бөлігі",
       "before": {
         "ru": "Нижний мел. Нижний мел (?) (K1?) / Нижний мел (нижняя часть)",
         "kk": "Төменгі бор. Төменгі бор (?) (K1?) / Төменгі бор (төменгі бөлігі)"
       },
       "raw": [
         "Lower Cretaceous. Lower Cretaceous (?) (K,?) / Lower Cretaceous (lower part)"
-      ]
+      ],
+      "previous": {
+        "en": "Lower Cretaceous, including lower part; partly uncertain (K1?)",
+        "ru": "Нижний мел, включая нижнюю часть; возраст частично под вопросом (K1?)",
+        "kk": "Төменгі бор, төменгі бөлігін қоса; жасы ішінара күмәнді (K1?)"
+      }
     },
     "Cambrian - Ordovician. Cambrian and Ordovician (C-O). Upper Cambrian - Ordovician (?) (C3-O?). Upper Cambrian - Middle Ordovician (C3-O2). Upper Cambrian - Lower Ordovician (C3-O1). Middle Cambrian - Ordovician (C2-O). Middle Cambrian - Middle Ordovician (C2-O2). Middle Cambrian - Lower Ordovician (C2-O1). Middle Cambrian - Lower Ordovician (?) (C2-O1?). Lower Cambrian - Middle Ordovician (C1-O2). Cambrian - Middle Ordovician (C-O2)": {
-      "en": "Cambrian - Ordovician (C-O); from Lower Cambrian to Middle Ordovician (C1-O2); from Cambrian to Middle Ordovician (C-O2); from Middle Cambrian to Lower Ordovician (C2-O1; uncertain C2-O1?), Middle Ordovician (C2-O2) or Ordovician (C2-O); from Upper Cambrian to Lower Ordovician (C3-O1), Middle Ordovician (C3-O2) or Ordovician (?) (C3-O?)",
-      "ru": "Кембрий - ордовик (C-O); от нижнего кембрия до среднего ордовика (C1-O2); от кембрия до среднего ордовика (C-O2); от среднего кембрия до нижнего ордовика (C2-O1; под вопросом C2-O1?), среднего ордовика (C2-O2) или ордовика (C2-O); от верхнего кембрия до нижнего ордовика (C3-O1), среднего ордовика (C3-O2) или ордовика (?) (C3-O?)",
-      "kk": "Кембрий - ордовик (C-O); төменгі кембрийден ортаңғы ордовикке дейін (C1-O2); кембрийден ортаңғы ордовикке дейін (C-O2); ортаңғы кембрийден төменгі ордовикке (C2-O1; күмәнді C2-O1?), ортаңғы ордовикке (C2-O2) немесе ордовикке (C2-O) дейін. Жоғарғы кембрийден төменгі ордовикке (C3-O1), ортаңғы ордовикке (C3-O2) немесе ордовикке (?) (C3-O?) дейін",
+      "en": "Cambrian - Ordovician (C-O); Cambrian - Middle Ordovician (C-O2); Lower Cambrian - Middle Ordovician (C1-O2); Middle Cambrian - Lower Ordovician (C2-O1, C2-O1?); Middle Cambrian - Middle Ordovician (C2-O2); Middle Cambrian - Ordovician (C2-O); Upper Cambrian - Lower Ordovician (C3-O1); Upper Cambrian - Middle Ordovician (C3-O2); Upper Cambrian - Ordovician (C3-O?)",
+      "ru": "Кембрий - ордовик (C-O); кембрий - средний ордовик (C-O2); нижний кембрий - средний ордовик (C1-O2); средний кембрий - нижний ордовик (C2-O1, C2-O1?); средний кембрий - средний ордовик (C2-O2); средний кембрий - ордовик (C2-O); верхний кембрий - нижний ордовик (C3-O1); верхний кембрий - средний ордовик (C3-O2); верхний кембрий - ордовик (C3-O?)",
+      "kk": "Кембрий - ордовик (C-O); кембрий - ортаңғы ордовик (C-O2); төменгі кембрий - ортаңғы ордовик (C1-O2); ортаңғы кембрий - төменгі ордовик (C2-O1, C2-O1?); ортаңғы кембрий - ортаңғы ордовик (C2-O2); ортаңғы кембрий - ордовик (C2-O); жоғарғы кембрий - төменгі ордовик (C3-O1); жоғарғы кембрий - ортаңғы ордовик (C3-O2); жоғарғы кембрий - ордовик (C3-O?)",
       "before": {
         "ru": "Кембрий - Ордовик. Кембрий и Ордовик (C-O). Верхний кембрий - Ордовик (?) (C3-O?). Верхний кембрий - Средний ордовик (C3-O2). Верхний кембрий - Нижний ордовик (C3-O1). Средний кембрий - Ордовик (C2-O). Средний кембрий - Средний ордовик (C2-O2). Средний кембрий - Нижний ордовик (C2-O1). Средний кембрий - Нижний ордовик (?) (C2-O1?). Нижний кембрий - Средний ордовик (C1-O2). Кембрий - Средний ордовик (C-O2)",
         "kk": "Кембрий - Ордовик. Кембрий және Ордовик (C-O). Жоғарғы кембрий - Ордовик (?) (C3-O?). Жоғарғы кембрий - Ортаңғы ордовик (C3-O2). Жоғарғы кембрий - Төменгі ордовик (C3-O1). Ортаңғы кембрий - Ордовик (C2-O). Ортаңғы кембрий - Ортаңғы ордовик (C2-O2). Ортаңғы кембрий - Төменгі ордовик (C2-O1). Ортаңғы кембрий - Төменгі ордовик (?) (C2-O1?). Төменгі кембрий - Ортаңғы ордовик (C1-O2). Кембрий - Ортаңғы ордовик (C-O2)"
       },
       "raw": [
         "Cambrian - Ordovician. Cambrian and Ordovician (+O). Upper Cambrian - Ordovician (?) (C 3-O?). Upper Cambrian - Middle Ordovician (C 3-O2). Upper Cambrian - Lower Ordovician (C 3-O,). Middle Cambrian - Ordovician (C 2-O). Middle Cambrian - Middle Ordovician (C 2-O2). Middle Cambrian - Lower Ordovician (C 2-O,). Middle Cambrian - Lower Ordovician (?) (C 2-O,?). Lower Cambrian - Middle Ordovician (C,-O2). Cambrian - Middle Ordovician (C -O2)"
-      ]
+      ],
+      "previous": {
+        "en": "Cambrian - Ordovician (C-O); from Lower Cambrian to Middle Ordovician (C1-O2); from Cambrian to Middle Ordovician (C-O2); from Middle Cambrian to Lower Ordovician (C2-O1; uncertain C2-O1?), Middle Ordovician (C2-O2) or Ordovician (C2-O); from Upper Cambrian to Lower Ordovician (C3-O1), Middle Ordovician (C3-O2) or Ordovician (?) (C3-O?)",
+        "ru": "Кембрий - ордовик (C-O); от нижнего кембрия до среднего ордовика (C1-O2); от кембрия до среднего ордовика (C-O2); от среднего кембрия до нижнего ордовика (C2-O1; под вопросом C2-O1?), среднего ордовика (C2-O2) или ордовика (C2-O); от верхнего кембрия до нижнего ордовика (C3-O1), среднего ордовика (C3-O2) или ордовика (?) (C3-O?)",
+        "kk": "Кембрий - ордовик (C-O); төменгі кембрийден ортаңғы ордовикке дейін (C1-O2); кембрийден ортаңғы ордовикке дейін (C-O2); ортаңғы кембрийден төменгі ордовикке (C2-O1; күмәнді C2-O1?), ортаңғы ордовикке (C2-O2) немесе ордовикке (C2-O) дейін. Жоғарғы кембрийден төменгі ордовикке (C3-O1), ортаңғы ордовикке (C3-O2) немесе ордовикке (?) (C3-O?) дейін"
+      }
     },
     "Visean. Middle - Upper Visean (C1v2-3). Lower - Middle Visean (C1v1-2). Lower Visean (C1v1)": {
-      "en": "Visean, lower to upper parts (C1v1, C1v1-2, C1v2-3)",
-      "ru": "Визейский ярус, от нижней до верхней части (C1v1, C1v1-2, C1v2-3)",
-      "kk": "Визе жікқабаты, төменгі бөлігінен жоғарғы бөлігіне дейін (C1v1, C1v1-2, C1v2-3)",
+      "en": "Lower Visean (C1v1); Lower - Middle Visean (C1v1-2); Middle - Upper Visean (C1v2-3)",
+      "ru": "Нижний визе (C1v1); нижний - средний визе (C1v1-2); средний - верхний визе (C1v2-3)",
+      "kk": "Төменгі визе (C1v1); төменгі - ортаңғы визе (C1v1-2); ортаңғы - жоғарғы визе (C1v2-3)",
       "before": {
         "ru": "Визейский ярус. Средний - верхний визе (C1v2-3). Нижний - средний визе (C1v1-2). Нижний визе (C1v1)",
         "kk": "Визе жікқабаты. Ортаңғы - жоғарғы визе (C1v2-3). Төменгі - ортаңғы визе (C1v1-2). Төменгі визе (C1v1)"
       },
       "raw": [
         "Visean. Middle - Upper Visean (C,V2-3). Lower - Middle Visean (C,V1-2). Lower Visean (C,V1)"
-      ]
+      ],
+      "previous": {
+        "en": "Visean, lower to upper parts (C1v1, C1v1-2, C1v2-3)",
+        "ru": "Визейский ярус, от нижней до верхней части (C1v1, C1v1-2, C1v2-3)",
+        "kk": "Визе жікқабаты, төменгі бөлігінен жоғарғы бөлігіне дейін (C1v1, C1v1-2, C1v2-3)"
+      }
     },
     "Upper Oligocene. Upper Oligocene (?) (P3?)": {
-      "en": "Upper Oligocene, partly uncertain (P3?)",
-      "ru": "Верхний олигоцен, возраст частично под вопросом (P3?)",
-      "kk": "Жоғарғы олигоцен, жасы ішінара күмәнді (P3?)",
+      "en": "Upper Oligocene (P3?)",
+      "ru": "Верхний олигоцен (P3?)",
+      "kk": "Жоғарғы олигоцен (P3?)",
       "before": {
         "ru": "Верхний олигоцен. Верхний олигоцен (?) (P3?)",
         "kk": "Жоғарғы олигоцен. Жоғарғы олигоцен (?) (P3?)"
+      },
+      "previous": {
+        "en": "Upper Oligocene, partly uncertain (P3?)",
+        "ru": "Верхний олигоцен, возраст частично под вопросом (P3?)",
+        "kk": "Жоғарғы олигоцен, жасы ішінара күмәнді (P3?)"
       }
     },
     "Middle - Upper Ordovician. Middle - Upper Ordovician (?) (O2-3?)": {
-      "en": "Middle - Upper Ordovician, partly uncertain (O2-3?)",
-      "ru": "Средний - верхний ордовик, возраст частично под вопросом (O2-3?)",
-      "kk": "Ортаңғы - жоғарғы ордовик, жасы ішінара күмәнді (O2-3?)",
+      "en": "Middle - Upper Ordovician (O2-3?)",
+      "ru": "Средний - верхний ордовик (O2-3?)",
+      "kk": "Ортаңғы - жоғарғы ордовик (O2-3?)",
       "before": {
         "ru": "Средний - верхний ордовик. Средний - верхний ордовик (?) (O2-3?)",
         "kk": "Ортаңғы - жоғарғы ордовик. Ортаңғы - жоғарғы ордовик (?) (O2-3?)"
+      },
+      "previous": {
+        "en": "Middle - Upper Ordovician, partly uncertain (O2-3?)",
+        "ru": "Средний - верхний ордовик, возраст частично под вопросом (O2-3?)",
+        "kk": "Ортаңғы - жоғарғы ордовик, жасы ішінара күмәнді (O2-3?)"
       }
     },
     "Visean - Serpukhovian. Upper Visean - Serpukhovian (C1v3-s). Middle Visean - Serpukhovian (C1v2-s)": {
-      "en": "Visean - Serpukhovian, including ranges starting at Middle Visean (C1v2-s) and Upper Visean (C1v3-s)",
-      "ru": "Визейский ярус - Серпуховский ярус, включая интервалы от среднего визе (C1v2-s) и от верхнего визе (C1v3-s)",
-      "kk": "Визе жікқабаты - Серпухов жікқабаты, ортаңғы визеден (C1v2-s) және жоғарғы визеден (C1v3-s) басталатын аралықтарды қоса",
+      "en": "Middle Visean - Serpukhovian (C1v2-s); Upper Visean - Serpukhovian (C1v3-s)",
+      "ru": "Средний визе - Серпуховский ярус (C1v2-s); верхний визе - Серпуховский ярус (C1v3-s)",
+      "kk": "Ортаңғы визе - Серпухов жікқабаты (C1v2-s); жоғарғы визе - Серпухов жікқабаты (C1v3-s)",
       "before": {
         "ru": "Визейский ярус - Серпуховский ярус. Верхний визе - Серпуховский ярус (C1v3-s). Средний визе - Серпуховский ярус (C1v2-s)",
         "kk": "Визе жікқабаты - Серпухов жікқабаты. Жоғарғы визе - Серпухов жікқабаты (C1v3-s). Ортаңғы визе - Серпухов жікқабаты (C1v2-s)"
       },
       "raw": [
         "Visean - Serpukhovian. Upper Visean - Serpukhovian (C,V3-s). Middle Visean - Serpukhovian (C,V2-s)"
-      ]
+      ],
+      "previous": {
+        "en": "Visean - Serpukhovian, including ranges starting at Middle Visean (C1v2-s) and Upper Visean (C1v3-s)",
+        "ru": "Визейский ярус - Серпуховский ярус, включая интервалы от среднего визе (C1v2-s) и от верхнего визе (C1v3-s)",
+        "kk": "Визе жікқабаты - Серпухов жікқабаты, ортаңғы визеден (C1v2-s) және жоғарғы визеден (C1v3-s) басталатын аралықтарды қоса"
+      }
     },
     "Upper Ordovician. Upper Ordovician (?) (O3?)": {
-      "en": "Upper Ordovician, partly uncertain (O3?)",
-      "ru": "Верхний ордовик, возраст частично под вопросом (O3?)",
-      "kk": "Жоғарғы ордовик, жасы ішінара күмәнді (O3?)",
+      "en": "Upper Ordovician (O3?)",
+      "ru": "Верхний ордовик (O3?)",
+      "kk": "Жоғарғы ордовик (O3?)",
       "before": {
         "ru": "Верхний ордовик. Верхний ордовик (?) (O3?)",
         "kk": "Жоғарғы ордовик. Жоғарғы ордовик (?) (O3?)"
       },
       "raw": [
         "Upper Ordovician. Upper Ordovician (?) (O,?)"
-      ]
+      ],
+      "previous": {
+        "en": "Upper Ordovician, partly uncertain (O3?)",
+        "ru": "Верхний ордовик, возраст частично под вопросом (O3?)",
+        "kk": "Жоғарғы ордовик, жасы ішінара күмәнді (O3?)"
+      }
     },
     "Tournaisian and Visean. Upper Tournaisian - Middle Visean (C1t2-v2). Upper Tournaisian - Middle Visean (?) (C1t2-v2?). Upper Tournaisian - Lower Visean (C1t2-v1). Tournaisian - Visean (C1t-v). Tournaisian - Visean (?) (C1t-v?). Tournaisian - Middle Visean (C1t-v2). Tournaisian - Lower Visean (C1t-v). Tournaisian - Serpukhovian (lower part C1t-s1)": {
-      "en": "Tournaisian - Visean (C1t-v; uncertain C1t-v?); from Tournaisian to Lower Visean (C1t-v), Middle Visean (C1t-v2) or lower Serpukhovian (C1t-s1); from Upper Tournaisian to Lower Visean (C1t2-v1) or Middle Visean (C1t2-v2; uncertain C1t2-v2?)",
-      "ru": "Турнейский ярус - Визейский ярус (C1t-v; под вопросом C1t-v?); от турнейского яруса до нижнего визе (C1t-v), среднего визе (C1t-v2) или нижней части серпуховского яруса (C1t-s1); от верхнего турне до нижнего визе (C1t2-v1) или среднего визе (C1t2-v2; под вопросом C1t2-v2?)",
-      "kk": "Турне жікқабаты - Визе жікқабаты (C1t-v; күмәнді C1t-v?); Турне жікқабатынан төменгі визеге (C1t-v), ортаңғы визеге (C1t-v2) немесе Серпухов жікқабатының төменгі бөлігіне (C1t-s1) дейін. Жоғарғы турнеден төменгі визеге (C1t2-v1) немесе ортаңғы визеге (C1t2-v2; күмәнді C1t2-v2?) дейін",
+      "en": "Tournaisian - Visean (C1t-v, C1t-v?); Tournaisian - Lower Visean (C1t-v); Tournaisian - Middle Visean (C1t-v2); Tournaisian - Lower Serpukhovian (C1t-s1); Upper Tournaisian - Lower Visean (C1t2-v1); Upper Tournaisian - Middle Visean (C1t2-v2, C1t2-v2?)",
+      "ru": "Турнейский ярус - Визейский ярус (C1t-v, C1t-v?); Турнейский ярус - нижний визе (C1t-v); Турнейский ярус - средний визе (C1t-v2); Турнейский ярус - нижний серпуховский ярус (C1t-s1); верхний турне - нижний визе (C1t2-v1); верхний турне - средний визе (C1t2-v2, C1t2-v2?)",
+      "kk": "Турне жікқабаты - Визе жікқабаты (C1t-v, C1t-v?); Турне жікқабаты - төменгі визе (C1t-v); Турне жікқабаты - ортаңғы визе (C1t-v2); Турне жікқабаты - төменгі серпухов жікқабаты (C1t-s1); жоғарғы турне - төменгі визе (C1t2-v1); жоғарғы турне - ортаңғы визе (C1t2-v2, C1t2-v2?)",
       "before": {
         "ru": "Турнейский ярус и Визейский ярус. Верхний турне - Средний визе (C1t2-v2). Верхний турне - Средний визе (?) (C1t2-v2?). Верхний турне - Нижний визе (C1t2-v1). Турнейский ярус - Визейский ярус (C1t-v). Турнейский ярус - Визейский ярус (?) (C1t-v?). Турнейский ярус - Средний визе (C1t-v2). Турнейский ярус - Нижний визе (C1t-v). Турнейский ярус - Серпуховский ярус (нижняя часть C1t-s1)",
         "kk": "Турне жікқабаты және Визе жікқабаты. Жоғарғы турне - Ортаңғы визе (C1t2-v2). Жоғарғы турне - Ортаңғы визе (?) (C1t2-v2?). Жоғарғы турне - Төменгі визе (C1t2-v1). Турне жікқабаты - Визе жікқабаты (C1t-v). Турне жікқабаты - Визе жікқабаты (?) (C1t-v?). Турне жікқабаты - Ортаңғы визе (C1t-v2). Турне жікқабаты - Төменгі визе (C1t-v). Турне жікқабаты - Серпухов жікқабаты (төменгі бөлігі C1t-s1)"
       },
       "raw": [
         "Tournaisian and Visean. Upper Tournaisian - Middle Visean (C,t2-V2). Upper Tournaisian - Middle Visean (?) (C;t2-V2?). Upper Tournaisian - Lower Visean (C;t2-V;). Tournaisian - Visean (C,t-v). Tournaisian - Visean (?) (C,t-v?). Tournaisian - Middle Visean (C,t-V 2). Tournaisian - Lower Visean (C,t-v). Tournaisian - Serpukhovian (lower part C,t-s')"
-      ]
+      ],
+      "previous": {
+        "en": "Tournaisian - Visean (C1t-v; uncertain C1t-v?); from Tournaisian to Lower Visean (C1t-v), Middle Visean (C1t-v2) or lower Serpukhovian (C1t-s1); from Upper Tournaisian to Lower Visean (C1t2-v1) or Middle Visean (C1t2-v2; uncertain C1t2-v2?)",
+        "ru": "Турнейский ярус - Визейский ярус (C1t-v; под вопросом C1t-v?); от турнейского яруса до нижнего визе (C1t-v), среднего визе (C1t-v2) или нижней части серпуховского яруса (C1t-s1); от верхнего турне до нижнего визе (C1t2-v1) или среднего визе (C1t2-v2; под вопросом C1t2-v2?)",
+        "kk": "Турне жікқабаты - Визе жікқабаты (C1t-v; күмәнді C1t-v?); Турне жікқабатынан төменгі визеге (C1t-v), ортаңғы визеге (C1t-v2) немесе Серпухов жікқабатының төменгі бөлігіне (C1t-s1) дейін. Жоғарғы турнеден төменгі визеге (C1t2-v1) немесе ортаңғы визеге (C1t2-v2; күмәнді C1t2-v2?) дейін"
+      }
     },
     "Lower Devonian. Lower Devonian (?) (D1?). Pragian (D1p)": {
-      "en": "Lower Devonian, partly uncertain (D1?); Pragian (D1p)",
-      "ru": "Нижний девон, возраст частично под вопросом (D1?); Пражский ярус (D1p)",
-      "kk": "Төменгі девон, жасы ішінара күмәнді (D1?); Прага жікқабаты (D1p)",
+      "en": "Lower Devonian (D1?); Pragian (D1p)",
+      "ru": "Нижний девон (D1?); Пражский ярус (D1p)",
+      "kk": "Төменгі девон (D1?); Прага жікқабаты (D1p)",
       "before": {
         "ru": "Нижний девон. Нижний девон (?) (D1?). Пражский ярус (D1p)",
         "kk": "Төменгі девон. Төменгі девон (?) (D1?). Прага жікқабаты (D1p)"
       },
       "raw": [
         "Lower Devonian. Lower Devonian (?) (D,?). Pragian (Dip)"
-      ]
+      ],
+      "previous": {
+        "en": "Lower Devonian, partly uncertain (D1?); Pragian (D1p)",
+        "ru": "Нижний девон, возраст частично под вопросом (D1?); Пражский ярус (D1p)",
+        "kk": "Төменгі девон, жасы ішінара күмәнді (D1?); Прага жікқабаты (D1p)"
+      }
     },
     "Middle Carboniferous. Middle Carboniferous (?) (C2?)": {
-      "en": "Middle Carboniferous, partly uncertain (C2?)",
-      "ru": "Средний карбон, возраст частично под вопросом (C2?)",
-      "kk": "Ортаңғы карбон, жасы ішінара күмәнді (C2?)",
+      "en": "Middle Carboniferous (C2?)",
+      "ru": "Средний карбон (C2?)",
+      "kk": "Ортаңғы карбон (C2?)",
       "before": {
         "ru": "Средний карбон. Средний карбон (?) (C2?)",
         "kk": "Ортаңғы карбон. Ортаңғы карбон (?) (C2?)"
       },
       "raw": [
         "Middle Carboniferous. Middle Carboniferous (?) (C,?)"
-      ]
+      ],
+      "previous": {
+        "en": "Middle Carboniferous, partly uncertain (C2?)",
+        "ru": "Средний карбон, возраст частично под вопросом (C2?)",
+        "kk": "Ортаңғы карбон, жасы ішінара күмәнді (C2?)"
+      }
     },
     "Lower Miocene. Lower Miocene (?) (N1?)": {
-      "en": "Lower Miocene, partly uncertain (N1?)",
-      "ru": "Нижний миоцен, возраст частично под вопросом (N1?)",
-      "kk": "Төменгі миоцен, жасы ішінара күмәнді (N1?)",
+      "en": "Lower Miocene (N1?)",
+      "ru": "Нижний миоцен (N1?)",
+      "kk": "Төменгі миоцен (N1?)",
       "before": {
         "ru": "Нижний миоцен. Нижний миоцен (?) (N1?)",
         "kk": "Төменгі миоцен. Төменгі миоцен (?) (N1?)"
       },
       "raw": [
         "Lower Miocene. Lower Miocene (?) (N;?)"
-      ]
+      ],
+      "previous": {
+        "en": "Lower Miocene, partly uncertain (N1?)",
+        "ru": "Нижний миоцен, возраст частично под вопросом (N1?)",
+        "kk": "Төменгі миоцен, жасы ішінара күмәнді (N1?)"
+      }
     },
     "Paleocene - Eocene. Paleocene and Eocene (P1+2)": {
       "en": "Paleocene - Eocene (P1+2)",
@@ -1031,28 +1101,38 @@
       }
     },
     "Eocene - Miocene. Oligocene and Miocene (P3+N1) Oligocene - Miocene (P3-N1). Upper Oligocene - Miocene (P3-N1). Oligocene - Lower Miocene (P3-N1). Upper Oligocene - Lower Miocene (P3-N1). Upper Oligocene - Upper Miocene (P3-N1)": {
-      "en": "Eocene - Miocene; Oligocene and Miocene (P3+N1); from Oligocene to Lower Miocene or Miocene (P3-N1); from Upper Oligocene to Lower Miocene, Upper Miocene or Miocene (P3-N1)",
-      "ru": "Эоцен - миоцен; олигоцен и миоцен (P3+N1); от олигоцена до нижнего миоцена или миоцена (P3-N1); от верхнего олигоцена до нижнего миоцена, верхнего миоцена или миоцена (P3-N1)",
-      "kk": "Эоцен - миоцен; олигоцен және миоцен (P3+N1); олигоценнен төменгі миоценге немесе миоценге дейін (P3-N1); жоғарғы олигоценнен төменгі миоценге, жоғарғы миоценге немесе миоценге дейін (P3-N1)",
+      "en": "Eocene - Miocene: Oligocene and Miocene (P3+N1); Oligocene - Miocene (P3-N1); Upper Oligocene - Miocene (P3-N1); Oligocene - Lower Miocene (P3-N1); Upper Oligocene - Lower Miocene (P3-N1); Upper Oligocene - Upper Miocene (P3-N1)",
+      "ru": "Эоцен - миоцен: Олигоцен и миоцен (P3+N1); олигоцен - миоцен (P3-N1); верхний олигоцен - миоцен (P3-N1); олигоцен - нижний миоцен (P3-N1); верхний олигоцен - нижний миоцен (P3-N1); верхний олигоцен - верхний миоцен (P3-N1)",
+      "kk": "Эоцен - миоцен: Олигоцен және миоцен (P3+N1); олигоцен - миоцен (P3-N1); жоғарғы олигоцен - миоцен (P3-N1); олигоцен - төменгі миоцен (P3-N1); жоғарғы олигоцен - төменгі миоцен (P3-N1); жоғарғы олигоцен - жоғарғы миоцен (P3-N1)",
       "before": {
         "ru": "Эоцен - Миоцен. Олигоцен и Миоцен (P3+N1) Олигоцен - Миоцен (P3-N1). Верхний олигоцен - Миоцен (P3-N1). Олигоцен - Нижний миоцен (P3-N1). Верхний олигоцен - Нижний миоцен (P3-N1). Верхний олигоцен - Верхний миоцен (P3-N1)",
         "kk": "Эоцен - Миоцен. Олигоцен және Миоцен (P3+N1) Олигоцен - Миоцен (P3-N1). Жоғарғы олигоцен - Миоцен (P3-N1). Олигоцен - Төменгі миоцен (P3-N1). Жоғарғы олигоцен - Төменгі миоцен (P3-N1). Жоғарғы олигоцен - Жоғарғы миоцен (P3-N1)"
       },
       "raw": [
         "Eocene - Miocene. Oligocene and Miocene (P 3+N,) Oligocene - Miocene (P 3-N,). Upper Oligocene - Miocene (P3-Ni). Oligocene - Lower Miocene (P3-N’). Upper Oligocene - Lower Miocene (P3-N’). Upper Oligocene - Upper Miocene (P3-N')"
-      ]
+      ],
+      "previous": {
+        "en": "Eocene - Miocene; Oligocene and Miocene (P3+N1); from Oligocene to Lower Miocene or Miocene (P3-N1); from Upper Oligocene to Lower Miocene, Upper Miocene or Miocene (P3-N1)",
+        "ru": "Эоцен - миоцен; олигоцен и миоцен (P3+N1); от олигоцена до нижнего миоцена или миоцена (P3-N1); от верхнего олигоцена до нижнего миоцена, верхнего миоцена или миоцена (P3-N1)",
+        "kk": "Эоцен - миоцен; олигоцен және миоцен (P3+N1); олигоценнен төменгі миоценге немесе миоценге дейін (P3-N1); жоғарғы олигоценнен төменгі миоценге, жоғарғы миоценге немесе миоценге дейін (P3-N1)"
+      }
     },
     "Serpukhovian. Serpukhovian (?) (C1s?)": {
-      "en": "Serpukhovian, partly uncertain (C1s?)",
-      "ru": "Серпуховский ярус, возраст частично под вопросом (C1s?)",
-      "kk": "Серпухов жікқабаты, жасы ішінара күмәнді (C1s?)",
+      "en": "Serpukhovian (C1s?)",
+      "ru": "Серпуховский ярус (C1s?)",
+      "kk": "Серпухов жікқабаты (C1s?)",
       "before": {
         "ru": "Серпуховский ярус. Серпуховский ярус (?) (C1s?)",
         "kk": "Серпухов жікқабаты. Серпухов жікқабаты (?) (C1s?)"
       },
       "raw": [
         "Serpukhovian. Serpukhovian (?) (C,s?)"
-      ]
+      ],
+      "previous": {
+        "en": "Serpukhovian, partly uncertain (C1s?)",
+        "ru": "Серпуховский ярус, возраст частично под вопросом (C1s?)",
+        "kk": "Серпухов жікқабаты, жасы ішінара күмәнді (C1s?)"
+      }
     },
     "Devonian - Carboniferous (undivided ranges, D-C)": {
       "en": "Devonian - Carboniferous, undivided ranges (D-C)",
@@ -1064,291 +1144,426 @@
       }
     },
     "Middle - Upper Carboniferous. Middle - Upper Carboniferous (?) (C2-3?). Middle Carboniferous - Upper Carboniferous (?) (C2-C3?)": {
-      "en": "Middle - Upper Carboniferous, partly uncertain (C2-3?, C2-C3?)",
-      "ru": "Средний - верхний карбон, возраст частично под вопросом (C2-3?, C2-C3?)",
-      "kk": "Ортаңғы - жоғарғы карбон, жасы ішінара күмәнді (C2-3?, C2-C3?)",
+      "en": "Middle - Upper Carboniferous (C2-3?, C2-C3?)",
+      "ru": "Средний - верхний карбон (C2-3?, C2-C3?)",
+      "kk": "Ортаңғы - жоғарғы карбон (C2-3?, C2-C3?)",
       "before": {
         "ru": "Средний - верхний карбон. Средний - верхний карбон (?) (C2-3?). Средний карбон - Верхний карбон (?) (C2-C3?)",
         "kk": "Ортаңғы - жоғарғы карбон. Ортаңғы - жоғарғы карбон (?) (C2-3?). Ортаңғы карбон - Жоғарғы карбон (?) (C2-C3?)"
+      },
+      "previous": {
+        "en": "Middle - Upper Carboniferous, partly uncertain (C2-3?, C2-C3?)",
+        "ru": "Средний - верхний карбон, возраст частично под вопросом (C2-3?, C2-C3?)",
+        "kk": "Ортаңғы - жоғарғы карбон, жасы ішінара күмәнді (C2-3?, C2-C3?)"
       }
     },
     "Upper Permian. Upper Permian (?) (P2?)": {
-      "en": "Upper Permian, partly uncertain (P2?)",
-      "ru": "Верхняя пермь, возраст частично под вопросом (P2?)",
-      "kk": "Жоғарғы пермь, жасы ішінара күмәнді (P2?)",
+      "en": "Upper Permian (P2?)",
+      "ru": "Верхняя пермь (P2?)",
+      "kk": "Жоғарғы пермь (P2?)",
       "before": {
         "ru": "Верхняя пермь. Верхняя пермь (?) (P2?)",
         "kk": "Жоғарғы пермь. Жоғарғы пермь (?) (P2?)"
+      },
+      "previous": {
+        "en": "Upper Permian, partly uncertain (P2?)",
+        "ru": "Верхняя пермь, возраст частично под вопросом (P2?)",
+        "kk": "Жоғарғы пермь, жасы ішінара күмәнді (P2?)"
       }
     },
     "Middle Devonian. Middle Devonian (?). Eifelian - Givetian": {
-      "en": "Middle Devonian, partly uncertain; Eifelian - Givetian",
-      "ru": "Средний девон, возраст частично под вопросом; Эйфельский ярус - Живетский ярус",
-      "kk": "Ортаңғы девон, жасы ішінара күмәнді; Эйфель жікқабаты - Живет жікқабаты",
+      "en": "Middle Devonian (?); Eifelian - Givetian",
+      "ru": "Средний девон (?); Эйфельский ярус - Живетский ярус",
+      "kk": "Ортаңғы девон (?); Эйфель жікқабаты - Живет жікқабаты",
       "before": {
         "ru": "Средний девон. Средний девон (?). Эйфельский ярус - Живетский ярус",
         "kk": "Ортаңғы девон. Ортаңғы девон (?). Эйфель жікқабаты - Живет жікқабаты"
+      },
+      "previous": {
+        "en": "Middle Devonian, partly uncertain; Eifelian - Givetian",
+        "ru": "Средний девон, возраст частично под вопросом; Эйфельский ярус - Живетский ярус",
+        "kk": "Ортаңғы девон, жасы ішінара күмәнді; Эйфель жікқабаты - Живет жікқабаты"
       }
     },
     "Givetian. Upper Givetian (D2gv2)": {
-      "en": "Givetian, including upper part (D2gv2)",
-      "ru": "Живетский ярус, включая верхнюю часть (D2gv2)",
-      "kk": "Живет жікқабаты, жоғарғы бөлігін қоса (D2gv2)",
+      "en": "Upper Givetian (D2gv2)",
+      "ru": "Верхний живет (D2gv2)",
+      "kk": "Жоғарғы живет (D2gv2)",
       "before": {
         "ru": "Живетский ярус. Верхний живет (D2gv2)",
         "kk": "Живет жікқабаты. Жоғарғы живет (D2gv2)"
       },
       "raw": [
         "Givetian. Upper Givetian (D,2v 2)"
-      ]
+      ],
+      "previous": {
+        "en": "Givetian, including upper part (D2gv2)",
+        "ru": "Живетский ярус, включая верхнюю часть (D2gv2)",
+        "kk": "Живет жікқабаты, жоғарғы бөлігін қоса (D2gv2)"
+      }
     },
     "Lower Proterozoic (undivided). Lower Proterozoic (?) (PR1?)": {
-      "en": "Lower Proterozoic (undivided), partly uncertain (PR1?)",
-      "ru": "Нижний протерозой (нерасчлененные), возраст частично под вопросом (PR1?)",
-      "kk": "Төменгі протерозой (бөлінбеген), жасы ішінара күмәнді (PR1?)",
+      "en": "Lower Proterozoic, undivided (PR1?)",
+      "ru": "Нижний протерозой, нерасчлененный (PR1?)",
+      "kk": "Төменгі протерозой, бөлінбеген (PR1?)",
       "before": {
         "ru": "Нижний протерозой (нерасчлененные). Нижний протерозой (?) (PR1?)",
         "kk": "Төменгі протерозой (бөлінбеген). Төменгі протерозой (?) (PR1?)"
       },
       "raw": [
         "Lower Proterozoic (undivided). Lower Proterozoic (?) (PR,?)"
-      ]
+      ],
+      "previous": {
+        "en": "Lower Proterozoic (undivided), partly uncertain (PR1?)",
+        "ru": "Нижний протерозой (нерасчлененные), возраст частично под вопросом (PR1?)",
+        "kk": "Төменгі протерозой (бөлінбеген), жасы ішінара күмәнді (PR1?)"
+      }
     },
     "Middle Ordovician. Middle Ordovician (?) (O2?)": {
-      "en": "Middle Ordovician, partly uncertain (O2?)",
-      "ru": "Средний ордовик, возраст частично под вопросом (O2?)",
-      "kk": "Ортаңғы ордовик, жасы ішінара күмәнді (O2?)",
+      "en": "Middle Ordovician (O2?)",
+      "ru": "Средний ордовик (O2?)",
+      "kk": "Ортаңғы ордовик (O2?)",
       "before": {
         "ru": "Средний ордовик. Средний ордовик (?) (O2?)",
         "kk": "Ортаңғы ордовик. Ортаңғы ордовик (?) (O2?)"
       },
       "raw": [
         "Middle Ordovician. Middle Ordovician (?) (O,?)"
-      ]
+      ],
+      "previous": {
+        "en": "Middle Ordovician, partly uncertain (O2?)",
+        "ru": "Средний ордовик, возраст частично под вопросом (O2?)",
+        "kk": "Ортаңғы ордовик, жасы ішінара күмәнді (O2?)"
+      }
     },
     "Carboniferous - Permian (?). Upper Carboniferous - Permian (C3-P). Upper Carboniferous - Lower Permian (C3-P1). Middle Carboniferous - Lower Permian (C2-P1). Lower Carboniferous - Upper Permian (C1-P2). Lower Carboniferous - Lower Permian (C1-P1). Lower Carboniferous - Lower Permian (?) (C1-P1?)": {
-      "en": "Carboniferous - Permian (?); from Lower Carboniferous to Lower Permian (C1-P1; uncertain C1-P1?) or Upper Permian (C1-P2); Middle Carboniferous - Lower Permian (C2-P1); from Upper Carboniferous to Lower Permian (C3-P1) or Permian (C3-P)",
-      "ru": "Карбон - пермь (?); от нижнего карбона до нижней перми (C1-P1; под вопросом C1-P1?) или верхней перми (C1-P2); средний карбон - нижняя пермь (C2-P1); от верхнего карбона до нижней перми (C3-P1) или перми (C3-P)",
-      "kk": "Карбон - пермь (?); төменгі карбоннан төменгі пермьге (C1-P1; күмәнді C1-P1?) немесе жоғарғы пермьге (C1-P2) дейін; ортаңғы карбон - төменгі пермь (C2-P1); жоғарғы карбоннан төменгі пермьге (C3-P1) немесе пермьге (C3-P) дейін",
+      "en": "Carboniferous - Permian (?): Lower Carboniferous - Lower Permian (C1-P1, C1-P1?); Lower Carboniferous - Upper Permian (C1-P2); Middle Carboniferous - Lower Permian (C2-P1); Upper Carboniferous - Lower Permian (C3-P1); Upper Carboniferous - Permian (C3-P)",
+      "ru": "Карбон - пермь (?): Нижний карбон - нижняя пермь (C1-P1, C1-P1?); нижний карбон - верхняя пермь (C1-P2); средний карбон - нижняя пермь (C2-P1); верхний карбон - нижняя пермь (C3-P1); верхний карбон - пермь (C3-P)",
+      "kk": "Карбон - пермь (?): Төменгі карбон - төменгі пермь (C1-P1, C1-P1?); төменгі карбон - жоғарғы пермь (C1-P2); ортаңғы карбон - төменгі пермь (C2-P1); жоғарғы карбон - төменгі пермь (C3-P1); жоғарғы карбон - пермь (C3-P)",
       "before": {
         "ru": "Карбон - Пермь (?). Верхний карбон - Пермь (C3-P). Верхний карбон - Нижняя пермь (C3-P1). Средний карбон - Нижняя пермь (C2-P1). Нижний карбон - Верхняя пермь (C1-P2). Нижний карбон - Нижняя пермь (C1-P1). Нижний карбон - Нижняя пермь (?) (C1-P1?)",
         "kk": "Карбон - Пермь (?). Жоғарғы карбон - Пермь (C3-P). Жоғарғы карбон - Төменгі пермь (C3-P1). Ортаңғы карбон - Төменгі пермь (C2-P1). Төменгі карбон - Жоғарғы пермь (C1-P2). Төменгі карбон - Төменгі пермь (C1-P1). Төменгі карбон - Төменгі пермь (?) (C1-P1?)"
       },
       "raw": [
         "Carboniferous - Permian (?). Upper Carboniferous - Permian (Cs-P). Upper Carboniferous - Lower Permian (C3-Pi). Middle Carboniferous - Lower Permian (C2-P,). Lower Carboniferous - Upper Permian (C,-P2). Lower Carboniferous - Lower Permian (C,-P,). Lower Carboniferous - Lower Permian (?) (C,-P,?)"
-      ]
+      ],
+      "previous": {
+        "en": "Carboniferous - Permian (?); from Lower Carboniferous to Lower Permian (C1-P1; uncertain C1-P1?) or Upper Permian (C1-P2); Middle Carboniferous - Lower Permian (C2-P1); from Upper Carboniferous to Lower Permian (C3-P1) or Permian (C3-P)",
+        "ru": "Карбон - пермь (?); от нижнего карбона до нижней перми (C1-P1; под вопросом C1-P1?) или верхней перми (C1-P2); средний карбон - нижняя пермь (C2-P1); от верхнего карбона до нижней перми (C3-P1) или перми (C3-P)",
+        "kk": "Карбон - пермь (?); төменгі карбоннан төменгі пермьге (C1-P1; күмәнді C1-P1?) немесе жоғарғы пермьге (C1-P2) дейін; ортаңғы карбон - төменгі пермь (C2-P1); жоғарғы карбоннан төменгі пермьге (C3-P1) немесе пермьге (C3-P) дейін"
+      }
     },
     "Upper Carboniferous. Upper Carboniferous (?) (C3?)": {
-      "en": "Upper Carboniferous, partly uncertain (C3?)",
-      "ru": "Верхний карбон, возраст частично под вопросом (C3?)",
-      "kk": "Жоғарғы карбон, жасы ішінара күмәнді (C3?)",
+      "en": "Upper Carboniferous (C3?)",
+      "ru": "Верхний карбон (C3?)",
+      "kk": "Жоғарғы карбон (C3?)",
       "before": {
         "ru": "Верхний карбон. Верхний карбон (?) (C3?)",
         "kk": "Жоғарғы карбон. Жоғарғы карбон (?) (C3?)"
       },
       "raw": [
         "Upper Carboniferous. Upper Carboniferous (?) (C?)"
-      ]
+      ],
+      "previous": {
+        "en": "Upper Carboniferous, partly uncertain (C3?)",
+        "ru": "Верхний карбон, возраст частично под вопросом (C3?)",
+        "kk": "Жоғарғы карбон, жасы ішінара күмәнді (C3?)"
+      }
     },
     "Vendian. Vendian (?) (V?)": {
-      "en": "Vendian, partly uncertain (V?)",
-      "ru": "Венд, возраст частично под вопросом (V?)",
-      "kk": "Венд, жасы ішінара күмәнді (V?)",
+      "en": "Vendian (V?)",
+      "ru": "Венд (V?)",
+      "kk": "Венд (V?)",
       "before": {
         "ru": "Венд. Венд (?) (V?)",
         "kk": "Венд. Венд (?) (V?)"
+      },
+      "previous": {
+        "en": "Vendian, partly uncertain (V?)",
+        "ru": "Венд, возраст частично под вопросом (V?)",
+        "kk": "Венд, жасы ішінара күмәнді (V?)"
       }
     },
     "Upper Riphean (undivided). Upper Riphean (?) (R3?)": {
-      "en": "Upper Riphean (undivided), partly uncertain (R3?)",
-      "ru": "Верхний рифей (нерасчлененные), возраст частично под вопросом (R3?)",
-      "kk": "Жоғарғы рифей (бөлінбеген), жасы ішінара күмәнді (R3?)",
+      "en": "Upper Riphean, undivided (R3?)",
+      "ru": "Верхний рифей, нерасчлененный (R3?)",
+      "kk": "Жоғарғы рифей, бөлінбеген (R3?)",
       "before": {
         "ru": "Верхний рифей (нерасчлененные). Верхний рифей (?) (R3?)",
         "kk": "Жоғарғы рифей (бөлінбеген). Жоғарғы рифей (?) (R3?)"
+      },
+      "previous": {
+        "en": "Upper Riphean (undivided), partly uncertain (R3?)",
+        "ru": "Верхний рифей (нерасчлененные), возраст частично под вопросом (R3?)",
+        "kk": "Жоғарғы рифей (бөлінбеген), жасы ішінара күмәнді (R3?)"
       }
     },
     "Ordovician - Lower Silurian. Upper Ordovician - Lower Silurian (O3-S1). Middle Ordovician - Lower Silurian (O2-S1)": {
-      "en": "Ordovician - Lower Silurian; also starting in Middle Ordovician (O2-S1) or Upper Ordovician (O3-S1)",
-      "ru": "Ордовик - нижний силур; также начиная со среднего ордовика (O2-S1) или верхнего ордовика (O3-S1)",
-      "kk": "Ордовик - төменгі силур; сондай-ақ ортаңғы ордовиктен (O2-S1) немесе жоғарғы ордовиктен (O3-S1) басталады",
+      "en": "Middle Ordovician - Lower Silurian (O2-S1); Upper Ordovician - Lower Silurian (O3-S1)",
+      "ru": "Средний ордовик - нижний силур (O2-S1); верхний ордовик - нижний силур (O3-S1)",
+      "kk": "Ортаңғы ордовик - төменгі силур (O2-S1); жоғарғы ордовик - төменгі силур (O3-S1)",
       "before": {
         "ru": "Ордовик - Нижний силур. Верхний ордовик - Нижний силур (O3-S1). Средний ордовик - Нижний силур (O2-S1)",
         "kk": "Ордовик - Төменгі силур. Жоғарғы ордовик - Төменгі силур (O3-S1). Ортаңғы ордовик - Төменгі силур (O2-S1)"
       },
       "raw": [
         "Ordovician - Lower Silurian. Upper Ordovician - Lower Silurian (Os-S,). Middle Ordovician - Lower Silurian (O2-S,)"
-      ]
+      ],
+      "previous": {
+        "en": "Ordovician - Lower Silurian; also starting in Middle Ordovician (O2-S1) or Upper Ordovician (O3-S1)",
+        "ru": "Ордовик - нижний силур; также начиная со среднего ордовика (O2-S1) или верхнего ордовика (O3-S1)",
+        "kk": "Ордовик - төменгі силур; сондай-ақ ортаңғы ордовиктен (O2-S1) немесе жоғарғы ордовиктен (O3-S1) басталады"
+      }
     },
     "Middle Riphean. Middle Riphean (?) (R2?). Middle Riphean, lower part (R2). Middle Riphean, middle part (R2). Middle Riphean, upper part (R2)": {
-      "en": "Middle Riphean, lower to upper parts (R2); partly uncertain (R2?)",
-      "ru": "Средний рифей, от нижней до верхней части (R2); возраст частично под вопросом (R2?)",
-      "kk": "Ортаңғы рифей, төменгі бөлігінен жоғарғы бөлігіне дейін (R2); жасы ішінара күмәнді (R2?)",
+      "en": "Middle Riphean, lower to upper parts (R2, R2?)",
+      "ru": "Средний рифей, от нижней до верхней части (R2, R2?)",
+      "kk": "Ортаңғы рифей, төменгі бөлігінен жоғарғы бөлігіне дейін (R2, R2?)",
       "before": {
         "ru": "Средний рифей. Средний рифей (?) (R2?). Средний рифей, нижняя часть (R2). Средний рифей, средняя часть (R2). Средний рифей, верхняя часть (R2)",
         "kk": "Ортаңғы рифей. Ортаңғы рифей (?) (R2?). Ортаңғы рифей, төменгі бөлігі (R2). Ортаңғы рифей, ортаңғы бөлігі (R2). Ортаңғы рифей, жоғарғы бөлігі (R2)"
       },
       "raw": [
         "Middle Riphean. Middle Riphean (?) (R,?). Middle Riphean, lower part (R2). Middle Riphean, middle part (R2). Middle Riphean, upper part (R2)"
-      ]
+      ],
+      "previous": {
+        "en": "Middle Riphean, lower to upper parts (R2); partly uncertain (R2?)",
+        "ru": "Средний рифей, от нижней до верхней части (R2); возраст частично под вопросом (R2?)",
+        "kk": "Ортаңғы рифей, төменгі бөлігінен жоғарғы бөлігіне дейін (R2); жасы ішінара күмәнді (R2?)"
+      }
     },
     "Silurian (undivided). Silurian (?) (S?)": {
-      "en": "Silurian (undivided), partly uncertain (S?)",
-      "ru": "Силур (нерасчлененные), возраст частично под вопросом (S?)",
-      "kk": "Силур (бөлінбеген), жасы ішінара күмәнді (S?)",
+      "en": "Silurian, undivided (S?)",
+      "ru": "Силур, нерасчлененный (S?)",
+      "kk": "Силур, бөлінбеген (S?)",
       "before": {
         "ru": "Силур (нерасчлененные). Силур (?) (S?)",
         "kk": "Силур (бөлінбеген). Силур (?) (S?)"
+      },
+      "previous": {
+        "en": "Silurian (undivided), partly uncertain (S?)",
+        "ru": "Силур (нерасчлененные), возраст частично под вопросом (S?)",
+        "kk": "Силур (бөлінбеген), жасы ішінара күмәнді (S?)"
       }
     },
     "Archean (undivided). Archean (?) (AR?)": {
-      "en": "Archean (undivided), partly uncertain (AR?)",
-      "ru": "Архей (нерасчлененные), возраст частично под вопросом (AR?)",
-      "kk": "Архей (бөлінбеген), жасы ішінара күмәнді (AR?)",
+      "en": "Archean, undivided (AR?)",
+      "ru": "Архей, нерасчлененный (AR?)",
+      "kk": "Архей, бөлінбеген (AR?)",
       "before": {
         "ru": "Архей (нерасчлененные). Архей (?) (AR?)",
         "kk": "Архей (бөлінбеген). Архей (?) (AR?)"
+      },
+      "previous": {
+        "en": "Archean (undivided), partly uncertain (AR?)",
+        "ru": "Архей (нерасчлененные), возраст частично под вопросом (AR?)",
+        "kk": "Архей (бөлінбеген), жасы ішінара күмәнді (AR?)"
       }
     },
     "Lower Ordovician. Lower Ordovician (?) (O1?)": {
-      "en": "Lower Ordovician, partly uncertain (O1?)",
-      "ru": "Нижний ордовик, возраст частично под вопросом (O1?)",
-      "kk": "Төменгі ордовик, жасы ішінара күмәнді (O1?)",
+      "en": "Lower Ordovician (O1?)",
+      "ru": "Нижний ордовик (O1?)",
+      "kk": "Төменгі ордовик (O1?)",
       "before": {
         "ru": "Нижний ордовик. Нижний ордовик (?) (O1?)",
         "kk": "Төменгі ордовик. Төменгі ордовик (?) (O1?)"
       },
       "raw": [
         "Lower Ordovician. Lower Ordovician (?) (O,?)"
-      ]
+      ],
+      "previous": {
+        "en": "Lower Ordovician, partly uncertain (O1?)",
+        "ru": "Нижний ордовик, возраст частично под вопросом (O1?)",
+        "kk": "Төменгі ордовик, жасы ішінара күмәнді (O1?)"
+      }
     },
     "Middle - Upper Riphean. Middle - Upper Riphean (?) (R2-3?)": {
-      "en": "Middle - Upper Riphean, partly uncertain (R2-3?)",
-      "ru": "Средний - верхний рифей, возраст частично под вопросом (R2-3?)",
-      "kk": "Ортаңғы - жоғарғы рифей, жасы ішінара күмәнді (R2-3?)",
+      "en": "Middle - Upper Riphean (R2-3?)",
+      "ru": "Средний - верхний рифей (R2-3?)",
+      "kk": "Ортаңғы - жоғарғы рифей (R2-3?)",
       "before": {
         "ru": "Средний - верхний рифей. Средний - верхний рифей (?) (R2-3?)",
         "kk": "Ортаңғы - жоғарғы рифей. Ортаңғы - жоғарғы рифей (?) (R2-3?)"
+      },
+      "previous": {
+        "en": "Middle - Upper Riphean, partly uncertain (R2-3?)",
+        "ru": "Средний - верхний рифей, возраст частично под вопросом (R2-3?)",
+        "kk": "Ортаңғы - жоғарғы рифей, жасы ішінара күмәнді (R2-3?)"
       }
     },
     "Vendian - Cambrian. Vendian - Lower Cambrian (V-C). Vendian - Lower Cambrian (?) (V-C1?). Vendian (?) - Lower Cambrian (?) (V?-C1?)": {
-      "en": "Vendian - Cambrian; Vendian - Lower Cambrian (V-C; uncertain V-C1?); Vendian (?) - Lower Cambrian (?) (V?-C1?)",
-      "ru": "Венд - кембрий; венд - нижний кембрий (V-C; под вопросом V-C1?); венд (?) - нижний кембрий (?) (V?-C1?)",
-      "kk": "Венд - кембрий; венд - төменгі кембрий (V-C; күмәнді V-C1?); венд (?) - төменгі кембрий (?) (V?-C1?)",
+      "en": "Vendian - Lower Cambrian (V-C, V-C1?); Vendian (?) - Lower Cambrian (?) (V?-C1?)",
+      "ru": "Венд - нижний кембрий (V-C, V-C1?); венд (?) - нижний кембрий (?) (V?-C1?)",
+      "kk": "Венд - төменгі кембрий (V-C, V-C1?); венд (?) - төменгі кембрий (?) (V?-C1?)",
       "before": {
         "ru": "Венд - Кембрий. Венд - Нижний кембрий (V-C). Венд - Нижний кембрий (?) (V-C1?). Венд (?) - Нижний кембрий (?) (V?-C1?)",
         "kk": "Венд - Кембрий. Венд - Төменгі кембрий (V-C). Венд - Төменгі кембрий (?) (V-C1?). Венд (?) - Төменгі кембрий (?) (V?-C1?)"
       },
       "raw": [
         "Vendian - Cambrian. Vendian - Lower Cambrian (V-C). Vendian - Lower Cambrian (?) (V-C,?). Vendian (?) - Lower Cambrian (?) (V?-C,?)"
-      ]
+      ],
+      "previous": {
+        "en": "Vendian - Cambrian; Vendian - Lower Cambrian (V-C; uncertain V-C1?); Vendian (?) - Lower Cambrian (?) (V?-C1?)",
+        "ru": "Венд - кембрий; венд - нижний кембрий (V-C; под вопросом V-C1?); венд (?) - нижний кембрий (?) (V?-C1?)",
+        "kk": "Венд - кембрий; венд - төменгі кембрий (V-C; күмәнді V-C1?); венд (?) - төменгі кембрий (?) (V?-C1?)"
+      }
     },
     "Upper Silurian. Upper Silurian (?) (S2?). Ludlowian - Pridolian (S2ld-p). Bedel Formation (S2bd)": {
-      "en": "Upper Silurian, partly uncertain (S2?); Ludlowian - Pridolian (S2ld-p); Bedel Formation (S2bd)",
-      "ru": "Верхний силур, возраст частично под вопросом (S2?); Лудловский ярус - Пржидольский ярус (S2ld-p); бедельская свита (S2bd)",
-      "kk": "Жоғарғы силур, жасы ішінара күмәнді (S2?); Лудлов жікқабаты - Пржидол жікқабаты (S2ld-p); Бедел свитасы (S2bd)",
+      "en": "Upper Silurian (S2?); Ludlowian - Pridolian (S2ld-p); Bedel Formation (S2bd)",
+      "ru": "Верхний силур (S2?); Лудловский ярус - Пржидольский ярус (S2ld-p); бедельская свита (S2bd)",
+      "kk": "Жоғарғы силур (S2?); Лудлов жікқабаты - Пржидол жікқабаты (S2ld-p); Бедел свитасы (S2bd)",
       "before": {
         "ru": "Верхний силур. Верхний силур (?) (S2?). Лудловский ярус - Пржидольский ярус (S2ld-p). бедельская свита (S2bd)",
         "kk": "Жоғарғы силур. Жоғарғы силур (?) (S2?). Лудлов жікқабаты - Пржидол жікқабаты (S2ld-p). Бедел свитасы (S2bd)"
       },
       "raw": [
         "Upper Silurian. Upper Silurian (?) (S,?). Ludlowian - Pridolian (Szld-p). Bedel Formation (S,?bd)"
-      ]
+      ],
+      "previous": {
+        "en": "Upper Silurian, partly uncertain (S2?); Ludlowian - Pridolian (S2ld-p); Bedel Formation (S2bd)",
+        "ru": "Верхний силур, возраст частично под вопросом (S2?); Лудловский ярус - Пржидольский ярус (S2ld-p); бедельская свита (S2bd)",
+        "kk": "Жоғарғы силур, жасы ішінара күмәнді (S2?); Лудлов жікқабаты - Пржидол жікқабаты (S2ld-p); Бедел свитасы (S2bd)"
+      }
     },
     "Middle - Upper Jurassic. Middle - Upper Jurassic (J2-3?). Aalenian-Callovian (Ja-k). Bathonian-Callovian (Jbt-k)": {
-      "en": "Middle - Upper Jurassic, partly uncertain (J2-3?); Aalenian - Callovian (Ja-k); Bathonian - Callovian (Jbt-k)",
-      "ru": "Средняя - верхняя юра, возраст частично под вопросом (J2-3?); Аален - келловей (Ja-k); Бат - келловей (Jbt-k)",
-      "kk": "Ортаңғы - жоғарғы юра, жасы ішінара күмәнді (J2-3?); Аален - келловей (Ja-k); Бат - келловей (Jbt-k)",
+      "en": "Middle - Upper Jurassic (J2-3?); Aalenian - Callovian (Ja-k); Bathonian - Callovian (Jbt-k)",
+      "ru": "Средняя - верхняя юра (J2-3?); Аален - келловей (Ja-k); Бат - келловей (Jbt-k)",
+      "kk": "Ортаңғы - жоғарғы юра (J2-3?); Аален - келловей (Ja-k); Бат - келловей (Jbt-k)",
       "before": {
         "ru": "Средняя - верхняя юра. Средняя - верхняя юра (J2-3?). Аален - келловей (Ja-k). Бат - келловей (Jbt-k)",
         "kk": "Ортаңғы - жоғарғы юра. Ортаңғы - жоғарғы юра (J2-3?). Аален - келловей (Ja-k). Бат - келловей (Jbt-k)"
+      },
+      "previous": {
+        "en": "Middle - Upper Jurassic, partly uncertain (J2-3?); Aalenian - Callovian (Ja-k); Bathonian - Callovian (Jbt-k)",
+        "ru": "Средняя - верхняя юра, возраст частично под вопросом (J2-3?); Аален - келловей (Ja-k); Бат - келловей (Jbt-k)",
+        "kk": "Ортаңғы - жоғарғы юра, жасы ішінара күмәнді (J2-3?); Аален - келловей (Ja-k); Бат - келловей (Jbt-k)"
       }
     },
     "Lower Cambrian. Lower Cambrian (?) (C1?)": {
-      "en": "Lower Cambrian, partly uncertain (C1?)",
-      "ru": "Нижний кембрий, возраст частично под вопросом (C1?)",
-      "kk": "Төменгі кембрий, жасы ішінара күмәнді (C1?)",
+      "en": "Lower Cambrian (C1?)",
+      "ru": "Нижний кембрий (C1?)",
+      "kk": "Төменгі кембрий (C1?)",
       "before": {
         "ru": "Нижний кембрий. Нижний кембрий (?) (C1?)",
         "kk": "Төменгі кембрий. Төменгі кембрий (?) (C1?)"
       },
       "raw": [
         "Lower Cambrian. Lower Cambrian (?) (C,?)"
-      ]
+      ],
+      "previous": {
+        "en": "Lower Cambrian, partly uncertain (C1?)",
+        "ru": "Нижний кембрий, возраст частично под вопросом (C1?)",
+        "kk": "Төменгі кембрий, жасы ішінара күмәнді (C1?)"
+      }
     },
     "Lower - Middle Carboniferous. Lower - Middle Carboniferous (?) (C1-2?). Serpukhovian - Bashkirian (C1s-b). Middle Visean - Bashkirian (C1v2-b). Visean - Moscovian (C1v-m). Visean - Bashkirian (C1v-b). Visean - Lower Bashkirian (C1v-b1). Tournaisian - Lower Moscovian (C1t-m1). Tournaisian - Bashkirian (C1t-b)": {
-      "en": "Lower - Middle Carboniferous, partly uncertain (C1-2?); from Tournaisian to Bashkirian (C1t-b) or Lower Moscovian (C1t-m1); from Visean to Lower Bashkirian (C1v-b1), Bashkirian (C1v-b) or Moscovian (C1v-m); Middle Visean - Bashkirian (C1v2-b); Serpukhovian - Bashkirian (C1s-b)",
-      "ru": "Нижний - средний карбон, возраст частично под вопросом (C1-2?); от Турнейского яруса до Башкирского яруса (C1t-b) или нижнего Московского яруса (C1t-m1); от Визейского яруса до нижнего башкира (C1v-b1), Башкирского яруса (C1v-b) или Московского яруса (C1v-m); средний визе - Башкирский ярус (C1v2-b); Серпуховский ярус - Башкирский ярус (C1s-b)",
-      "kk": "Төменгі - ортаңғы карбон, жасы ішінара күмәнді (C1-2?); Турне жікқабатынан Башқұрт жікқабатына (C1t-b) немесе төменгі Мәскеу жікқабатына (C1t-m1) дейін. Визе жікқабатынан төменгі башқұртқа (C1v-b1), Башқұрт жікқабатына (C1v-b) немесе Мәскеу жікқабатына (C1v-m) дейін. Ортаңғы визе - Башқұрт жікқабаты (C1v2-b); Серпухов жікқабаты - Башқұрт жікқабаты (C1s-b)",
+      "en": "Lower - Middle Carboniferous (C1-2?); Tournaisian - Bashkirian (C1t-b); Tournaisian - Lower Moscovian (C1t-m1); Visean - Lower Bashkirian (C1v-b1); Visean - Bashkirian (C1v-b); Visean - Moscovian (C1v-m); Middle Visean - Bashkirian (C1v2-b); Serpukhovian - Bashkirian (C1s-b)",
+      "ru": "Нижний - средний карбон (C1-2?); Турнейский ярус - Башкирский ярус (C1t-b); Турнейский ярус - нижний московский ярус (C1t-m1); Визейский ярус - нижний башкир (C1v-b1); Визейский ярус - Башкирский ярус (C1v-b); Визейский ярус - Московский ярус (C1v-m); средний визе - Башкирский ярус (C1v2-b); Серпуховский ярус - Башкирский ярус (C1s-b)",
+      "kk": "Төменгі - ортаңғы карбон (C1-2?); Турне жікқабаты - Башқұрт жікқабаты (C1t-b); Турне жікқабаты - төменгі мәскеу жікқабаты (C1t-m1); Визе жікқабаты - төменгі башқұрт (C1v-b1); Визе жікқабаты - Башқұрт жікқабаты (C1v-b); Визе жікқабаты - Мәскеу жікқабаты (C1v-m); ортаңғы визе - Башқұрт жікқабаты (C1v2-b); Серпухов жікқабаты - Башқұрт жікқабаты (C1s-b)",
       "before": {
         "ru": "Нижний - средний карбон. Нижний - средний карбон (?) (C1-2?). Серпуховский ярус - Башкирский ярус (C1s-b). Средний визе - Башкирский ярус (C1v2-b). Визейский ярус - Московский ярус (C1v-m). Визейский ярус - Башкирский ярус (C1v-b). Визейский ярус - Нижний башкир (C1v-b1). Турнейский ярус - Нижний московский ярус (C1t-m1). Турнейский ярус - Башкирский ярус (C1t-b)",
         "kk": "Төменгі - ортаңғы карбон. Төменгі - ортаңғы карбон (?) (C1-2?). Серпухов жікқабаты - Башқұрт жікқабаты (C1s-b). Ортаңғы визе - Башқұрт жікқабаты (C1v2-b). Визе жікқабаты - Мәскеу жікқабаты (C1v-m). Визе жікқабаты - Башқұрт жікқабаты (C1v-b). Визе жікқабаты - Төменгі башқұрт (C1v-b1). Турне жікқабаты - Төменгі мәскеу жікқабаты (C1t-m1). Турне жікқабаты - Башқұрт жікқабаты (C1t-b)"
       },
       "raw": [
         "Lower - Middle Carboniferous. Lower - Middle Carboniferous (?) (C1-2?). Serpukhovian - Bashkirian (Cs-b). Middle Visean - Bashkirian (Cv2-b). Visean - Moscovian (Cv-m). Visean - Bashkirian (Cv-b). Visean - Lower Bashkirian (Cv-b,). Tournaisian - Lower Moscovian (Ct-m,). Tournaisian - Bashkirian (Ct-b)"
-      ]
+      ],
+      "previous": {
+        "en": "Lower - Middle Carboniferous, partly uncertain (C1-2?); from Tournaisian to Bashkirian (C1t-b) or Lower Moscovian (C1t-m1); from Visean to Lower Bashkirian (C1v-b1), Bashkirian (C1v-b) or Moscovian (C1v-m); Middle Visean - Bashkirian (C1v2-b); Serpukhovian - Bashkirian (C1s-b)",
+        "ru": "Нижний - средний карбон, возраст частично под вопросом (C1-2?); от Турнейского яруса до Башкирского яруса (C1t-b) или нижнего Московского яруса (C1t-m1); от Визейского яруса до нижнего башкира (C1v-b1), Башкирского яруса (C1v-b) или Московского яруса (C1v-m); средний визе - Башкирский ярус (C1v2-b); Серпуховский ярус - Башкирский ярус (C1s-b)",
+        "kk": "Төменгі - ортаңғы карбон, жасы ішінара күмәнді (C1-2?); Турне жікқабатынан Башқұрт жікқабатына (C1t-b) немесе төменгі Мәскеу жікқабатына (C1t-m1) дейін. Визе жікқабатынан төменгі башқұртқа (C1v-b1), Башқұрт жікқабатына (C1v-b) немесе Мәскеу жікқабатына (C1v-m) дейін. Ортаңғы визе - Башқұрт жікқабаты (C1v2-b); Серпухов жікқабаты - Башқұрт жікқабаты (C1s-b)"
+      }
     },
     "Silurian - Devonian. Silurian - Lower Devonian (S-D1). Silurian - Lower Devonian (?) (S-D1?). Silurian - Middle Devonian (S-D2). Silurian - Middle Devonian (?) (S-D2?). Upper Silurian - Upper Devonian (S2-D3). Upper Silurian - Middle Devonian (S2-D2). Upper Silurian - Eifelian (S2-D2ef). Upper Silurian - Lower Devonian (S2-D1). Pridolian - Lower Devonian (S2p-D1). Pridolian - Lochkovian (S2p-D1l). Upper Silurian - Lochkovian (S2-D1l). Lower Silurian - Upper Devonian (S1-D3). Lower Silurian - Upper Devonian (?) (S1-D3?). Lower Silurian - Middle Devonian (S1-D2). Lower Silurian - Middle Devonian (?) (S1-D2?). Lower Silurian - Lower Devonian (S1-D1)": {
-      "en": "Silurian - Devonian. From Silurian to Lower Devonian (S-D1; uncertain S-D1?) or Middle Devonian (S-D2; uncertain S-D2?); from Lower Silurian to Lower Devonian (S1-D1), Middle Devonian (S1-D2; uncertain S1-D2?) or Upper Devonian (S1-D3; uncertain S1-D3?); from Upper Silurian to Lochkovian (S2-D1l), Lower Devonian (S2-D1), Eifelian (S2-D2ef), Middle Devonian (S2-D2) or Upper Devonian (S2-D3); from Pridolian to Lochkovian (S2p-D1l) or Lower Devonian (S2p-D1)",
-      "ru": "Силур - девон. От силура до нижнего девона (S-D1; под вопросом S-D1?) или среднего девона (S-D2; под вопросом S-D2?); от нижнего силура до нижнего девона (S1-D1), среднего девона (S1-D2; под вопросом S1-D2?) или верхнего девона (S1-D3; под вопросом S1-D3?); от верхнего силура до Лохковского яруса (S2-D1l), нижнего девона (S2-D1), Эйфельского яруса (S2-D2ef), среднего девона (S2-D2) или верхнего девона (S2-D3); от Пржидольского яруса до Лохковского яруса (S2p-D1l) или нижнего девона (S2p-D1)",
-      "kk": "Силур - девон. Силурдан төменгі девонға (S-D1; күмәнді S-D1?) немесе ортаңғы девонға (S-D2; күмәнді S-D2?) дейін. Төменгі силурдан төменгі девонға (S1-D1), ортаңғы девонға (S1-D2; күмәнді S1-D2?) немесе жоғарғы девонға (S1-D3; күмәнді S1-D3?) дейін. Жоғарғы силурдан Лохков жікқабатына (S2-D1l), төменгі девонға (S2-D1), Эйфель жікқабатына (S2-D2ef), ортаңғы девонға (S2-D2) немесе жоғарғы девонға (S2-D3) дейін. Пржидол жікқабатынан Лохков жікқабатына (S2p-D1l) немесе төменгі девонға (S2p-D1) дейін",
+      "en": "Silurian - Lower Devonian (S-D1, S-D1?); Silurian - Middle Devonian (S-D2, S-D2?); Lower Silurian - Lower Devonian (S1-D1); Lower Silurian - Middle Devonian (S1-D2, S1-D2?); Lower Silurian - Upper Devonian (S1-D3, S1-D3?); Upper Silurian - Lochkovian (S2-D1l); Upper Silurian - Lower Devonian (S2-D1); Upper Silurian - Eifelian (S2-D2ef); Upper Silurian - Middle Devonian (S2-D2); Upper Silurian - Upper Devonian (S2-D3); Pridolian - Lochkovian (S2p-D1l); Pridolian - Lower Devonian (S2p-D1)",
+      "ru": "Силур - нижний девон (S-D1, S-D1?); силур - средний девон (S-D2, S-D2?); нижний силур - нижний девон (S1-D1); нижний силур - средний девон (S1-D2, S1-D2?); нижний силур - верхний девон (S1-D3, S1-D3?); верхний силур - Лохковский ярус (S2-D1l); верхний силур - нижний девон (S2-D1); верхний силур - Эйфельский ярус (S2-D2ef); верхний силур - средний девон (S2-D2); верхний силур - верхний девон (S2-D3); Пржидольский ярус - Лохковский ярус (S2p-D1l); Пржидольский ярус - нижний девон (S2p-D1)",
+      "kk": "Силур - төменгі девон (S-D1, S-D1?); силур - ортаңғы девон (S-D2, S-D2?); төменгі силур - төменгі девон (S1-D1); төменгі силур - ортаңғы девон (S1-D2, S1-D2?); төменгі силур - жоғарғы девон (S1-D3, S1-D3?); жоғарғы силур - Лохков жікқабаты (S2-D1l); жоғарғы силур - төменгі девон (S2-D1); жоғарғы силур - Эйфель жікқабаты (S2-D2ef); жоғарғы силур - ортаңғы девон (S2-D2); жоғарғы силур - жоғарғы девон (S2-D3); Пржидол жікқабаты - Лохков жікқабаты (S2p-D1l); Пржидол жікқабаты - төменгі девон (S2p-D1)",
       "before": {
         "ru": "Силур - Девон. Силур - Нижний девон (S-D1). Силур - Нижний девон (?) (S-D1?). Силур - Средний девон (S-D2). Силур - Средний девон (?) (S-D2?). Верхний силур - Верхний девон (S2-D3). Верхний силур - Средний девон (S2-D2). Верхний силур - Эйфельский ярус (S2-D2ef). Верхний силур - Нижний девон (S2-D1). Пржидольский ярус - Нижний девон (S2p-D1). Пржидольский ярус - Лохковский ярус (S2p-D1l). Верхний силур - Лохковский ярус (S2-D1l). Нижний силур - Верхний девон (S1-D3). Нижний силур - Верхний девон (?) (S1-D3?). Нижний силур - Средний девон (S1-D2). Нижний силур - Средний девон (?) (S1-D2?). Нижний силур - Нижний девон (S1-D1)",
         "kk": "Силур - Девон. Силур - Төменгі девон (S-D1). Силур - Төменгі девон (?) (S-D1?). Силур - Ортаңғы девон (S-D2). Силур - Ортаңғы девон (?) (S-D2?). Жоғарғы силур - Жоғарғы девон (S2-D3). Жоғарғы силур - Ортаңғы девон (S2-D2). Жоғарғы силур - Эйфель жікқабаты (S2-D2ef). Жоғарғы силур - Төменгі девон (S2-D1). Пржидол жікқабаты - Төменгі девон (S2p-D1). Пржидол жікқабаты - Лохков жікқабаты (S2p-D1l). Жоғарғы силур - Лохков жікқабаты (S2-D1l). Төменгі силур - Жоғарғы девон (S1-D3). Төменгі силур - Жоғарғы девон (?) (S1-D3?). Төменгі силур - Ортаңғы девон (S1-D2). Төменгі силур - Ортаңғы девон (?) (S1-D2?). Төменгі силур - Төменгі девон (S1-D1)"
       },
       "raw": [
         "Silurian - Devonian. Silurian - Lower Devonian (S-D,). Silurian - Lower Devonian (?) (S-D,?). Silurian - Middle Devonian (S-D2). Silurian - Middle Devonian (?) (S-D2?). Upper Silurian - Upper Devonian (S-D3). Upper Silurian - Middle Devonian (S2-D2). Upper Silurian - Eifelian (S2-D2ef). Upper Silurian - Lower Devonian (S2-D,). Pridolian - Lower Devonian (S2p-D,). Pridolian - Lochkovian (S2p-D,l). Upper Silurian - Lochkovian (S2-D,l). Lower Silurian - Upper Devonian (S,-Ds). Lower Silurian - Upper Devonian (?) (S,-D3?). Lower Silurian - Middle Devonian (S,-D2). Lower Silurian - Middle Devonian (?) (S,-D,?). Lower Silurian - Lower Devonian (S,-D,)"
-      ]
+      ],
+      "previous": {
+        "en": "Silurian - Devonian. From Silurian to Lower Devonian (S-D1; uncertain S-D1?) or Middle Devonian (S-D2; uncertain S-D2?); from Lower Silurian to Lower Devonian (S1-D1), Middle Devonian (S1-D2; uncertain S1-D2?) or Upper Devonian (S1-D3; uncertain S1-D3?); from Upper Silurian to Lochkovian (S2-D1l), Lower Devonian (S2-D1), Eifelian (S2-D2ef), Middle Devonian (S2-D2) or Upper Devonian (S2-D3); from Pridolian to Lochkovian (S2p-D1l) or Lower Devonian (S2p-D1)",
+        "ru": "Силур - девон. От силура до нижнего девона (S-D1; под вопросом S-D1?) или среднего девона (S-D2; под вопросом S-D2?); от нижнего силура до нижнего девона (S1-D1), среднего девона (S1-D2; под вопросом S1-D2?) или верхнего девона (S1-D3; под вопросом S1-D3?); от верхнего силура до Лохковского яруса (S2-D1l), нижнего девона (S2-D1), Эйфельского яруса (S2-D2ef), среднего девона (S2-D2) или верхнего девона (S2-D3); от Пржидольского яруса до Лохковского яруса (S2p-D1l) или нижнего девона (S2p-D1)",
+        "kk": "Силур - девон. Силурдан төменгі девонға (S-D1; күмәнді S-D1?) немесе ортаңғы девонға (S-D2; күмәнді S-D2?) дейін. Төменгі силурдан төменгі девонға (S1-D1), ортаңғы девонға (S1-D2; күмәнді S1-D2?) немесе жоғарғы девонға (S1-D3; күмәнді S1-D3?) дейін. Жоғарғы силурдан Лохков жікқабатына (S2-D1l), төменгі девонға (S2-D1), Эйфель жікқабатына (S2-D2ef), ортаңғы девонға (S2-D2) немесе жоғарғы девонға (S2-D3) дейін. Пржидол жікқабатынан Лохков жікқабатына (S2p-D1l) немесе төменгі девонға (S2p-D1) дейін"
+      }
     },
     "Lower - Middle Cambrian. Lower - Middle Cambrian (?) (C1-2?)": {
-      "en": "Lower - Middle Cambrian, partly uncertain (C1-2?)",
-      "ru": "Нижний - средний кембрий, возраст частично под вопросом (C1-2?)",
-      "kk": "Төменгі - ортаңғы кембрий, жасы ішінара күмәнді (C1-2?)",
+      "en": "Lower - Middle Cambrian (C1-2?)",
+      "ru": "Нижний - средний кембрий (C1-2?)",
+      "kk": "Төменгі - ортаңғы кембрий (C1-2?)",
       "before": {
         "ru": "Нижний - средний кембрий. Нижний - средний кембрий (?) (C1-2?)",
         "kk": "Төменгі - ортаңғы кембрий. Төменгі - ортаңғы кембрий (?) (C1-2?)"
+      },
+      "previous": {
+        "en": "Lower - Middle Cambrian, partly uncertain (C1-2?)",
+        "ru": "Нижний - средний кембрий, возраст частично под вопросом (C1-2?)",
+        "kk": "Төменгі - ортаңғы кембрий, жасы ішінара күмәнді (C1-2?)"
       }
     },
     "Triassic (undivided). Triassic (?) (T?) Lower - Upper Triassic (T1-3)": {
-      "en": "Triassic (undivided), partly uncertain (T?); Lower - Upper Triassic (T1-3)",
-      "ru": "Триас (нерасчлененный), возраст частично под вопросом (T?); нижний - верхний триас (T1-3)",
-      "kk": "Триас (бөлінбеген), жасы ішінара күмәнді (T?); төменгі - жоғарғы триас (T1-3)",
+      "en": "Triassic, undivided (T?); Lower - Upper Triassic (T1-3)",
+      "ru": "Триас, нерасчлененный (T?); нижний - верхний триас (T1-3)",
+      "kk": "Триас, бөлінбеген (T?); төменгі - жоғарғы триас (T1-3)",
       "before": {
         "ru": "Триас (нерасчлененные). Триас (?) (T?) Нижний - верхний триас (T1-3)",
         "kk": "Триас (бөлінбеген). Триас (?) (T?) Төменгі - жоғарғы триас (T1-3)"
+      },
+      "previous": {
+        "en": "Triassic (undivided), partly uncertain (T?); Lower - Upper Triassic (T1-3)",
+        "ru": "Триас (нерасчлененный), возраст частично под вопросом (T?); нижний - верхний триас (T1-3)",
+        "kk": "Триас (бөлінбеген), жасы ішінара күмәнді (T?); төменгі - жоғарғы триас (T1-3)"
       }
     },
     "Lower Carboniferous. Lower Carboniferous (?) (C1?)": {
-      "en": "Lower Carboniferous, partly uncertain (C1?)",
-      "ru": "Нижний карбон, возраст частично под вопросом (C1?)",
-      "kk": "Төменгі карбон, жасы ішінара күмәнді (C1?)",
+      "en": "Lower Carboniferous (C1?)",
+      "ru": "Нижний карбон (C1?)",
+      "kk": "Төменгі карбон (C1?)",
       "before": {
         "ru": "Нижний карбон. Нижний карбон (?) (C1?)",
         "kk": "Төменгі карбон. Төменгі карбон (?) (C1?)"
       },
       "raw": [
         "Lower Carbiniferous. Lower Carbiniferous (?) (C,?)"
-      ]
+      ],
+      "previous": {
+        "en": "Lower Carboniferous, partly uncertain (C1?)",
+        "ru": "Нижний карбон, возраст частично под вопросом (C1?)",
+        "kk": "Төменгі карбон, жасы ішінара күмәнді (C1?)"
+      }
     },
     "Middle Jurassic. Bajocian (J2b). Bajocian (?) (J2b?)": {
-      "en": "Middle Jurassic: Bajocian (J2b; uncertain J2b?)",
-      "ru": "Средняя юра: Байос (J2b; под вопросом J2b?)",
-      "kk": "Ортаңғы юра: Байос (J2b; күмәнді J2b?)",
+      "en": "Middle Jurassic: Bajocian (J2b, J2b?)",
+      "ru": "Средняя юра: Байос (J2b, J2b?)",
+      "kk": "Ортаңғы юра: Байос (J2b, J2b?)",
       "before": {
         "ru": "Средняя юра. Байос (J2b). Байос (?) (J2b?)",
         "kk": "Ортаңғы юра. Байос (J2b). Байос (?) (J2b?)"
       },
       "raw": [
         "Middle Jurassic. Bajocian (J,b). Bajocian (?) (J2b?)"
-      ]
+      ],
+      "previous": {
+        "en": "Middle Jurassic: Bajocian (J2b; uncertain J2b?)",
+        "ru": "Средняя юра: Байос (J2b; под вопросом J2b?)",
+        "kk": "Ортаңғы юра: Байос (J2b; күмәнді J2b?)"
+      }
     },
     "Cambrian (undivided). Cambrian (?) (C?)": {
-      "en": "Cambrian (undivided), partly uncertain (C?)",
-      "ru": "Кембрий (нерасчлененные), возраст частично под вопросом (C?)",
-      "kk": "Кембрий (бөлінбеген), жасы ішінара күмәнді (C?)",
+      "en": "Cambrian, undivided (C?)",
+      "ru": "Кембрий, нерасчлененный (C?)",
+      "kk": "Кембрий, бөлінбеген (C?)",
       "before": {
         "ru": "Кембрий (нерасчлененные). Кембрий (?) (C?)",
         "kk": "Кембрий (бөлінбеген). Кембрий (?) (C?)"
+      },
+      "previous": {
+        "en": "Cambrian (undivided), partly uncertain (C?)",
+        "ru": "Кембрий (нерасчлененные), возраст частично под вопросом (C?)",
+        "kk": "Кембрий (бөлінбеген), жасы ішінара күмәнді (C?)"
       }
     },
     "Riphean (?) (lower part undivided) / Upper Riphean (upper part)": {
@@ -1370,115 +1585,165 @@
       }
     },
     "Middle Cambrian. Middle Cambrian (?) (C2?)": {
-      "en": "Middle Cambrian, partly uncertain (C2?)",
-      "ru": "Средний кембрий, возраст частично под вопросом (C2?)",
-      "kk": "Ортаңғы кембрий, жасы ішінара күмәнді (C2?)",
+      "en": "Middle Cambrian (C2?)",
+      "ru": "Средний кембрий (C2?)",
+      "kk": "Ортаңғы кембрий (C2?)",
       "before": {
         "ru": "Средний кембрий. Средний кембрий (?) (C2?)",
         "kk": "Ортаңғы кембрий. Ортаңғы кембрий (?) (C2?)"
       },
       "raw": [
         "Middle Cambrian. Middle Cambrian (?) (C 2?)"
-      ]
+      ],
+      "previous": {
+        "en": "Middle Cambrian, partly uncertain (C2?)",
+        "ru": "Средний кембрий, возраст частично под вопросом (C2?)",
+        "kk": "Ортаңғы кембрий, жасы ішінара күмәнді (C2?)"
+      }
     },
     "Llanvirnian. Llanvirnian (?) (O2l?)": {
-      "en": "Llanvirnian, partly uncertain (O2l?)",
-      "ru": "Лланвирнский ярус, возраст частично под вопросом (O2l?)",
-      "kk": "Лланвирн жікқабаты, жасы ішінара күмәнді (O2l?)",
+      "en": "Llanvirnian (O2l?)",
+      "ru": "Лланвирнский ярус (O2l?)",
+      "kk": "Лланвирн жікқабаты (O2l?)",
       "before": {
         "ru": "Лланвирнский ярус. Лланвирнский ярус (?) (O2l?)",
         "kk": "Лланвирн жікқабаты. Лланвирн жікқабаты (?) (O2l?)"
       },
       "raw": [
         "Llanvirnian. Llanvirnian (?) (Ol?)"
-      ]
+      ],
+      "previous": {
+        "en": "Llanvirnian, partly uncertain (O2l?)",
+        "ru": "Лланвирнский ярус, возраст частично под вопросом (O2l?)",
+        "kk": "Лланвирн жікқабаты, жасы ішінара күмәнді (O2l?)"
+      }
     },
     "Llandoverian. Upper Llandoverian (S1l3)": {
-      "en": "Llandoverian, including upper part (S1l3)",
-      "ru": "Лландоверийский ярус, включая верхнюю часть (S1l3)",
-      "kk": "Лландовери жікқабаты, жоғарғы бөлігін қоса (S1l3)",
+      "en": "Upper Llandoverian (S1l3)",
+      "ru": "Верхний лландовери (S1l3)",
+      "kk": "Жоғарғы лландовери (S1l3)",
       "before": {
         "ru": "Лландоверийский ярус. Верхний лландовери (S1l3)",
         "kk": "Лландовери жікқабаты. Жоғарғы лландовери (S1l3)"
       },
       "raw": [
         "Llandoverian. Upper Llandoverian (S;l3)"
-      ]
+      ],
+      "previous": {
+        "en": "Llandoverian, including upper part (S1l3)",
+        "ru": "Лландоверийский ярус, включая верхнюю часть (S1l3)",
+        "kk": "Лландовери жікқабаты, жоғарғы бөлігін қоса (S1l3)"
+      }
     },
     "Upper Permian (lower part). Upper Permian (lower part) (?) (P2?)": {
-      "en": "Upper Permian (lower part), partly uncertain (P2?)",
-      "ru": "Верхняя пермь (нижняя часть), возраст частично под вопросом (P2?)",
-      "kk": "Жоғарғы пермь (төменгі бөлігі), жасы ішінара күмәнді (P2?)",
+      "en": "Upper Permian, lower part (P2?)",
+      "ru": "Верхняя пермь, нижняя часть (P2?)",
+      "kk": "Жоғарғы пермь, төменгі бөлігі (P2?)",
       "before": {
         "ru": "Верхняя пермь (нижняя часть). Верхняя пермь (нижняя часть) (?) (P2?)",
         "kk": "Жоғарғы пермь (төменгі бөлігі). Жоғарғы пермь (төменгі бөлігі) (?) (P2?)"
+      },
+      "previous": {
+        "en": "Upper Permian (lower part), partly uncertain (P2?)",
+        "ru": "Верхняя пермь (нижняя часть), возраст частично под вопросом (P2?)",
+        "kk": "Жоғарғы пермь (төменгі бөлігі), жасы ішінара күмәнді (P2?)"
       }
     },
     "Upper Triassic - Upper Jurassic. Upper Triassic - Middle Jurassic (T3-J2). Upper Triassic - Lower Jurassic (T3-J)": {
-      "en": "From Upper Triassic to Lower Jurassic (T3-J), Middle Jurassic (T3-J2) or Upper Jurassic",
-      "ru": "От верхнего триаса до нижней юры (T3-J), средней юры (T3-J2) или верхней юры",
-      "kk": "Жоғарғы триастан төменгі юраға (T3-J), ортаңғы юраға (T3-J2) немесе жоғарғы юраға дейін",
+      "en": "Upper Triassic - Upper Jurassic: Upper Triassic - Lower Jurassic (T3-J); Upper Triassic - Middle Jurassic (T3-J2)",
+      "ru": "Верхний триас - верхняя юра: Верхний триас - нижняя юра (T3-J); верхний триас - средняя юра (T3-J2)",
+      "kk": "Жоғарғы триас - жоғарғы юра: Жоғарғы триас - төменгі юра (T3-J); жоғарғы триас - ортаңғы юра (T3-J2)",
       "before": {
         "ru": "Верхний триас - Верхняя юра. Верхний триас - Средняя юра (T3-J2). Верхний триас - Нижняя юра (T3-J)",
         "kk": "Жоғарғы триас - Жоғарғы юра. Жоғарғы триас - Ортаңғы юра (T3-J2). Жоғарғы триас - Төменгі юра (T3-J)"
+      },
+      "previous": {
+        "en": "From Upper Triassic to Lower Jurassic (T3-J), Middle Jurassic (T3-J2) or Upper Jurassic",
+        "ru": "От верхнего триаса до нижней юры (T3-J), средней юры (T3-J2) или верхней юры",
+        "kk": "Жоғарғы триастан төменгі юраға (T3-J), ортаңғы юраға (T3-J2) немесе жоғарғы юраға дейін"
       }
     },
     "Paleogene (undivided). Paleogene (?) (P?)": {
-      "en": "Paleogene (undivided), partly uncertain (P?)",
-      "ru": "Палеоген (нерасчлененные), возраст частично под вопросом (P?)",
-      "kk": "Палеоген (бөлінбеген), жасы ішінара күмәнді (P?)",
+      "en": "Paleogene, undivided (P?)",
+      "ru": "Палеоген, нерасчлененный (P?)",
+      "kk": "Палеоген, бөлінбеген (P?)",
       "before": {
         "ru": "Палеоген (нерасчлененные). Палеоген (?) (P?)",
         "kk": "Палеоген (бөлінбеген). Палеоген (?) (P?)"
+      },
+      "previous": {
+        "en": "Paleogene (undivided), partly uncertain (P?)",
+        "ru": "Палеоген (нерасчлененные), возраст частично под вопросом (P?)",
+        "kk": "Палеоген (бөлінбеген), жасы ішінара күмәнді (P?)"
       }
     },
     "Upper Permian - Lower Triassic. Lower Permian - Upper Triassic (P1-T3). Lower Permian - Middle Triassic (P1-T2)": {
-      "en": "Upper Permian - Lower Triassic; from Lower Permian to Middle Triassic (P1-T2) or Upper Triassic (P1-T3)",
-      "ru": "Верхняя пермь - нижний триас; от нижней перми до среднего триаса (P1-T2) или верхнего триаса (P1-T3)",
-      "kk": "Жоғарғы пермь - төменгі триас; төменгі пермьнен ортаңғы триасқа (P1-T2) немесе жоғарғы триасқа (P1-T3) дейін",
+      "en": "Upper Permian - Lower Triassic: Lower Permian - Middle Triassic (P1-T2); Lower Permian - Upper Triassic (P1-T3)",
+      "ru": "Верхняя пермь - нижний триас: Нижняя пермь - средний триас (P1-T2); нижняя пермь - верхний триас (P1-T3)",
+      "kk": "Жоғарғы пермь - төменгі триас: Төменгі пермь - ортаңғы триас (P1-T2); төменгі пермь - жоғарғы триас (P1-T3)",
       "before": {
         "ru": "Верхняя пермь - Нижний триас. Нижняя пермь - Верхний триас (P1-T3). Нижняя пермь - Средний триас (P1-T2)",
         "kk": "Жоғарғы пермь - Төменгі триас. Төменгі пермь - Жоғарғы триас (P1-T3). Төменгі пермь - Ортаңғы триас (P1-T2)"
       },
       "raw": [
         "Upper Permian - Lower Triassic. Lower Permian - Upper Triassic (P,-T3). Lower Permian - Middle Triassic (P,-T2)"
-      ]
+      ],
+      "previous": {
+        "en": "Upper Permian - Lower Triassic; from Lower Permian to Middle Triassic (P1-T2) or Upper Triassic (P1-T3)",
+        "ru": "Верхняя пермь - нижний триас; от нижней перми до среднего триаса (P1-T2) или верхнего триаса (P1-T3)",
+        "kk": "Жоғарғы пермь - төменгі триас; төменгі пермьнен ортаңғы триасқа (P1-T2) немесе жоғарғы триасқа (P1-T3) дейін"
+      }
     },
     "Bashkirian. Bashkirian (?) (C2b?)": {
-      "en": "Bashkirian, partly uncertain (C2b?)",
-      "ru": "Башкирский ярус, возраст частично под вопросом (C2b?)",
-      "kk": "Башқұрт жікқабаты, жасы ішінара күмәнді (C2b?)",
+      "en": "Bashkirian (C2b?)",
+      "ru": "Башкирский ярус (C2b?)",
+      "kk": "Башқұрт жікқабаты (C2b?)",
       "before": {
         "ru": "Башкирский ярус. Башкирский ярус (?) (C2b?)",
         "kk": "Башқұрт жікқабаты. Башқұрт жікқабаты (?) (C2b?)"
       },
       "raw": [
         "Bashkirian. Bashkirian (?) (C,b?)"
-      ]
+      ],
+      "previous": {
+        "en": "Bashkirian, partly uncertain (C2b?)",
+        "ru": "Башкирский ярус, возраст частично под вопросом (C2b?)",
+        "kk": "Башқұрт жікқабаты, жасы ішінара күмәнді (C2b?)"
+      }
     },
     "Moscovian. Lower Moscovian (C2m1). Lower Moscovian (?) (C2m1?)": {
-      "en": "Moscovian, including Lower Moscovian (C2m1; uncertain C2m1?)",
-      "ru": "Московский ярус, включая нижнюю часть (C2m1; под вопросом C2m1?)",
-      "kk": "Мәскеу жікқабаты, төменгі бөлігін қоса (C2m1; күмәнді C2m1?)",
+      "en": "Lower Moscovian (C2m1, C2m1?)",
+      "ru": "Нижний московский ярус (C2m1, C2m1?)",
+      "kk": "Төменгі мәскеу жікқабаты (C2m1, C2m1?)",
       "before": {
         "ru": "Московский ярус. Нижний московский ярус (C2m1). Нижний московский ярус (?) (C2m1?)",
         "kk": "Мәскеу жікқабаты. Төменгі мәскеу жікқабаты (C2m1). Төменгі мәскеу жікқабаты (?) (C2m1?)"
       },
       "raw": [
         "Moscovian. Lower Moscovian (C2-m,) Lower Moscovian (?) (C2-m,?)"
-      ]
+      ],
+      "previous": {
+        "en": "Moscovian, including Lower Moscovian (C2m1; uncertain C2m1?)",
+        "ru": "Московский ярус, включая нижнюю часть (C2m1; под вопросом C2m1?)",
+        "kk": "Мәскеу жікқабаты, төменгі бөлігін қоса (C2m1; күмәнді C2m1?)"
+      }
     },
     "Lower - Middle Jurassic. Toarcian - Bajocian (Jt-b). Hettangian-Aalenian (Jg-a). Hettangian-Aalenian (?) (Jg-a?)": {
-      "en": "Lower - Middle Jurassic: Toarcian - Bajocian (Jt-b); Hettangian - Aalenian (Jg-a; uncertain Jg-a?)",
-      "ru": "Нижняя - средняя юра: Тоар - Байос (Jt-b); Геттанг - аален (Jg-a; под вопросом Jg-a?)",
-      "kk": "Төменгі - ортаңғы юра: Тоар - Байос (Jt-b); Геттанг - аален (Jg-a; күмәнді Jg-a?)",
+      "en": "Lower - Middle Jurassic: Toarcian - Bajocian (Jt-b); Hettangian - Aalenian (Jg-a, Jg-a?)",
+      "ru": "Нижняя - средняя юра: Тоар - Байос (Jt-b); Геттанг - аален (Jg-a, Jg-a?)",
+      "kk": "Төменгі - ортаңғы юра: Тоар - Байос (Jt-b); Геттанг - аален (Jg-a, Jg-a?)",
       "before": {
         "ru": "Нижняя - средняя юра. Тоар - Байос (Jt-b). Геттанг - аален (Jg-a). Геттанг - аален (?) (Jg-a?)",
         "kk": "Төменгі - ортаңғы юра. Тоар - Байос (Jt-b). Геттанг - аален (Jg-a). Геттанг - аален (?) (Jg-a?)"
       },
       "raw": [
         "Lower - Middle Jurassic. Toarcian- Bajocian (Jt-b). Hettangian-Aalenian (Jg-a). Hettangian-Aalenian (?) (Jg-a?)"
-      ]
+      ],
+      "previous": {
+        "en": "Lower - Middle Jurassic: Toarcian - Bajocian (Jt-b); Hettangian - Aalenian (Jg-a; uncertain Jg-a?)",
+        "ru": "Нижняя - средняя юра: Тоар - Байос (Jt-b); Геттанг - аален (Jg-a; под вопросом Jg-a?)",
+        "kk": "Төменгі - ортаңғы юра: Тоар - Байос (Jt-b); Геттанг - аален (Jg-a; күмәнді Jg-a?)"
+      }
     }
   };
   // GEO1967_DISPLAY_END
@@ -1508,8 +1773,11 @@
       var e = GEO1967_DISPLAY[key];
       var old = lang === 'en' ? key : e.before[lang];
       var next = e[lang];
-      var hit = label === old || label === next ||
-        (unit.length === 120 && (old.indexOf(label) === 0 || next.indexOf(label) === 0));
+      var versions = [old, next];
+      if (e.previous && e.previous[lang]) versions.push(e.previous[lang]);
+      var hit = versions.some(function (v) {
+        return label === v || (unit.length === 120 && v.indexOf(label) === 0);
+      });
       if (hit && matches.indexOf(next) < 0) matches.push(next);
     });
     return matches.length === 1 ? (title + ' \u00B7 ' + matches[0]).slice(0, 120) : unit;
