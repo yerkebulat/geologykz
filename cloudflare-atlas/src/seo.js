@@ -1435,7 +1435,8 @@ export async function seoRoute(request, env, ctx, path) {
     const m = cat.byId[id];
     if (!m) return new Response(request.method === "HEAD" ? null : notFoundPage(lang), { status: 404, headers: htmlHeaders({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }) });
     const S = await loadStrings(env, url.origin);
-    return cachedHtml(request, ctx, `${lang}/maps/${id}`, async () => layerPage(m, lang, S));
+    const cacheKey = id === "mineral-kz-lithology" ? `${lang}/maps/${id}/labels-cf63` : `${lang}/maps/${id}`;
+    return cachedHtml(request, ctx, cacheKey, async () => layerPage(m, lang, S));
   }
 
   const sm = /^\/sheets\/([^/]+)$/.exec(rest);
