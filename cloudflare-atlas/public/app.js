@@ -1012,8 +1012,20 @@
   }
   function infoGroupHtml(g) {
     let h = '<div class="pp pp-group"><div class="pp-theme">' + esc(g.title) + '</div>';
-    g.items.slice(0, 3).forEach(f => { h += infoRow(f); });
-    const rest = g.items.slice(3);
+    let items = g.items;
+    if (g.key === 'ov:mineral-kz-lithology') {
+      const seen = new Set();
+      items = items.filter(f => {
+        const p = f.properties || {};
+        if (!p.l) return true;
+        const key = JSON.stringify([pickLeg({ l: p.l }), p.n ? (pickName(p, 'n') || p.n) : '']);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    }
+    items.slice(0, 3).forEach(f => { h += infoRow(f); });
+    const rest = items.slice(3);
     if (rest.length) {
       h += '<div class="pp-more-rows" hidden>' + rest.map(infoRow).join('') + '</div>';
       h += '<button type="button" class="pp-more" data-count="' + rest.length + '">' + esc(t('info.more', { n: rest.length })) + '</button>';
@@ -2085,7 +2097,7 @@
       if (!m.overlay) h += `<div class="lg-theme">${esc((m.themes && m.themes[t]) || '')}</div>`;
       const seen = new Set();
       items.forEach(e => {
-        const key = e.c + '|' + e.l; if (seen.has(key)) return; seen.add(key);
+        const key = e.c + '|' + (m.id === 'mineral-kz-lithology' ? pickLeg(e) : e.l); if (seen.has(key)) return; seen.add(key);
         h += `<div class="lg-row"><span class="sw ${e.g === 'fill' ? '' : e.g}" style="background:${esc(e.c)}"></span><span>${esc(pickLeg(e) || (m.themes && m.themes[t]) || '')}</span></div>`;
       });
     });
@@ -4245,11 +4257,14 @@
     }
     function status(text) { if (statusEl) statusEl.textContent = text; }
     function fmtTime(t) { try { return new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+    function gpsUnit(p) {
+      return p.unit && I18N.savedGeoUnit ? I18N.savedGeoUnit(p.unit) : (p.unit || '');
+    }
     function renderList() {
       if (!listEl) return;
       listEl.innerHTML = points.slice().reverse().map(p =>
         '<div class="gps-row"><span class="gps-row-t">' + esc(fmtTime(p.t)) + '</span>' +
-        '<span class="gps-row-n">' + esc(p.note || p.unit || '') + '</span>' +
+        '<span class="gps-row-n">' + esc(p.note || gpsUnit(p) || '') + '</span>' +
         '<button type="button" class="gps-del" data-del="' + esc(p.id) + '" aria-label="' + esc(t('gps.delete')) + '">\u00D7</button></div>').join('');
     }
     function unitAt(lng, lat) {
@@ -4321,14 +4336,14 @@
           type: 'FeatureCollection',
           features: points.map(p => ({
             type: 'Feature',
-            properties: { time: new Date(p.t).toISOString(), accuracy: p.acc, note: p.note || '', unit: p.unit || '' },
+            properties: { time: new Date(p.t).toISOString(), accuracy: p.acc, note: p.note || '', unit: gpsUnit(p) },
             geometry: { type: 'Point', coordinates: [p.lng, p.lat] }
           }))
         };
         download(new Blob([JSON.stringify(fc, null, 2)], { type: 'application/geo+json' }), base + '.geojson');
       } else {
         const rows = [['lat', 'lon', 'accuracy_m', 'time', 'note', 'unit']].concat(points.map(p => [
-          p.lat, p.lng, p.acc, new Date(p.t).toISOString(), p.note || '', p.unit || ''
+          p.lat, p.lng, p.acc, new Date(p.t).toISOString(), p.note || '', gpsUnit(p)
         ]));
         const csv = rows.map(r => r.map(csvCell).join(',')).join('\r\n');
         download(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }), base + '.csv');

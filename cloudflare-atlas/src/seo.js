@@ -8,7 +8,7 @@ import { GEOLOGY_PATH, geologyBody, geologyCopy } from "./geology.js";
 export const SITE = "https://kzgeology.com";
 const LANGS = ["en", "ru", "kk"];
 const OG_IMAGE = SITE + "/og.png";
-const SEO_V = "36"; // bump to drop cached pages after a template change
+const SEO_V = "37"; // bump to drop cached pages after a template change
 const SPA_PATHS = ["/", "/about", "/about/made", "/about/geology", "/about/maps", "/sources", "/contribute", "/open-source", "/authors"];
 const SITEMAP_SPA_PATHS = SPA_PATHS.filter((p) => p !== "/about/geology" && p !== "/about/maps");
 const LOCALE = { en: "en_US", ru: "ru_RU", kk: "kk_KZ" };
@@ -354,6 +354,7 @@ const SHEET_COUNT_200K = 502;
 /* ---------- i18n table (parsed from the same i18n.js the browser loads) ---------- */
 
 let STR_MEMO = null;
+let GEO_DISPLAY = {};
 
 async function loadStrings(env, origin) {
   if (STR_MEMO) return STR_MEMO;
@@ -361,6 +362,10 @@ async function loadStrings(env, origin) {
   try {
     const res = await env.ASSETS.fetch(new Request(origin + "/i18n.js"));
     const src = await res.text();
+    const display = /\/\/ GEO1967_DISPLAY_START\s*var GEO1967_DISPLAY = ([\s\S]*?);\s*\/\/ GEO1967_DISPLAY_END/.exec(src);
+    if (display) {
+      try { GEO_DISPLAY = JSON.parse(display[1]); } catch (e) {}
+    }
     const re = /^\s*"([^"]+)":\s*\{\s*en:\s*("(?:[^"\\]|\\.)*"),\s*kk:\s*("(?:[^"\\]|\\.)*"),\s*ru:\s*("(?:[^"\\]|\\.)*")\s*\}/gm;
     let m;
     while ((m = re.exec(src))) {
@@ -1067,6 +1072,16 @@ const SED_BASINS = {
   },
 };
 
+function seoLegendLabel(m, x, lang) {
+  const label = lang === "ru" && x.l_ru ? x.l_ru : lang === "kk" && x.l_kk ? x.l_kk : x.l;
+  if (m.id !== "mineral-kz-lithology" || (lang !== "en" && x["l_" + lang])) return label;
+  let key = x.l;
+  if (!GEO_DISPLAY[key]) {
+    key = Object.keys(GEO_DISPLAY).find(k => (GEO_DISPLAY[k].raw || []).includes(x.l)) || x.l;
+  }
+  return (GEO_DISPLAY[key] && GEO_DISPLAY[key][lang]) || label;
+}
+
 function layerPage(m, lang, S) {
   const rest = "/maps/" + String(m.id).toLowerCase();
   const gname = pick(m._group, "name", lang);
@@ -1105,7 +1120,7 @@ function layerPage(m, lang, S) {
   if (shown.length) {
     body += `<h2>${esc(tr("legend", lang))}</h2><ul class="sp-legend">`;
     for (const x of shown) {
-      const label = lang === "ru" && x.l_ru ? x.l_ru : lang === "kk" && x.l_kk ? x.l_kk : x.l;
+      const label = seoLegendLabel(m, x, lang);
       const c = /^#[0-9a-fA-F]{3,8}$/.test(x.c || "") ? x.c : "#999";
       body += `<li><span class="sp-sw" style="background:${c}"></span><span>${esc(label)}</span></li>`;
     }
