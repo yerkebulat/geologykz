@@ -1,4 +1,4 @@
-/* Digitized geology 1:200k (beta): view-only vector layer, atlas only.
+/* Digitized geology 1:200k (beta) & Digitized faults 1:200k (beta): view-only vector layers, atlas only.
    Reads /tiles/digitized/manifest.json (signed-in atlas) and loads the versioned
    PMTiles it points at, so refreshed data shows up without a code deploy. */
 (function () {
@@ -9,16 +9,19 @@
   var SRC = 'digitized200k';
   var FILL = 'atlas-ov-digitized200k';
   var CONTACT = 'atlas-ov-digitized200k-contact';
-  var FAULT = 'atlas-ov-digitized200k-fault';
+  var SEAM = 'atlas-ov-digitized200k-seam';
+  var FAULT = 'atlas-ov-digitized-faults-200k';
   var MANIFEST = '/tiles/digitized/manifest.json';
   var REFRESH_MS = 5 * 60 * 1000;
 
   var on = false;
+  var faultsOn = false;
   var manifest = null;
   var loadedUrl = null;
   var popup = null;
   var lastCheck = 0;
   var btn = null;
+  var faultBtn = null;
 
   function lang() { return (window.atlasI18n && window.atlasI18n.lang) ? window.atlasI18n.lang() : 'en'; }
   function t(k) { return (window.atlasI18n && window.atlasI18n.t) ? window.atlasI18n.t(k) : k; }
@@ -70,6 +73,7 @@
   function map() { return window.atlasMap; }
 
   var opts = null;
+  var faultOpts = null;
   var bounds = null;
   var pending = null;
   var legendRows = [];
@@ -79,9 +83,11 @@
   var TEXT = {
     intrusive: { en: 'Intrusive rocks', ru: 'Интрузивные породы', kk: 'Интрузивті жыныстар' },
     contacts: { en: 'Geological contacts', ru: 'Геологические контакты', kk: 'Геологиялық шекаралар' },
-    faults: { en: 'Faults', ru: 'Разломы', kk: 'Жарылымдар' }
+    seam: { en: 'Sheet seam difference', ru: 'Расхождение на стыке листов', kk: 'Парақ түйісуіндегі айырмашылық' },
+    faults: { en: 'Faults (1:200k)', ru: 'Разломы (1:200 000)', kk: 'Жарылымдар (1:200 000)' }
   };
   function entry(c, names, g) { return { t: 0, c: c, l: names.en, l_ru: names.ru, l_kk: names.kk, g: g }; }
+  var faultLegendRows = [entry('#d7191c', TEXT.faults, 'line')];
 
   function periodOf(age) {
     var a = String(age || '').trim();
@@ -125,7 +131,7 @@
       rows.push(entry(c, namesOf(k === 'unknown' ? null : k), 'fill'));
     });
     rows.push(entry('#75695e', TEXT.contacts, 'line'));
-    rows.push(entry('#d7191c', TEXT.faults, 'line'));
+    rows.push(entry('#8c6a5a', TEXT.seam, 'line'));
     var sig = JSON.stringify(rows);
     if (sig === legendSig) return;
     legendSig = sig;
@@ -154,59 +160,131 @@
       if (v.getUint8(7) !== 3) throw new Error('version');
       bounds = [v.getInt32(102, true) / 1e7, v.getInt32(106, true) / 1e7, v.getInt32(110, true) / 1e7, v.getInt32(114, true) / 1e7];
       if (on && opts) opts('bounds');
+      if (faultsOn && faultOpts) faultOpts('bounds');
       return bounds;
     }).catch(function () { boundsUrl = null; return bounds; });
   }
 
-  function removeLayers() {
+  function removeGeoLayers() {
     var m = map();
     if (!m) return;
     try {
-      [FAULT, CONTACT, FILL].forEach(function (id) { if (m.getLayer(id)) m.removeLayer(id); });
-      if (m.getSource(SRC)) m.removeSource(SRC);
+      [SEAM, CONTACT, FILL].forEach(function (id) { if (m.getLayer(id)) m.removeLayer(id); });
     } catch (e) {}
-    loadedUrl = null;
+    cleanupSourceIfUnused();
   }
 
-  function addLayers(url) {
+  function removeFaultLayer() {
     var m = map();
-    if (!m || !on) return;
+    if (!m) return;
+    try {
+      if (m.getLayer(FAULT)) m.removeLayer(FAULT);
+    } catch (e) {}
+    cleanupSourceIfUnused();
+  }
+
+  function cleanupSourceIfUnused() {
+    var m = map();
+    if (!m) return;
+    if (!on && !faultsOn) {
+      try {
+        [FAULT, SEAM, CONTACT, FILL].forEach(function (id) { if (m.getLayer(id)) m.removeLayer(id); });
+        if (m.getSource(SRC)) m.removeSource(SRC);
+      } catch (e) {}
+      loadedUrl = null;
+    }
+  }
+
+  function ensureSource(url) {
+    var m = map();
+    if (!m || !url) return false;
     ensureProtocol();
-    removeLayers();
-    var hidden = window.atlasLayerVisible ? !window.atlasLayerVisible('ov:digitized200k') : false;
-    var vis = hidden ? 'none' : 'visible';
-    m.addSource(SRC, { type: 'vector', url: 'pmtiles://' + location.origin + url });
-    m.addLayer({
-      id: FILL, type: 'fill', source: SRC, 'source-layer': 'units',
-      metadata: { 'atlas:band': 'raster' },
-      layout: { visibility: vis },
-      paint: { 'fill-color': ['coalesce', ['get', 'color'], '#d9d9d9'], 'fill-opacity': 0.85 }
-    });
-    m.addLayer({
-      id: CONTACT, type: 'line', source: SRC, 'source-layer': 'units',
-      metadata: { 'atlas:band': 'line' },
-      layout: { visibility: vis, 'line-join': 'round' },
-      paint: { 'line-color': 'rgba(60,50,40,0.55)', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.3, 10, 0.6, 13, 0.9] }
-    });
-    m.addLayer({
-      id: FAULT, type: 'line', source: SRC, 'source-layer': 'faults',
-      metadata: { 'atlas:band': 'line' },
-      layout: { visibility: vis, 'line-join': 'round', 'line-cap': 'round' },
-      paint: {
-        'line-color': '#d7191c',
-        'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.7, 10, 1.3, 13, 2]
+    if (loadedUrl && loadedUrl !== url) {
+      try {
+        [FAULT, SEAM, CONTACT, FILL].forEach(function (id) { if (m.getLayer(id)) m.removeLayer(id); });
+        if (m.getSource(SRC)) m.removeSource(SRC);
+      } catch (e) {}
+      loadedUrl = null;
+    }
+    if (!m.getSource(SRC)) {
+      m.addSource(SRC, { type: 'vector', url: 'pmtiles://' + location.origin + url });
+      loadedUrl = url;
+    }
+    return true;
+  }
+
+  function syncLayers(url) {
+    var m = map();
+    if (!m || !url) return;
+    if (!on && !faultsOn) { cleanupSourceIfUnused(); return; }
+    ensureSource(url);
+    if (on) {
+      var hidden = window.atlasLayerVisible ? !window.atlasLayerVisible('ov:digitized200k') : false;
+      var vis = hidden ? 'none' : 'visible';
+      if (!m.getLayer(FILL)) {
+        m.addLayer({
+          id: FILL, type: 'fill', source: SRC, 'source-layer': 'units',
+          metadata: { 'atlas:band': 'raster' },
+          layout: { visibility: vis },
+          paint: { 'fill-color': ['coalesce', ['get', 'color'], '#d9d9d9'], 'fill-opacity': 0.85 }
+        });
       }
-    });
-    loadedUrl = url;
-    if (window.atlasSyncDigitized200k) window.atlasSyncDigitized200k();
+      if (!m.getLayer(CONTACT)) {
+        m.addLayer({
+          id: CONTACT, type: 'line', source: SRC, 'source-layer': 'contacts',
+          metadata: { 'atlas:band': 'line' },
+          layout: { visibility: vis, 'line-join': 'round' },
+          paint: { 'line-color': 'rgba(60,50,40,0.55)', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.3, 10, 0.6, 13, 0.9] }
+        });
+      }
+      if (!m.getLayer(SEAM)) {
+        m.addLayer({
+          id: SEAM, type: 'line', source: SRC, 'source-layer': 'seam_mismatches',
+          metadata: { 'atlas:band': 'line' },
+          layout: { visibility: vis, 'line-join': 'round', 'line-cap': 'butt' },
+          paint: {
+            'line-color': 'rgba(95,68,54,0.75)',
+            'line-dasharray': [4, 3],
+            'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.6, 10, 1.0, 13, 1.4]
+          }
+        });
+      }
+      if (window.atlasSyncDigitized200k) window.atlasSyncDigitized200k();
+    } else {
+      removeGeoLayers();
+    }
+    if (faultsOn) {
+      var fHidden = window.atlasLayerVisible ? !window.atlasLayerVisible('ov:digitized-faults-200k') : false;
+      var fVis = fHidden ? 'none' : 'visible';
+      if (!m.getLayer(FAULT)) {
+        m.addLayer({
+          id: FAULT, type: 'line', source: SRC, 'source-layer': 'faults',
+          metadata: { 'atlas:band': 'line' },
+          layout: { visibility: fVis, 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-color': '#d7191c',
+            'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.8, 10, 1.4, 13, 2.2]
+          }
+        });
+      }
+      if (window.atlasSyncDigitized200kFaults) window.atlasSyncDigitized200kFaults();
+    } else {
+      removeFaultLayer();
+    }
     loadBounds(url);
   }
 
-  function syncButton() {
-    if (!btn) return;
-    btn.classList.toggle('on', on);
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    btn.hidden = !manifest && !on;
+  function syncButtons() {
+    if (btn) {
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.hidden = !manifest && !on;
+    }
+    if (faultBtn) {
+      faultBtn.classList.toggle('on', faultsOn);
+      faultBtn.setAttribute('aria-pressed', faultsOn ? 'true' : 'false');
+      faultBtn.hidden = !manifest && !faultsOn;
+    }
   }
 
   function checkManifest(force) {
@@ -220,8 +298,8 @@
     }).then(function (mf) {
       if (mf && mf.url) {
         manifest = mf;
-        if (on && map() && (mf.url !== loadedUrl || !map().getSource(SRC))) addLayers(mf.url);
-        syncButton();
+        if ((on || faultsOn) && map()) syncLayers(mf.url);
+        syncButtons();
       }
       pending = null;
       return manifest;
@@ -232,19 +310,35 @@
   function setOn(v, changed) {
     on = !!v;
     if (changed) opts = changed;
-    syncButton();
+    syncButtons();
     if (!on) {
       closePopup();
-      removeLayers();
+      removeGeoLayers();
       legendSig = '';
       return Promise.resolve(false);
     }
-    if (!legendRows.length) legendRows = [entry('#75695e', TEXT.contacts, 'line'), entry('#d7191c', TEXT.faults, 'line')];
+    if (!legendRows.length) legendRows = [entry('#75695e', TEXT.contacts, 'line'), entry('#8c6a5a', TEXT.seam, 'line')];
     return checkManifest(true).then(function (mf) {
       if (!on || !mf || !mf.url) return false;
+      syncLayers(mf.url);
       var m = map();
-      if (m && !m.getSource(SRC)) addLayers(mf.url);
-      return !!(m && m.getSource(SRC));
+      return !!(m && m.getLayer(FILL));
+    });
+  }
+
+  function setFaultsOn(v, changed) {
+    faultsOn = !!v;
+    if (changed) faultOpts = changed;
+    syncButtons();
+    if (!faultsOn) {
+      removeFaultLayer();
+      return Promise.resolve(false);
+    }
+    return checkManifest(true).then(function (mf) {
+      if (!faultsOn || !mf || !mf.url) return false;
+      syncLayers(mf.url);
+      var m = map();
+      return !!(m && m.getLayer(FAULT));
     });
   }
 
@@ -270,43 +364,30 @@
   function shownRect(el) {
     if (!el || el.hidden) return null;
     var cs = getComputedStyle(el);
-    if (cs.display === 'none' || cs.visibility === 'hidden') return null;
+    if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) return null;
     var r = el.getBoundingClientRect();
-    return r.width && r.height ? r : null;
+    return (r.width > 0 && r.height > 0) ? r : null;
   }
 
   function fitPopup() {
     if (!popup) return;
-    var el = popup.getElement();
+    var el = popup.getElement && popup.getElement();
     if (!el) return;
     el.style.translate = '';
-    if (window.matchMedia('(max-width:700px)').matches) return;
-    var m = map();
-    var c = m.getContainer().getBoundingClientRect();
-    var r = el.getBoundingClientRect();
-    var left = Math.max(0, c.left) + 8;
-    var right = Math.min(window.innerWidth, c.right) - 8;
-    var top = Math.max(0, c.top) + 8;
-    var bottom = Math.min(window.innerHeight, c.bottom) - 8;
-    var panel = document.body.classList.contains('panel-closed') ? null : shownRect(document.getElementById('panel'));
-    if (panel && panel.right > left) left = panel.right + 8;
-    var legend = shownRect(document.getElementById('legend'));
-    var x = r.left;
-    x = Math.max(x, left);
-    if (x + r.width > right) x = Math.max(left, right - r.width);
-    var y = r.top;
-    if (y + r.height > bottom) y = Math.max(top, bottom - r.height);
-    if (y < top) y = top;
-    if (legend && x + r.width > legend.left && x < legend.right && y + r.height > legend.top && y < legend.bottom) {
-      var alt = legend.left - 8 - r.width;
-      if (alt >= left) x = alt;
-    }
-    var hide = shownRect(document.getElementById('layers-btn'));
-    if (hide && x < hide.right && x + r.width > hide.left && y < hide.bottom && y + r.height > hide.top) {
-      var below = hide.bottom + 8;
-      if (below + r.height <= bottom) y = below;
-    }
-    var dx = Math.round(x - r.left), dy = Math.round(y - r.top);
+    var pr = el.getBoundingClientRect();
+    if (!pr.width) return;
+    var pad = 12, left = pad, right = window.innerWidth - pad, top = pad, bottom = window.innerHeight - pad;
+    var panel = shownRect(document.getElementById('panel'));
+    if (panel && panel.right < window.innerWidth * 0.75 && panel.left < 60) left = Math.max(left, panel.right + pad);
+    var leg = shownRect(document.getElementById('legend'));
+    if (leg && leg.left > window.innerWidth * 0.35 && pr.bottom > leg.top && pr.top < leg.bottom) right = Math.min(right, leg.left - pad);
+    var hdr = shownRect(document.querySelector('header.top'));
+    if (hdr) top = Math.max(top, hdr.bottom + pad);
+    var dx = 0, dy = 0;
+    if (pr.left < left) dx = left - pr.left;
+    else if (pr.right > right) dx = right - pr.right;
+    if (pr.top < top) dy = top - pr.top;
+    else if (pr.bottom > bottom) dy = bottom - pr.bottom;
     if (dx || dy) el.style.translate = dx + 'px ' + dy + 'px';
   }
 
@@ -333,37 +414,56 @@
   }
 
   var toggle = null;
-  function insertButton() {
-    if (btn && document.body.contains(btn)) return;
-    var anchor = document.getElementById('geo200-toggle');
-    if (!anchor) return;
-    var block = anchor.closest('.layer-block') || anchor;
-    var wrap = document.createElement('div');
-    wrap.className = 'layer-block';
-    wrap.innerHTML = '<button type="button" class="map-btn ov-btn" id="digitized200k-toggle" aria-pressed="false"' + (manifest ? '' : ' hidden') + ' style="-webkit-tap-highlight-color:transparent"><span class="ov-box"></span><span data-i18n="layer.digitized200k"></span></button>';
-    block.after(wrap);
-    btn = wrap.querySelector('button');
-    btn.querySelector('[data-i18n]').textContent = t('layer.digitized200k');
-    syncButton();
-    btn.addEventListener('click', function () { if (toggle) toggle(); });
+  var faultToggle = null;
+
+  function insertButtons() {
+    if (!btn || !document.body.contains(btn)) {
+      var anchor = document.getElementById('geo200-toggle');
+      if (anchor) {
+        var block = anchor.closest('.layer-block') || anchor;
+        var wrap = document.createElement('div');
+        wrap.className = 'layer-block';
+        wrap.innerHTML = '<button type="button" class="map-btn ov-btn" id="digitized200k-toggle" aria-pressed="false"' + (manifest ? '' : ' hidden') + ' style="-webkit-tap-highlight-color:transparent"><span class="ov-box"></span><span data-i18n="layer.digitized200k"></span></button>';
+        block.after(wrap);
+        btn = wrap.querySelector('button');
+        btn.querySelector('[data-i18n]').textContent = t('layer.digitized200k');
+        btn.addEventListener('click', function () { if (toggle) toggle(); });
+      }
+    }
+    if (!faultBtn || !document.body.contains(faultBtn)) {
+      var fAnchor = document.querySelector('[data-id="mineral-kz-faults"]') || document.querySelector('[data-id="active-faults"]');
+      if (fAnchor) {
+        var fBlock = fAnchor.closest('.layer-block') || fAnchor;
+        var fWrap = document.createElement('div');
+        fWrap.className = 'layer-block';
+        fWrap.innerHTML = '<button type="button" class="map-btn ov-btn" id="digitized-faults-200k-toggle" aria-pressed="false"' + (manifest ? '' : ' hidden') + ' style="-webkit-tap-highlight-color:transparent"><span class="ov-box"></span><span data-i18n="layer.digitized200kFaults"></span></button>';
+        fBlock.after(fWrap);
+        faultBtn = fWrap.querySelector('button');
+        faultBtn.querySelector('[data-i18n]').textContent = t('layer.digitized200kFaults');
+        faultBtn.addEventListener('click', function () { if (faultToggle) faultToggle(); });
+      }
+    }
+    syncButtons();
   }
 
   function start() {
     var tries = 0;
     (function wait() {
       if (map() && document.getElementById('geo200-toggle')) {
-        insertButton();
+        insertButtons();
         if (!manifest && !pending) checkManifest(true);
         var m = map();
         m.on('styledata', function () {
-          if (on && loadedUrl && !m.getSource(SRC) && m.isStyleLoaded()) { var u = loadedUrl; loadedUrl = null; addLayers(u); }
+          if ((on || faultsOn) && loadedUrl && !m.getSource(SRC) && m.isStyleLoaded()) {
+            var u = loadedUrl; loadedUrl = null; syncLayers(u);
+          }
         });
         m.on('idle', updateLegend);
         m.on('move', fitPopup);
         m.on('resize', fitPopup);
         var panelToggle = document.getElementById('layers-btn');
         if (panelToggle) panelToggle.addEventListener('click', function () { setTimeout(fitPopup, 350); });
-        setInterval(function () { if (on) checkManifest(false); }, REFRESH_MS);
+        setInterval(function () { if (on || faultsOn) checkManifest(false); }, REFRESH_MS);
         return;
       }
       if (++tries < 200) setTimeout(wait, 150);
@@ -372,6 +472,7 @@
 
   if (window.atlasI18n && window.atlasI18n.onChange) window.atlasI18n.onChange(function () {
     if (btn) btn.querySelector('[data-i18n]').textContent = t('layer.digitized200k');
+    if (faultBtn) faultBtn.querySelector('[data-i18n]').textContent = t('layer.digitized200kFaults');
     if (popup && lastProps) showPopup(lastProps && lastLngLat, lastProps);
   });
 
@@ -383,6 +484,14 @@
     setOn: setOn,
     setToggle: function (fn) { toggle = fn; },
     legend: function () { return legendRows; },
+    bbox: function () { return bounds; }
+  };
+  window.atlasDigitized200kFaults = {
+    refresh: function () { return checkManifest(true); },
+    active: function () { return faultsOn; },
+    setOn: setFaultsOn,
+    setToggle: function (fn) { faultToggle = fn; },
+    legend: function () { return faultLegendRows; },
     bbox: function () { return bounds; }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

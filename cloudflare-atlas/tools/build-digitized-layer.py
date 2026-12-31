@@ -1,38 +1,43 @@
 #!/usr/bin/env python3
-"""Rebuild the view-only "Digitized geology 1:200k (beta)" atlas layer.
+"""Rebuild the view-only "Digitized geology 1:200k (beta)" and
+"Digitized faults 1:200k (beta)" atlas layers.
 
-Reads the digitization outputs (never writes there), keeps sheets whose
-reader backend is manual and whose uniform-point score is >= 90, builds
-vector tiles with tippecanoe and uploads a versioned PMTiles archive plus a
-small manifest to R2 under digitized/. The atlas app reads the manifest, so
-new sheets appear without a code deploy.
-
-Non-interactive and idempotent: if the qualifying sheets and their content
-are unchanged since the last upload, nothing is uploaded (exit 0).
-Safe to call from the digitization loop after every few finished sheets.
-
-Upload credentials (first one found wins):
-  CLOUDFLARE_API_TOKEN (+ optional CLOUDFLARE_ACCOUNT_ID) in the environment
-  a logged-in wrangler (npx wrangler login)
-  R2 S3 keys: R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (+ optional R2_ACCOUNT_ID)
+Reads digitization outputs (never writes into per-sheet units.geojson), keeps
+sheets whose reader backend is manual and uniform-point score >= 90, applies
+any manual_corrections.json polygon_overrides, clips each sheet strictly to
+its theoretical neatline (sheet_id_to_bounds), absorbs slivers < 0.05 km2,
+fills border/interior gaps with interpolated=true, dissolves same-unit
+polygons within sheets and across seams, colors by a unified level1_age
+palette, extracts contacts only where units differ, flags true broad-age
+seam disagreements as dashed seam_mismatches, builds vector tiles with
+tippecanoe, and uploads a versioned PMTiles archive + manifest to R2.
 
 Usage:
   python3 tools/build-digitized-layer.py            # build and upload if changed
   python3 tools/build-digitized-layer.py --dry-run  # build only, print summary
   python3 tools/build-digitized-layer.py --force    # upload even if unchanged
+  python3 tools/build-digitized-layer.py --no-faults
 """
 import argparse
 import datetime
 import fcntl
 import hashlib
 import json
+import math
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import urllib.error
 import urllib.request
+from collections import defaultdict
+
+from shapely.geometry import box, shape, mapping, LineString, MultiLineString, Polygon, MultiPolygon
+from shapely.ops import unary_union, linemerge
+from shapely.strtree import STRtree
+from shapely.validation import make_valid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
@@ -44,12 +49,36 @@ PREFIX = "digitized/"
 MANIFEST_KEY = PREFIX + "manifest.json"
 MIN_UNIFORM = 90.0
 KEEP_VERSIONS = 3
+SLIVER_KM2 = 0.05
 
-# Fallback colors by geologic age when a polygon has no stored legend color.
-AGE_COLORS = [
-    ("Q", "#fef2c0"), ("N", "#ffe619"), ("PG", "#fdb46c"), ("K", "#a6d84a"), ("CR", "#a6d84a"),
-    ("J", "#34b2e8"), ("T", "#a376c0"), ("P", "#f04028"), ("C", "#67a599"), ("D", "#cb8c37"),
-    ("S", "#b3e1b6"), ("O", "#009270"), ("CM", "#7fa056"), ("PR", "#f7b6a8"), ("AR", "#f0047f"),
+ROMAN_MAP = {
+    "I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6,
+    "VII": 7, "VIII": 8, "IX": 9, "X": 10, "XI": 11, "XII": 12,
+    "XIII": 13, "XIV": 14, "XV": 15, "XVI": 16, "XVII": 17, "XVIII": 18,
+    "XIX": 19, "XX": 20, "XXI": 21, "XXII": 22, "XXIII": 23, "XXIV": 24,
+    "XXV": 25, "XXVI": 26, "XXVII": 27, "XXVIII": 28, "XXIX": 29, "XXX": 30,
+    "XXXI": 31, "XXXII": 32, "XXXIII": 33, "XXXIV": 34, "XXXV": 35, "XXXVI": 36,
+}
+
+# Consistent unified stratigraphic age palette keyed on level1_age
+AGE_PALETTE = [
+    ("Q4", "#fff9d6"), ("Q3-4", "#fff7c2"), ("Q3", "#fff5b0"), ("Q2-4", "#fff4b6"),
+    ("Q2-3", "#fff2a0"), ("Q2", "#ffef90"), ("Q1-2", "#ffec80"), ("Q1", "#ffe970"), ("Q", "#fef2c0"),
+    ("N2-Q", "#ffec68"), ("N2", "#ffe638"), ("N1-2", "#ffdc28"), ("N1", "#ffd230"), ("N", "#ffe030"),
+    ("Pg3-N1", "#fdc860"), ("Pg3", "#fdc06a"), ("Pg2-Pg3", "#fdb46c"), ("Pg2-3", "#fdb46c"),
+    ("Pg2", "#fca860"), ("Pg1-2", "#fba058"), ("Pg1", "#fa9650"), ("Pg", "#fdb46c"),
+    ("K2", "#a6d84a"), ("Cr2", "#a6d84a"), ("K1", "#8ccd57"), ("Cr1", "#8ccd57"), ("K", "#98d450"), ("Cr", "#98d450"),
+    ("J3", "#42c0f0"), ("J2", "#34b2e8"), ("J1", "#269ed8"), ("J", "#34b2e8"),
+    ("T3", "#b486d0"), ("T2", "#a376c0"), ("T1", "#9266b0"), ("T", "#a376c0"),
+    ("P2", "#f05838"), ("P1", "#e85030"), ("P", "#e85030"),
+    ("C3", "#82b8ac"), ("C2-3", "#76afa2"), ("C2", "#6ca89a"), ("C1-2", "#62a092"), ("C1", "#58988a"), ("C", "#67a599"),
+    ("D3", "#d8a048"), ("D2-D3", "#cf943e"), ("D2-3", "#cf943e"), ("D2", "#c68834"), ("D1-2", "#bd7c2c"), ("D1", "#b47024"), ("D", "#cb8c37"),
+    ("S2", "#bfe8c2"), ("S1", "#a6daa9"), ("S", "#b3e1b6"),
+    ("O3", "#1aa885"), ("O2-3", "#0e9d7a"), ("O2", "#009270"), ("O1-2", "#008565"), ("O1", "#00785a"), ("O", "#009270"),
+    ("Cm3", "#94b46c"), ("Cm2-3", "#88aa60"), ("Cm2", "#7fa056"), ("Cm1", "#709448"), ("Cm", "#7fa056"),
+    ("Pt", "#f5a6b8"), ("PR", "#f5a6b8"), ("R", "#f298ad"), ("V", "#eab48a"),
+    ("Ar", "#f05894"), ("AR", "#f05894"),
+    ("gamma", "#f0566e"), ("delta", "#d9647e"), ("nu", "#a85888"), ("pi", "#e8708a"),
 ]
 
 
@@ -62,6 +91,142 @@ def read_json(path):
         return json.load(f)
 
 
+def sheet_id_to_bounds(sheet_id):
+    if "_" in sheet_id:
+        ids, prefix = [], None
+        for x in sheet_id.split("_"):
+            m2 = re.match(r"^([A-Z]-[0-9]{1,2})-", x)
+            if m2:
+                prefix = m2.group(1)
+            else:
+                x = "%s-%s" % (prefix, x)
+            ids.append(x)
+        parts = [sheet_id_to_bounds(x) for x in ids]
+        return (min(b[0] for b in parts), min(b[1] for b in parts),
+                max(b[2] for b in parts), max(b[3] for b in parts))
+    m = re.match(r"^([A-Z])-([0-9]{1,2})-([IVX]+)$", sheet_id.strip().upper())
+    if not m:
+        raise ValueError("Invalid Soviet 1:200k sheet ID: %s" % sheet_id)
+    letter, zone_s, roman = m.group(1), m.group(2), m.group(3)
+    idx = ROMAN_MAP[roman] - 1
+    row, col = idx // 6, idx % 6
+    lon_min = (int(zone_s) - 31) * 6.0 + col * 1.0
+    lon_max = lon_min + 1.0
+    lat_max = (ord(letter) - ord("A") + 1) * 4.0 - row * (2.0 / 3.0)
+    lat_min = lat_max - (2.0 / 3.0)
+    return (lon_min, lat_min, lon_max, lat_max)
+
+
+def parse_two_level_code(code):
+    c = str(code or "").strip()
+    if not c or (c.startswith("U") and c[1:].isdigit()) or c.startswith("UNK_"):
+        return ("UNKNOWN", c)
+    ocr_map = {
+        "Posk": ("Pg2", "sk"),
+        "Pcgr": ("Pg3", "cgr"),
+        "P_3g": ("Pg3", ""),
+        "Pai-Paia": ("Pg2-3", ""),
+        "Paget": ("Pg3", ""),
+        "Pg-Pal": ("Pg2-3", ""),
+        "Pg1+2": ("Pg1-2", ""),
+        "05": ("O1-2", ""),
+        "04p": ("O1-2", ""),
+        "O39r": ("Q3-4", ""),
+        "Aar": ("Ar", ""),
+        "NV": ("N", ""),
+        "Qui": ("Q", ""),
+        "Nott": ("N", "ott"),
+        "Ny2ar": ("N1", "ar"),
+        "PgsSts": ("Pg2", "ts"),
+    }
+    if c in ocr_map:
+        return ocr_map[c]
+    c_clean = re.sub(r"_\d+$", "", c)
+    if any(c_clean.startswith(p) for p in ("gamma", "delta", "pi_", "iota_", "nu_", "Gamma_")):
+        m = re.match(r"^([a-zA-Z]+)_?([a-zA-Z]*?)([A-Z][a-z]?[0-9\-]*)?(.*)$", c_clean)
+        if m:
+            pref = m.group(1)
+            era = m.group(3) or ""
+            rest = (m.group(2) + m.group(4)).strip("_-")
+            return (("%s_%s" % (pref, era)).strip("_"), rest)
+        return (c_clean, "")
+    m_comp = re.match(r"^(Pg|Cr|Cm|Pt|PR|Ar|AR|Q|N|K|J|T|P|C|D|S|O)([0-9]+)?(?:\^[0-9\-]+)?-(Pg|Cr|Cm|Pt|PR|Ar|AR|Q|N|K|J|T|P|C|D|S|O)([0-9]+)?(?:\^[0-9\-]+)?([a-zA-Z0-9_+]*)$", c_clean)
+    if m_comp:
+        a1 = "%s%s" % (m_comp.group(1), m_comp.group(2) or "")
+        a2 = "%s%s" % (m_comp.group(3), m_comp.group(4) or "")
+        return ("%s-%s" % (a1, a2), (m_comp.group(5) or "").lstrip("^-"))
+    m_std = re.match(r"^(Pg|Cr|Cm|Pt|PR|Ar|AR|Q|N|K|J|T|P|C|D|S|O)([0-9IVX\-+]+)?(?:\^[0-9\-+a-zA-Z]*)?([a-z][a-zA-Z0-9_+\-]*)?$", c_clean)
+    if m_std:
+        sys_s = m_std.group(1)
+        num_s = (m_std.group(2) or "").strip("-+").replace("+", "-")
+        suite_s = (m_std.group(3) or "").strip("-")
+        if not suite_s and "^" in c_clean:
+            tail = c_clean.split("^", 1)[1]
+            m_tail = re.search(r"([a-z][a-zA-Z0-9_+\-]*)$", tail)
+            if m_tail:
+                suite_s = m_tail.group(1)
+        return ("%s%s" % (sys_s, num_s), suite_s)
+    return (c_clean, "")
+
+
+def broad_system(age):
+    a = (age or "").upper()
+    if not a or a == "UNKNOWN":
+        return "UNKNOWN"
+    for pre in ("PG", "CR", "CM", "PT", "PR", "AR", "GAMMA", "DELTA", "NU", "PI"):
+        if a.startswith(pre):
+            if pre == "CR": return "K"
+            if pre == "PR": return "PT"
+            return pre
+    return a[:1]
+
+
+def unified_age_color(age):
+    a = (age or "").strip()
+    if not a or a == "UNKNOWN":
+        return "#d4d4d4"
+    al = a.lower()
+    for pre, col in AGE_PALETTE:
+        if al.startswith(pre.lower()):
+            return col
+    return "#d9d9d9"
+
+
+def poly_area_km2(geom):
+    if geom.is_empty:
+        return 0.0
+    lat = geom.centroid.y
+    return geom.area * 111.132 * 111.320 * math.cos(math.radians(lat))
+
+
+def extract_polys(geom):
+    if geom.is_empty:
+        return []
+    if isinstance(geom, Polygon):
+        return [geom]
+    if isinstance(geom, MultiPolygon):
+        return list(geom.geoms)
+    out = []
+    if hasattr(geom, "geoms"):
+        for g in geom.geoms:
+            out.extend(extract_polys(g))
+    return out
+
+
+def extract_lines(geom):
+    if geom.is_empty:
+        return []
+    if isinstance(geom, LineString):
+        return [geom] if geom.length > 1e-6 else []
+    if isinstance(geom, MultiLineString):
+        return [g for g in geom.geoms if g.length > 1e-6]
+    out = []
+    if hasattr(geom, "geoms"):
+        for g in geom.geoms:
+            out.extend(extract_lines(g))
+    return out
+
+
 def sheet_dirs():
     out = []
     for name in sorted(os.listdir(OUTPUTS)):
@@ -72,7 +237,6 @@ def sheet_dirs():
 
 
 def status_of(sheet, queue):
-    """Return (backend, uniform_pct) from qc_report.json, falling back to agent_queue.json."""
     backend, uniform = None, None
     qc_path = os.path.join(OUTPUTS, sheet, "qc_report.json")
     if os.path.exists(qc_path):
@@ -113,92 +277,338 @@ def qualifying():
     return keep, report
 
 
-def fallback_color(age):
-    a = (age or "").upper()
-    for pre, col in AGE_COLORS:
-        if a.startswith(pre):
-            return col
-    return "#d9d9d9"
-
-
-def mtime(path):
-    try:
-        return os.path.getmtime(path)
-    except OSError:
-        return 0
-
-
 def snapshot(paths, tmp):
-    """Copy inputs so a concurrent pipeline write cannot give a half-written file."""
     out = []
     for p in paths:
-        dst = os.path.join(tmp, p.replace("/", "__"))
-        shutil.copy2(p, dst)
-        out.append(dst)
+        if os.path.exists(p):
+            dst = os.path.join(tmp, p.replace("/", "__"))
+            shutil.copy2(p, dst)
+            out.append(dst)
+        else:
+            out.append(None)
     return out
 
 
-def collect(keep, tmp):
-    st_units = os.path.join(OUTPUTS, "stitched", "kazakhstan_units.geojson")
-    st_faults = os.path.join(OUTPUTS, "stitched", "kazakhstan_faults.geojson")
-    stitched_units, stitched_faults = {}, {}
-    if os.path.exists(st_units) and os.path.exists(st_faults):
-        newest_sheet = max(mtime(os.path.join(OUTPUTS, s, "units.geojson")) for s in keep) if keep else 0
-        if mtime(st_units) >= newest_sheet:
-            try:
-                cu, cf = snapshot([st_units, st_faults], tmp)
-                for f in read_json(cu)["features"]:
-                    stitched_units.setdefault(f["properties"].get("sheet_id"), []).append(f)
-                for f in read_json(cf)["features"]:
-                    stitched_faults.setdefault(f["properties"].get("sheet_id"), []).append(f)
-            except Exception as e:
-                log("stitched output unreadable, using per-sheet files:", e)
-                stitched_units, stitched_faults = {}, {}
-    units, faults, sources = [], [], {}
-    for s in keep:
-        if s in stitched_units:
-            u = stitched_units[s]
-            fl = stitched_faults.get(s, [])
-            sources[s] = "stitched"
+def _process_sheet_seamless(sid, u_feats, overrides):
+    """Clip strictly to neatline, absorb slivers < 0.05 km2, fill gaps (interpolated=True), dissolve within sheet."""
+    bounds = sheet_id_to_bounds(sid)
+    neat = box(*bounds)
+    items = []
+    for f in u_feats:
+        p = dict(f.get("properties") or {})
+        fid = p.get("face_id")
+        if fid and fid in overrides:
+            p["code"] = overrides[fid].get("code", p.get("code", ""))
+        code = str(p.get("code") or "")
+        age, suite = parse_two_level_code(code)
+        if suite.startswith("UNK") or (suite.startswith("U") and suite[1:].isdigit()):
+            suite = ""
+        g = make_valid(shape(f["geometry"])).intersection(neat)
+        for poly in extract_polys(g):
+            a = poly_area_km2(poly)
+            if a < 1e-4:
+                continue
+            items.append({
+                "geom": poly,
+                "area": a,
+                "code": code,
+                "age": age,
+                "suite": suite,
+                "name": str(p.get("name_ru") or ""),
+                "sheet": sid,
+                "interpolated": False,
+            })
+
+    if not items:
+        return []
+
+    # 1. Absorb tiny slivers (< SLIVER_KM2) and tiny UNKNOWN patches (< 0.5 km2) into neighbor sharing longest border
+    keep_items = []
+    slivers = []
+    for it in items:
+        is_sliver = (it["area"] < SLIVER_KM2) or (it["age"] == "UNKNOWN" and it["area"] < 0.5)
+        if is_sliver:
+            slivers.append(it)
         else:
-            cu, cf = snapshot([os.path.join(OUTPUTS, s, "units.geojson"), os.path.join(OUTPUTS, s, "faults.geojson")], tmp)
-            u = read_json(cu)["features"]
-            fl = read_json(cf)["features"] if os.path.exists(cf) else []
-            sources[s] = "sheet"
-        for f in u:
-            p = f.get("properties") or {}
-            code = str(p.get("code") or "")
-            age = str(p.get("level1_age") or "")
-            suite = str(p.get("level2_suite") or "")
-            if suite.startswith("UNK"):
-                suite = ""
-            col = p.get("hex") or fallback_color(age)
-            units.append({
-                "type": "Feature",
-                "geometry": f["geometry"],
-                "properties": {
-                    "code": code,
-                    "age": age,
-                    "suite": suite,
-                    "name": str(p.get("name_ru") or ""),
-                    "sheet": s,
-                    "color": col,
-                },
+            keep_items.append(it)
+
+    if slivers and keep_items:
+        geoms = [it["geom"] for it in keep_items]
+        tree = STRtree(geoms)
+        for sl in slivers:
+            cands = tree.query(sl["geom"].buffer(0.0005))
+            best_i, best_len = -1, -1.0
+            for ci in cands:
+                inter = sl["geom"].boundary.intersection(geoms[ci].boundary)
+                l = inter.length if not inter.is_empty else 0.0
+                if l > best_len:
+                    best_len = l
+                    best_i = int(ci)
+            if best_i < 0:
+                best_i = int(tree.nearest(sl["geom"]))
+            geoms[best_i] = make_valid(geoms[best_i].union(sl["geom"]))
+            keep_items[best_i]["geom"] = geoms[best_i]
+            keep_items[best_i]["area"] += sl["area"]
+        # Re-flatten any MultiPolygons created by union
+        flat = []
+        for it in keep_items:
+            for poly in extract_polys(it["geom"]):
+                flat.append({**it, "geom": poly, "area": poly_area_km2(poly)})
+        keep_items = flat
+
+    # 2. Fill gaps inside neatline (border gaps between sheets & interior holes) tagged interpolated=True
+    covered = make_valid(unary_union([it["geom"] for it in keep_items]))
+    gap_geom = make_valid(neat.difference(covered))
+    gap_polys = extract_polys(gap_geom)
+    if gap_polys:
+        geoms = [it["geom"] for it in keep_items]
+        tree = STRtree(geoms)
+        sliced_gaps = []
+        step = 0.015  # ~1.2 km slices along elongated border strips
+        for gp in gap_polys:
+            if poly_area_km2(gp) < 1e-4:
+                continue
+            x0, y0, x1, y1 = gp.bounds
+            dx, dy = x1 - x0, y1 - y0
+            if dx > step * 1.5 and dx >= dy * 2.0:
+                n = max(2, int(math.ceil(dx / step)))
+                for k in range(n):
+                    sub = make_valid(gp.intersection(box(x0 + k * dx / n, y0 - 1e-5, x0 + (k + 1) * dx / n, y1 + 1e-5)))
+                    sliced_gaps.extend(extract_polys(sub))
+            elif dy > step * 1.5 and dy >= dx * 2.0:
+                n = max(2, int(math.ceil(dy / step)))
+                for k in range(n):
+                    sub = make_valid(gp.intersection(box(x0 - 1e-5, y0 + k * dy / n, x1 + 1e-5, y0 + (k + 1) * dy / n)))
+                    sliced_gaps.extend(extract_polys(sub))
+            else:
+                sliced_gaps.append(gp)
+
+        for gp in sliced_gaps:
+            a = poly_area_km2(gp)
+            if a < 1e-4:
+                continue
+            cands = tree.query(gp.buffer(0.001))
+            best_i, best_len = -1, -1.0
+            for ci in cands:
+                inter = gp.boundary.intersection(geoms[ci].boundary)
+                l = inter.length if not inter.is_empty else 0.0
+                if l > best_len:
+                    best_len = l
+                    best_i = int(ci)
+            if best_i < 0:
+                best_i = int(tree.nearest(gp))
+            src = keep_items[best_i]
+            keep_items.append({
+                "geom": gp,
+                "area": a,
+                "code": src["code"],
+                "age": src["age"],
+                "suite": src["suite"],
+                "name": src["name"],
+                "sheet": sid,
+                "interpolated": True,
             })
-        for f in fl:
-            p = f.get("properties") or {}
-            faults.append({
-                "type": "Feature",
-                "geometry": f["geometry"],
-                "properties": {"sheet": s, "kind": str(p.get("fault_type") or "")},
+
+    # 3. Dissolve adjacent polygons with same (code, age, interpolated) within sheet
+    groups = defaultdict(list)
+    for it in keep_items:
+        groups[(it["code"], it["age"], it["suite"], it["name"], it["sheet"], it["interpolated"])].append(it["geom"])
+
+    dissolved = []
+    for (code, age, suite, name, sheet, interp), glist in groups.items():
+        merged = make_valid(unary_union(glist))
+        for poly in extract_polys(merged):
+            a = poly_area_km2(poly)
+            if a < 1e-4:
+                continue
+            dissolved.append({
+                "geom": poly,
+                "area": a,
+                "code": code,
+                "age": age,
+                "suite": suite,
+                "name": name,
+                "sheet": sheet,
+                "interpolated": interp,
             })
-    return units, faults, sources
+    return dissolved
 
 
-def content_hash(keep, units, faults):
+def collect_seamless(keep, tmp, include_faults=True):
+    all_polys = []
+    faults = []
+    sources = {}
+    for s in keep:
+        cu, cf, cmc = snapshot([
+            os.path.join(OUTPUTS, s, "units.geojson"),
+            os.path.join(OUTPUTS, s, "faults.geojson"),
+            os.path.join(OUTPUTS, s, "manual_corrections.json"),
+        ], tmp)
+        u_feats = read_json(cu)["features"] if cu else []
+        overrides = (read_json(cmc).get("polygon_overrides") or {}) if cmc else {}
+        sheet_polys = _process_sheet_seamless(s, u_feats, overrides)
+        all_polys.extend(sheet_polys)
+        sources[s] = "seamless"
+
+        if include_faults and cf:
+            neat = box(*sheet_id_to_bounds(s))
+            for f in read_json(cf)["features"]:
+                g = shape(f["geometry"]).intersection(neat)
+                for ln in extract_lines(g):
+                    p = f.get("properties") or {}
+                    faults.append({
+                        "type": "Feature",
+                        "geometry": mapping(ln),
+                        "properties": {"sheet": s, "kind": str(p.get("fault_type") or "")},
+                    })
+
+    # 4. Dissolve across seams for touching polygons with identical (code, age, interpolated)
+    # (Original polygons dissolve across seams; interpolated border strips stay tagged interpolated=True)
+    cross_groups = defaultdict(list)
+    for it in all_polys:
+        cross_groups[(it["code"], it["age"], it["suite"], it["interpolated"])].append(it)
+
+    final_polys = []
+    for (code, age, suite, interp), items in cross_groups.items():
+        if len(items) == 1:
+            final_polys.append(items[0])
+            continue
+        merged = make_valid(unary_union([it["geom"] for it in items]))
+        # Pick representative sheet/name from largest member
+        rep = max(items, key=lambda x: x["area"])
+        sheets_set = sorted(set(it["sheet"] for it in items))
+        sheet_lbl = sheets_set[0] if len(sheets_set) == 1 else ",".join(sheets_set[:3])
+        for poly in extract_polys(merged):
+            a = poly_area_km2(poly)
+            if a < 1e-4:
+                continue
+            final_polys.append({
+                "geom": poly,
+                "area": a,
+                "code": code,
+                "age": age,
+                "suite": suite,
+                "name": rep["name"],
+                "sheet": sheet_lbl,
+                "interpolated": interp,
+            })
+
+    # 5. Extract contacts ONLY where adjacent units actually differ, and flag broad-age seam disagreements
+    geoms = [it["geom"] for it in final_polys]
+    tree = STRtree(geoms)
+    contact_lines = []
+    mismatch_groups = defaultdict(list)
+    mismatch_feats = []
+    mismatch_log = []
+
+    # Neatline segments for seam detection
+    sheet_boxes = {s: box(*sheet_id_to_bounds(s)) for s in keep}
+    neat_edges = []
+    for i, sa in enumerate(keep):
+        ba = sheet_boxes[sa]
+        for sb in keep[i + 1:]:
+            bb = sheet_boxes[sb]
+            inter = ba.boundary.intersection(bb.boundary)
+            for ln in extract_lines(inter):
+                if ln.length > 0.05:
+                    neat_edges.append((sa, sb, ln.buffer(0.0004)))
+
+    for i, it_i in enumerate(final_polys):
+        gi = geoms[i]
+        for j in tree.query(gi.buffer(0.0002)):
+            j = int(j)
+            if j <= i:
+                continue
+            it_j = final_polys[j]
+            # No contact if same unit code (e.g. original + interpolated border fill)
+            if it_i["code"] == it_j["code"]:
+                continue
+            shared = gi.boundary.intersection(geoms[j].boundary)
+            lines = extract_lines(shared)
+            if not lines:
+                continue
+            # Check each shared boundary piece individually against sheet seams
+            for ln in lines:
+                on_seam = None
+                for sa, sb, ebuf in neat_edges:
+                    if ln.within(ebuf) or ln.intersection(ebuf).length > 0.7 * ln.length:
+                        on_seam = (sa, sb)
+                        break
+                if on_seam is not None:
+                    if it_i["age"] == it_j["age"] or broad_system(it_i["age"]) == broad_system(it_j["age"]):
+                        # Same age or broad system across seam -> no fake neatline line!
+                        continue
+                    if it_i["age"] != "UNKNOWN" and it_j["age"] != "UNKNOWN":
+                        mismatch_groups[(on_seam[0] + "__" + on_seam[1], it_i["age"], it_j["age"], it_i["code"], it_j["code"])].append(ln)
+                        continue
+                contact_lines.append(ln)
+
+    # Merge seam_mismatches per (seam, age_a, age_b)
+    for (seam_id, age_a, age_b, code_a, code_b), lns in mismatch_groups.items():
+        u_m = unary_union(lns)
+        merged_m = linemerge(u_m) if isinstance(u_m, MultiLineString) else u_m
+        mlines = extract_lines(merged_m)
+        tot_deg = sum(l.length for l in mlines)
+        if tot_deg < 0.002:
+            continue
+        for ln in mlines:
+            mismatch_feats.append({
+                "type": "Feature",
+                "geometry": mapping(ln),
+                "properties": {"seam": seam_id, "age_a": age_a, "age_b": age_b, "code_a": code_a, "code_b": code_b},
+            })
+        mismatch_log.append({
+            "seam": seam_id, "age_a": age_a, "code_a": code_a,
+            "age_b": age_b, "code_b": code_b, "length_deg": round(tot_deg, 5),
+        })
+
+    # Merge contact lines for compact vector tiles
+    contacts = []
+    if contact_lines:
+        u_c = unary_union(contact_lines)
+        merged_c = linemerge(u_c) if isinstance(u_c, MultiLineString) else u_c
+        for ln in extract_lines(merged_c):
+            contacts.append({
+                "type": "Feature",
+                "geometry": mapping(ln),
+                "properties": {},
+            })
+
+    # Write seam_mismatches.json into outputs/stitched/
+    try:
+        st_dir = os.path.join(OUTPUTS, "stitched")
+        os.makedirs(st_dir, exist_ok=True)
+        with open(os.path.join(st_dir, "seam_mismatches.json"), "w", encoding="utf-8") as f:
+            json.dump({"count": len(mismatch_log), "mismatches": mismatch_log}, f, indent=2, ensure_ascii=False)
+    except Exception as e:
+        log("warn: could not write seam_mismatches.json:", e)
+
+    units = []
+    for it in final_polys:
+        units.append({
+            "type": "Feature",
+            "geometry": mapping(it["geom"]),
+            "properties": {
+                "code": it["code"],
+                "age": it["age"],
+                "suite": it["suite"],
+                "name": it["name"],
+                "sheet": it["sheet"],
+                "color": unified_age_color(it["age"]),
+                "interpolated": bool(it["interpolated"]),
+            },
+        })
+
+    return units, contacts, mismatch_feats, faults, sources
+
+
+def content_hash(keep, units, contacts, mismatches, faults):
     h = hashlib.sha256()
+    h.update(b"v2-seamless-palette")
     h.update(json.dumps(keep).encode())
     h.update(json.dumps(units, sort_keys=True, separators=(",", ":")).encode())
+    h.update(json.dumps(contacts, sort_keys=True, separators=(",", ":")).encode())
+    h.update(json.dumps(mismatches, sort_keys=True, separators=(",", ":")).encode())
     h.update(json.dumps(faults, sort_keys=True, separators=(",", ":")).encode())
     return h.hexdigest()
 
@@ -233,7 +643,7 @@ class R2:
             return e.code, e.read()
 
     def _s3(self):
-        import boto3  # optional
+        import boto3
         from botocore.config import Config
         return boto3.client(
             "s3",
@@ -285,24 +695,14 @@ class R2:
         elif self.mode == "wrangler":
             subprocess.run(["npx", "wrangler", "r2", "object", "delete", BUCKET + "/" + key, "--remote"], cwd=APP, capture_output=True)
 
-    def list(self, prefix):
-        if self.mode == "api":
-            url = "https://api.cloudflare.com/client/v4/accounts/%s/r2/buckets/%s/objects?prefix=%s&per_page=1000" % (ACCOUNT, BUCKET, prefix)
-            req = urllib.request.Request(url)
-            req.add_header("Authorization", "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"])
-            try:
-                with urllib.request.urlopen(req, timeout=60) as r:
-                    return [o["key"] for o in json.load(r).get("result", [])]
-            except Exception:
-                return []
-        return []
-
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true", help="build locally, do not upload")
     ap.add_argument("--force", action="store_true", help="upload even if nothing changed")
     ap.add_argument("--emit-manifest", help="dry run: also write the manifest that would be uploaded here")
+    ap.add_argument("--no-faults", action="store_true", help="omit faults from the built layer (also via DIGITIZED_NO_FAULTS=1)")
+    ap.add_argument("--dump-dir", help="optional: save built GeoJSONs here for QC inspection")
     args = ap.parse_args()
 
     os.makedirs(WORK, exist_ok=True)
@@ -320,18 +720,29 @@ def main():
         log("no qualifying sheets, nothing to do")
         return 0
 
+    no_faults = args.no_faults or os.environ.get("DIGITIZED_NO_FAULTS") in ("1", "true", "yes")
     with tempfile.TemporaryDirectory(dir=WORK) as tmp:
-        units, faults, sources = collect(keep, tmp)
-        digest = content_hash(keep, units, faults)
+        units, contacts, mismatches, faults, sources = collect_seamless(keep, tmp, include_faults=not no_faults)
+        n_interp = sum(1 for u in units if u["properties"].get("interpolated"))
+        digest = content_hash(keep, units, contacts, mismatches, faults)
         version = digest[:12]
-        log("sheets:", ", ".join("%s (%s)" % (s, sources[s]) for s in keep))
-        log("units: %d  faults: %d  version: %s" % (len(units), len(faults), version))
+        log("sheets (%d): %s" % (len(keep), ", ".join(keep)))
+        log("units: %d (interpolated: %d)  contacts: %d  seam_mismatches: %d  faults: %d  version: %s" % (
+            len(units), n_interp, len(contacts), len(mismatches), len(faults), version
+        ))
+
+        if args.dump_dir:
+            os.makedirs(args.dump_dir, exist_ok=True)
+            json.dump({"type": "FeatureCollection", "features": units}, open(os.path.join(args.dump_dir, "units.geojson"), "w"), ensure_ascii=False)
+            json.dump({"type": "FeatureCollection", "features": contacts}, open(os.path.join(args.dump_dir, "contacts.geojson"), "w"), ensure_ascii=False)
+            json.dump({"type": "FeatureCollection", "features": mismatches}, open(os.path.join(args.dump_dir, "seam_mismatches.geojson"), "w"), ensure_ascii=False)
+            json.dump({"type": "FeatureCollection", "features": faults}, open(os.path.join(args.dump_dir, "faults.geojson"), "w"), ensure_ascii=False)
 
         r2 = None if args.dry_run else R2()
         remote = None
         if r2 is not None:
             if r2.mode is None:
-                log("ERROR: no R2 credentials found (set CLOUDFLARE_API_TOKEN, log in with wrangler, or set R2 S3 keys)")
+                log("ERROR: no R2 credentials found")
                 return 2
             raw = r2.get(MANIFEST_KEY)
             if raw:
@@ -344,8 +755,12 @@ def main():
                 return 0
 
         up = os.path.join(tmp, "units.geojson")
+        cp = os.path.join(tmp, "contacts.geojson")
+        smp = os.path.join(tmp, "seam_mismatches.geojson")
         fp = os.path.join(tmp, "faults.geojson")
         json.dump({"type": "FeatureCollection", "features": units}, open(up, "w"), ensure_ascii=False)
+        json.dump({"type": "FeatureCollection", "features": contacts}, open(cp, "w"), ensure_ascii=False)
+        json.dump({"type": "FeatureCollection", "features": mismatches}, open(smp, "w"), ensure_ascii=False)
         json.dump({"type": "FeatureCollection", "features": faults}, open(fp, "w"), ensure_ascii=False)
         out = os.path.join(WORK, "digitized200k-%s.pmtiles" % version)
         cmd = [
@@ -355,7 +770,10 @@ def main():
             "--detect-shared-borders", "--coalesce-smallest-as-needed",
             "--simplification=4",
             "--no-tiny-polygon-reduction-at-maximum-zoom",
-            "-L", "units:" + up, "-L", "faults:" + fp,
+            "-L", "units:" + up,
+            "-L", "contacts:" + cp,
+            "-L", "seam_mismatches:" + smp,
+            "-L", "faults:" + fp,
             "--name", "Digitized geology 1:200k",
             "--quiet",
         ]
@@ -372,6 +790,8 @@ def main():
             "url": "/tiles/" + key,
             "sheets": keep,
             "units": len(units),
+            "contacts": len(contacts),
+            "seam_mismatches": len(mismatches),
             "faults": len(faults),
             "updated": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5))).isoformat(timespec="seconds"),
             "versions": versions[:KEEP_VERSIONS],

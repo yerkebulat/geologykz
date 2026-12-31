@@ -408,6 +408,7 @@
     "legend200.search": { en: "Index", kk: "Индекс", ru: "Индекс" },
     "legend200.close": { en: "Close", kk: "Жабу", ru: "Закрыть" },
     "layer.digitized200k": { en: "Digitized geology 1:200k (beta)", kk: "Цифрланған геология 1:200 000 (бета)", ru: "Оцифрованная геология 1:200 000 (бета)" },
+    "layer.digitized200kFaults": { en: "Digitized faults 1:200k (beta)", kk: "Цифрланған жарылымдар 1:200 000 (бета)", ru: "Оцифрованные разломы 1:200 000 (бета)" },
     "digitized200k.age": { en: "Age", kk: "Жасы", ru: "Возраст" },
     "digitized200k.suite": { en: "Suite", kk: "Свита", ru: "Свита" },
     "digitized200k.sheet": { en: "Sheet", kk: "Парақ", ru: "Лист" },
