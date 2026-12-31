@@ -5102,6 +5102,7 @@
     if (window.atlasProfile && window.atlasProfile.click && window.atlasProfile.click(e)) return;
     if (window.atlasMeasure && window.atlasMeasure.click && window.atlasMeasure.click(e)) return;
     if (window.atlasObs && window.atlasObs.click && window.atlasObs.click(e)) return;
+    if (window.atlasDigitized200k && window.atlasDigitized200k.onMapClick && window.atlasDigitized200k.onMapClick(e)) return;
     const text = e.lngLat.lat.toFixed(5) + ', ' + e.lngLat.lng.toFixed(5);
     const cl = clusterAt(e.point);
     if (cl) {

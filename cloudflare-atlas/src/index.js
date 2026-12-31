@@ -4,7 +4,7 @@ import { seoRoute, renderSpa, robotsBody, SPA_PATHS } from "./seo.js";
 import { handleObs, adminPage } from "./observations.js";
 import { extraKey } from "./downloads.js";
 import { handleDemTile } from "./dem.js";
-import { checkPublicPmtiles, issueTileToken } from "./pmtiles-guard.js";
+import { checkPublicPmtiles, issueTileToken, boundedRangeOk, bulkPolicyResponse } from "./pmtiles-guard.js";
 import { emailRaw } from "./email.js";
 import { getSession, attemptLogin, loadStore, COOKIE as SESSION_COOKIE, MAX_AGE as SESSION_MAX_AGE } from "./users.js";
 import { NOTE_ORIGINS, NOTE_BUNDLED, NOTE_FILES_DIR } from "./notes-origins.js";
@@ -43,6 +43,8 @@ function baseHeaders(indexable) {
 }
 
 const TILE_RE = /^(200k|usgs|geo)\/[A-Za-z0-9][A-Za-z0-9._-]*\.(pmtiles|json)$/;
+/* Digitized 1:200k vector layer: atlas only, signed in, bounded ranges only. */
+const DIGITIZED_RE = /^digitized\/(manifest\.json|digitized200k-[a-f0-9]{8,64}\.pmtiles)$/;
 const DEM_TILE_RE = /^dem\/(\d{1,2})\/(\d{1,6})\/(\d{1,6})\.png$/;
 const DATA_RE = /^data\/[A-Za-z0-9._/-]+$/;
 const RAW_RE = /\.(tiff?|kmz|kml|pdf)$/i;
@@ -281,6 +283,7 @@ function cacheFor(key) {
   if (/^data\/observations\/[^/]+\/[^/]+\.(jpg|jpeg|webp|png)$/i.test(key)) {
     return "public, max-age=31536000, immutable";
   }
+  if (key === "digitized/manifest.json") return "private, no-cache";
   if (key.endsWith(".pmtiles") || /\/[^/]+\.(webp)$/.test(key) || /^data\/observations\/[^/]+\/[^/]+\.(mp4|webm|mov)$/i.test(key)) {
     return "private, max-age=31536000, immutable";
   }
@@ -986,6 +989,13 @@ const app = {
       if (path.startsWith("/tiles/")) {
         if (isAtlas && !session) return deny(401, "Unauthorized");
         const key = path.slice("/tiles/".length).replace(/^\/+/, "");
+        if (key.startsWith("digitized/")) {
+          if (!isAtlas || !session) return deny(404, "Not found");
+          if (request.method !== "GET" && request.method !== "HEAD") return deny(405, "Method not allowed");
+          if (!DIGITIZED_RE.test(key)) return deny(404, "Not found");
+          if (key.endsWith(".pmtiles") && request.method !== "HEAD" && !boundedRangeOk(request.headers.get("range"))) return bulkPolicyResponse();
+          return serveR2(env, key, request, false);
+        }
         const demMatch = DEM_TILE_RE.exec(key);
         if (demMatch) {
           return handleDemTile(request, env, Number(demMatch[1]), Number(demMatch[2]), Number(demMatch[3]), headersOut, ctx);

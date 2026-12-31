@@ -65,3 +65,22 @@ Atlas logins are per person (name and password). Roles: admin, moderator, downlo
 - Documents: public PDFs under `docs/` (the `PUBLIC_DOCS` list in `src/index.js`).
 
 Several files download as one zip (split into parts of about 500 MB). Each download is logged under `users/dl/`.
+
+## Digitized geology 1:200k (beta)
+
+View-only vector layer on the signed-in atlas (atlas.kzgeology.com), under Geology in the layers panel. It shows digitized 1:200,000 sheets whose reader backend is `manual` and whose uniform-point score is at least 90. Polygons use the sheet legend colors, contacts are thin lines and faults are red. Clicking a polygon shows its unit code, age, suite and sheet.
+
+The tiles live in R2 under `digitized/`:
+
+- `digitized/manifest.json`: current version, tile URL and sheet list (served `private, no-cache`)
+- `digitized/digitized200k-<version>.pmtiles`: versioned vector tiles (immutable)
+
+The Worker serves `digitized/*` only on the atlas, only to signed-in users, and only as bounded byte ranges, so the archive cannot be pulled as one file. The public site gets 404. The Downloads page does not list this prefix.
+
+Refresh (non-interactive, idempotent, safe to run any time):
+
+```bash
+python3 tools/build-digitized-layer.py
+```
+
+It reads `/workspace/tomo/audit/digitize-pipeline/outputs` (override with `DIGITIZE_OUTPUTS`), never writes there, rebuilds the tiles, and uploads only when the qualifying sheets or their content changed. Otherwise it prints that nothing changed and exits 0. A lock skips overlapping runs. `--dry-run` builds without uploading, `--force` uploads even if unchanged. Needs `tippecanoe` and one R2 credential: `CLOUDFLARE_API_TOKEN`, a logged-in wrangler, or `R2_ACCESS_KEY_ID` plus `R2_SECRET_ACCESS_KEY`. The app checks the manifest every 5 minutes while the layer is on, so new sheets appear without a code deploy.
