@@ -1377,7 +1377,7 @@ button:disabled{opacity:.5;cursor:default}
 .sec{font-size:14px;margin:22px 0 10px;color:#1c1917}
 .pub-row{background:#fff;border:1px solid #e7e5e4;border-radius:12px;padding:12px 14px;margin:0 0 10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .pub-info{flex:1;min-width:180px}
-.pub-name{font-size:14px;font-weight:600}.pub-meta{color:#78716c;font-size:12px;margin:2px 0 0}
+.pub-name{font-size:14px;font-weight:600}.pub-meta{color:#78716c;font-size:12px;margin:2px 0 0}.pub-meta time{white-space:nowrap}
 .pub-thumb{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #e7e5e4;background:#f5f5f4}
 .who{font-size:12px;color:#78716c;margin:-10px 0 14px}.who a{color:#78716c;margin-left:8px}
 button.u-seg{background:rgba(0,0,0,.04);border-color:transparent;color:rgba(0,0,0,.78)}button.u-seg.on,button.u-seg.on:hover,button.u-seg.on:active{background:#fff;color:rgba(0,0,0,.92);border-color:transparent;box-shadow:0 0 0 1px rgba(0,0,0,.10),0 1px 2px rgba(0,0,0,.12),0 3px 8px rgba(0,0,0,.12)}.u-exp{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.u-expin{padding:5px 8px;border:1px solid #e7e5e4;border-radius:8px;font:inherit;font-size:13px;background:#fff}
@@ -1912,6 +1912,12 @@ button.u-seg{background:rgba(0,0,0,.04);border-color:transparent;color:rgba(0,0,
 
   // ---- published list -----------------------------------------------------
   var pub=document.getElementById('pub');
+  function pubTime(at){
+    if(!at)return '';
+    var d=new Date(at);
+    if(isNaN(d.getTime()))return esc(at);
+    return '<time datetime="'+esc(d.toISOString())+'">'+esc(fmtT(at))+'</time>';
+  }
   function loadPub(){
     fetch('/__obs/published',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(d){
       var feats=Array.isArray(d)?d:(d&&d.features)||[];
@@ -1920,7 +1926,7 @@ button.u-seg{background:rgba(0,0,0,.04);border-color:transparent;color:rgba(0,0,
         var thumb=p.first?'<img class="pub-thumb" src="'+esc(p.first)+'" alt="">':'';
         return '<div class="pub-row" data-id="'+esc(p.id)+'">'+thumb+
           '<div class="pub-info"><div class="pub-name">'+esc(p.n)+'</div>'+
-          '<div class="pub-meta">'+esc(p.typ)+' &middot; '+esc(p.by)+' &middot; '+esc(p.at)+' &middot; '+p.photos+' photos &middot; '+p.videos+' videos'+editedNote(p.edited)+'</div></div>'+
+          '<div class="pub-meta">'+esc(p.typ)+' &middot; '+esc(p.by)+' &middot; '+pubTime(p.at)+' &middot; '+p.photos+' photos &middot; '+p.videos+' videos'+editedNote(p.edited)+'</div></div>'+
           (ROLE==='admin'?'<div class="actions"><button data-pub="edit">Edit</button><button data-pub="unpublish">Unpublish</button><button class="reject" data-pub="delete">Delete</button></div>':'')+
           '<p class="err" hidden></p></div>';
       }).join('');
