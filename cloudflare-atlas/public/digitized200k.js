@@ -7,9 +7,9 @@
   if (SITE.mode === 'public') return;
 
   var SRC = 'digitized200k';
-  var FILL = 'digitized200k-fill';
-  var CONTACT = 'digitized200k-contact';
-  var FAULT = 'digitized200k-fault';
+  var FILL = 'atlas-ov-digitized200k';
+  var CONTACT = 'atlas-ov-digitized200k-contact';
+  var FAULT = 'atlas-ov-digitized200k-fault';
   var MANIFEST = '/tiles/digitized/manifest.json';
   var REFRESH_MS = 5 * 60 * 1000;
 
@@ -28,6 +28,7 @@
     ['PG', { en: 'Paleogene', ru: 'Палеоген', kk: 'Палеоген' }],
     ['CM', { en: 'Cambrian', ru: 'Кембрий', kk: 'Кембрий' }],
     ['CR', { en: 'Cretaceous', ru: 'Мел', kk: 'Бор' }],
+    ['PT', { en: 'Proterozoic', ru: 'Протерозой', kk: 'Протерозой' }],
     ['PR', { en: 'Proterozoic', ru: 'Протерозой', kk: 'Протерозой' }],
     ['AR', { en: 'Archean', ru: 'Архей', kk: 'Архей' }],
     ['Q', { en: 'Quaternary', ru: 'Четвертичный', kk: 'Төрттік' }],
@@ -68,6 +69,70 @@
 
   function map() { return window.atlasMap; }
 
+  var opts = null;
+  var bounds = null;
+  var pending = null;
+  var legendRows = [];
+  var legendSig = '';
+  var boundsUrl = null;
+
+  var TEXT = {
+    intrusive: { en: 'Intrusive rocks', ru: 'Интрузивные породы', kk: 'Интрузивті жыныстар' },
+    contacts: { en: 'Geological contacts', ru: 'Геологические контакты', kk: 'Геологиялық шекаралар' },
+    faults: { en: 'Faults', ru: 'Разломы', kk: 'Жарылымдар' }
+  };
+  function entry(c, names, g) { return { t: 0, c: c, l: names.en, l_ru: names.ru, l_kk: names.kk, g: g }; }
+
+  function periodOf(age) {
+    var a = String(age || '').trim();
+    if (!a || /^unknown$/i.test(a)) return null;
+    var parts = a.split('_');
+    if (parts.length > 1 && (INTRUSIVE[parts[0]] || parts[0] === 'nu' || parts[0] === 'sigma')) return 'intrusive';
+    if (INTRUSIVE[a]) return 'intrusive';
+    var up = parts[parts.length - 1].toUpperCase();
+    for (var i = 0; i < PERIODS.length; i++) {
+      if (up.indexOf(PERIODS[i][0]) === 0) return PERIODS[i][1].en === 'Proterozoic' ? 'PR' : PERIODS[i][0];
+    }
+    return null;
+  }
+
+  function namesOf(key) {
+    if (key === 'intrusive') return TEXT.intrusive;
+    if (!key) return UNKNOWN;
+    if (key === 'CR') key = 'K';
+    for (var i = 0; i < PERIODS.length; i++) if (PERIODS[i][0] === key) return PERIODS[i][1];
+    return UNKNOWN;
+  }
+
+  function updateLegend() {
+    var m = map();
+    if (!on || !m || !m.getLayer(FILL)) return;
+    if (m.getLayoutProperty(FILL, 'visibility') === 'none') return;
+    var groups = {};
+    m.queryRenderedFeatures({ layers: [FILL] }).forEach(function (f) {
+      var p = f.properties || {};
+      var k = periodOf(p.age) || 'unknown';
+      if (k === 'CR') k = 'K';
+      if (!groups[k]) groups[k] = {};
+      var c = /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : '#d9d9d9';
+      groups[k][c] = (groups[k][c] || 0) + 1;
+    });
+    var sequence = ['Q', 'N', 'PG', 'K', 'J', 'T', 'P', 'C', 'D', 'S', 'O', 'CM', 'PR', 'AR', 'intrusive', 'unknown'];
+    var rows = [];
+    sequence.forEach(function (k) {
+      if (!groups[k]) return;
+      var c = Object.keys(groups[k]).sort(function (a, b) { return groups[k][b] - groups[k][a] || a.localeCompare(b); })[0];
+      rows.push(entry(c, namesOf(k === 'unknown' ? null : k), 'fill'));
+    });
+    rows.push(entry('#75695e', TEXT.contacts, 'line'));
+    rows.push(entry('#d7191c', TEXT.faults, 'line'));
+    var sig = JSON.stringify(rows);
+    if (sig === legendSig) return;
+    legendSig = sig;
+    legendRows = rows;
+    if (opts) opts('legend');
+  }
+
   function ensureProtocol() {
     if (window.__pmtilesReg || !window.pmtiles || !window.maplibregl || !maplibregl.addProtocol) return;
     try {
@@ -77,18 +142,43 @@
     window.__pmtilesReg = true;
   }
 
-  function addLayers(url) {
+  function loadBounds(url) {
+    if (!url || boundsUrl === url) return Promise.resolve(bounds);
+    boundsUrl = url;
+    return fetch(url, { credentials: 'same-origin', headers: { Range: 'bytes=0-126' } }).then(function (r) {
+      if (!r.ok) throw new Error('header');
+      return r.arrayBuffer();
+    }).then(function (buf) {
+      if (buf.byteLength < 127) throw new Error('header');
+      var v = new DataView(buf);
+      if (v.getUint8(7) !== 3) throw new Error('version');
+      bounds = [v.getInt32(102, true) / 1e7, v.getInt32(106, true) / 1e7, v.getInt32(110, true) / 1e7, v.getInt32(114, true) / 1e7];
+      if (on && opts) opts('bounds');
+      return bounds;
+    }).catch(function () { boundsUrl = null; return bounds; });
+  }
+
+  function removeLayers() {
     var m = map();
     if (!m) return;
-    ensureProtocol();
-    if (m.getSource(SRC)) {
+    try {
       [FAULT, CONTACT, FILL].forEach(function (id) { if (m.getLayer(id)) m.removeLayer(id); });
-      m.removeSource(SRC);
-    }
+      if (m.getSource(SRC)) m.removeSource(SRC);
+    } catch (e) {}
+    loadedUrl = null;
+  }
+
+  function addLayers(url) {
+    var m = map();
+    if (!m || !on) return;
+    ensureProtocol();
+    removeLayers();
+    var hidden = window.atlasLayerVisible ? !window.atlasLayerVisible('ov:digitized200k') : false;
+    var vis = hidden ? 'none' : 'visible';
     m.addSource(SRC, { type: 'vector', url: 'pmtiles://' + location.origin + url });
-    var vis = on ? 'visible' : 'none';
     m.addLayer({
       id: FILL, type: 'fill', source: SRC, 'source-layer': 'units',
+      metadata: { 'atlas:band': 'raster' },
       layout: { visibility: vis },
       paint: { 'fill-color': ['coalesce', ['get', 'color'], '#d9d9d9'], 'fill-opacity': 0.85 }
     });
@@ -100,39 +190,62 @@
     });
     m.addLayer({
       id: FAULT, type: 'line', source: SRC, 'source-layer': 'faults',
+      metadata: { 'atlas:band': 'line' },
       layout: { visibility: vis, 'line-join': 'round', 'line-cap': 'round' },
       paint: {
         'line-color': '#d7191c',
-        'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.7, 10, 1.3, 13, 2],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.7, 10, 1.3, 13, 2]
       }
     });
     loadedUrl = url;
-    if (window.atlasLayerOrder && window.atlasLayerOrder.apply) { try { window.atlasLayerOrder.apply(m); } catch (e) {} }
+    if (window.atlasSyncDigitized200k) window.atlasSyncDigitized200k();
+    loadBounds(url);
   }
 
-  function setVisible(v) {
-    var m = map();
-    on = v;
-    if (btn) { btn.classList.toggle('on', v); btn.setAttribute('aria-pressed', v ? 'true' : 'false'); }
-    if (!m) return;
-    [FILL, CONTACT, FAULT].forEach(function (id) { if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', v ? 'visible' : 'none'); });
-    if (!v) closePopup();
+  function syncButton() {
+    if (!btn) return;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.hidden = !manifest && !on;
   }
 
   function checkManifest(force) {
     var now = Date.now();
+    if (pending) return pending;
     if (!force && now - lastCheck < REFRESH_MS) return Promise.resolve(manifest);
     lastCheck = now;
-    return fetch(MANIFEST, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) {
+    pending = fetch(MANIFEST, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) {
       if (!r.ok) return null;
       return r.json();
     }).then(function (mf) {
-      if (!mf || !mf.url) return manifest;
-      manifest = mf;
-      if (mf.url !== loadedUrl && (on || loadedUrl)) addLayers(mf.url);
-      if (btn) btn.hidden = false;
-      return mf;
-    }).catch(function () { return manifest; });
+      if (mf && mf.url) {
+        manifest = mf;
+        if (on && map() && (mf.url !== loadedUrl || !map().getSource(SRC))) addLayers(mf.url);
+        syncButton();
+      }
+      pending = null;
+      return manifest;
+    }).catch(function () { pending = null; return manifest; });
+    return pending;
+  }
+
+  function setOn(v, changed) {
+    on = !!v;
+    if (changed) opts = changed;
+    syncButton();
+    if (!on) {
+      closePopup();
+      removeLayers();
+      legendSig = '';
+      return Promise.resolve(false);
+    }
+    if (!legendRows.length) legendRows = [entry('#75695e', TEXT.contacts, 'line'), entry('#d7191c', TEXT.faults, 'line')];
+    return checkManifest(true).then(function (mf) {
+      if (!on || !mf || !mf.url) return false;
+      var m = map();
+      if (m && !m.getSource(SRC)) addLayers(mf.url);
+      return !!(m && m.getSource(SRC));
+    });
   }
 
   function closePopup() { if (popup) { popup.remove(); popup = null; } }
@@ -153,6 +266,50 @@
   }
 
   var lastProps = null, lastLngLat = null;
+
+  function shownRect(el) {
+    if (!el || el.hidden) return null;
+    var cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return null;
+    var r = el.getBoundingClientRect();
+    return r.width && r.height ? r : null;
+  }
+
+  function fitPopup() {
+    if (!popup) return;
+    var el = popup.getElement();
+    if (!el) return;
+    el.style.translate = '';
+    if (window.matchMedia('(max-width:700px)').matches) return;
+    var m = map();
+    var c = m.getContainer().getBoundingClientRect();
+    var r = el.getBoundingClientRect();
+    var left = Math.max(0, c.left) + 8;
+    var right = Math.min(window.innerWidth, c.right) - 8;
+    var top = Math.max(0, c.top) + 8;
+    var bottom = Math.min(window.innerHeight, c.bottom) - 8;
+    var panel = document.body.classList.contains('panel-closed') ? null : shownRect(document.getElementById('panel'));
+    if (panel && panel.right > left) left = panel.right + 8;
+    var legend = shownRect(document.getElementById('legend'));
+    var x = r.left;
+    x = Math.max(x, left);
+    if (x + r.width > right) x = Math.max(left, right - r.width);
+    var y = r.top;
+    if (y + r.height > bottom) y = Math.max(top, bottom - r.height);
+    if (y < top) y = top;
+    if (legend && x + r.width > legend.left && x < legend.right && y + r.height > legend.top && y < legend.bottom) {
+      var alt = legend.left - 8 - r.width;
+      if (alt >= left) x = alt;
+    }
+    var hide = shownRect(document.getElementById('layers-btn'));
+    if (hide && x < hide.right && x + r.width > hide.left && y < hide.bottom && y + r.height > hide.top) {
+      var below = hide.bottom + 8;
+      if (below + r.height <= bottom) y = below;
+    }
+    var dx = Math.round(x - r.left), dy = Math.round(y - r.top);
+    if (dx || dy) el.style.translate = dx + 'px ' + dy + 'px';
+  }
+
   function showPopup(lngLat, p) {
     var m = map();
     closePopup();
@@ -162,17 +319,20 @@
     popup = new maplibregl.Popup({ maxWidth: '320px', className: 'atlas-pop digitized200k-pop' }).setLngLat(lngLat).setDOMContent(box).addTo(m);
     var me = popup;
     popup.on('close', function () { if (popup === me) popup = null; });
+    fitPopup();
   }
 
   function onMapClick(e) {
     var m = map();
     if (!on || !m || !m.getLayer(FILL)) return false;
+    if (m.getLayoutProperty(FILL, 'visibility') === 'none') { closePopup(); return false; }
     var hits = m.queryRenderedFeatures(e.point, { layers: [FILL] });
     if (!hits.length) { closePopup(); return false; }
     showPopup(e.lngLat, hits[0].properties || {});
     return true;
   }
 
+  var toggle = null;
   function insertButton() {
     if (btn && document.body.contains(btn)) return;
     var anchor = document.getElementById('geo200-toggle');
@@ -183,18 +343,9 @@
     wrap.innerHTML = '<button type="button" class="map-btn ov-btn" id="digitized200k-toggle" aria-pressed="false"' + (manifest ? '' : ' hidden') + ' style="-webkit-tap-highlight-color:transparent"><span class="ov-box"></span><span data-i18n="layer.digitized200k"></span></button>';
     block.after(wrap);
     btn = wrap.querySelector('button');
-    var label = btn.querySelector('[data-i18n]');
-    label.textContent = t('layer.digitized200k');
-    btn.classList.toggle('on', on);
-    btn.addEventListener('click', function () {
-      var next = !on;
-      if (next && !loadedUrl) {
-        checkManifest(true).then(function (mf) { if (mf && mf.url) { if (!loadedUrl) addLayers(mf.url); setVisible(true); } });
-        return;
-      }
-      setVisible(next);
-      if (next) checkManifest(false);
-    });
+    btn.querySelector('[data-i18n]').textContent = t('layer.digitized200k');
+    syncButton();
+    btn.addEventListener('click', function () { if (toggle) toggle(); });
   }
 
   function start() {
@@ -202,19 +353,37 @@
     (function wait() {
       if (map() && document.getElementById('geo200-toggle')) {
         insertButton();
-        checkManifest(true);
+        if (!manifest && !pending) checkManifest(true);
         var m = map();
-        m.on('styledata', function () { if (loadedUrl && !m.getSource(SRC) && m.isStyleLoaded()) { var u = loadedUrl; loadedUrl = null; addLayers(u); } });
-        setInterval(function () { if (on) checkManifest(false); }, REFRESH_MS);
-        if (window.atlasI18n && window.atlasI18n.onChange) window.atlasI18n.onChange(function () {
-          if (btn) btn.querySelector('[data-i18n]').textContent = t('layer.digitized200k');
-          if (popup && lastProps) showPopup(lastLngLat, lastProps);
+        m.on('styledata', function () {
+          if (on && loadedUrl && !m.getSource(SRC) && m.isStyleLoaded()) { var u = loadedUrl; loadedUrl = null; addLayers(u); }
         });
-        window.atlasDigitized200k = { onMapClick: onMapClick, refresh: function () { return checkManifest(true); }, active: function () { return on; } };
+        m.on('idle', updateLegend);
+        m.on('move', fitPopup);
+        m.on('resize', fitPopup);
+        var panelToggle = document.getElementById('layers-btn');
+        if (panelToggle) panelToggle.addEventListener('click', function () { setTimeout(fitPopup, 350); });
+        setInterval(function () { if (on) checkManifest(false); }, REFRESH_MS);
         return;
       }
       if (++tries < 200) setTimeout(wait, 150);
     })();
   }
+
+  if (window.atlasI18n && window.atlasI18n.onChange) window.atlasI18n.onChange(function () {
+    if (btn) btn.querySelector('[data-i18n]').textContent = t('layer.digitized200k');
+    if (popup && lastProps) showPopup(lastProps && lastLngLat, lastProps);
+  });
+
+  window.atlasDigitized200k = {
+    onMapClick: onMapClick,
+    closePopup: closePopup,
+    refresh: function () { return checkManifest(true); },
+    active: function () { return on; },
+    setOn: setOn,
+    setToggle: function (fn) { toggle = fn; },
+    legend: function () { return legendRows; },
+    bbox: function () { return bounds; }
+  };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

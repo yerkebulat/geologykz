@@ -163,6 +163,15 @@
       if (m.overlay || g.overlay) { m.overlay = true; ovs[m.id] = m; } else all[m.id] = m;
     });
   });
+  if (SITE.mode === 'atlas') {
+    const dg = I18N.STR && I18N.STR['layer.digitized200k'];
+    ovs.digitized200k = {
+      id: 'digitized200k', overlay: true, kind: 'fill', fillOpacity: 0.85,
+      title: dg ? dg.en : 'Digitized geology 1:200k (beta)',
+      title_ru: dg ? dg.ru : '', title_kk: dg ? dg.kk : '',
+      legend: []
+    };
+  }
   // Overlay layers (independent toggles); draw order comes from the Active layers stack.
   const OV_ORDER = { fill: 0, line: 1, point: 2 };
   const OV_STORE = 'atlas-overlays-v2';
@@ -956,7 +965,7 @@
       keyLayers(k).forEach(lid => {
         const lyr = map.getLayer(lid);
         if (!lyr || !queryable[lyr.type]) return;
-        if (/-lb$/.test(lid)) return;
+        if (/-lb$/.test(lid) || k === 'ov:digitized200k') return;
         layerKey.set(lid, k);
       });
     });
@@ -1184,7 +1193,20 @@
     const run = () => { tick = false; barSyncs.forEach(fn => fn()); };
     map.on('zoom', () => { if (!tick) { tick = true; requestAnimationFrame(run); } });
   }
+  if (window.atlasDigitized200k) window.atlasDigitized200k.setToggle(() => toggleOverlay('digitized200k'));
   async function addOverlay(id) {
+    if (id === 'digitized200k') {
+      const o = ovs[id], k = 'ov:' + id, d = window.atlasDigitized200k;
+      if (!d) return;
+      setLoading(k, true);
+      const ok = await d.setOn(true, changed => {
+        if (changed === 'legend') { o.legend = d.legend(); renderLegend(); }
+        else if (changed === 'bounds') { o.bbox = d.bbox(); renderActive(); }
+      });
+      setLoading(k, false);
+      if (ok && ovOn.has(id)) { o.bbox = d.bbox(); o.legend = d.legend(); finishOverlay(o, k); }
+      return;
+    }
     if (id === 'observations') { if (window.atlasObs) window.atlasObs.setOn(true); return; }
     const m = ovs[id]; if (!m) return;
     const k = 'ov:' + id;
@@ -1297,6 +1319,12 @@
     finishOverlay(m, k);
   }
   function removeOverlay(id) {
+    if (id === 'digitized200k') {
+      if (window.atlasDigitized200k) window.atlasDigitized200k.setOn(false);
+      setLoading('ov:' + id, false);
+      renderLegend();
+      return;
+    }
     if (id === 'observations') { if (window.atlasObs) window.atlasObs.setOn(false); return; }
     const m = ovs[id]; if (!m) return;
     const lid = ovLayerId(m);
@@ -1322,7 +1350,7 @@
   }
   function syncButtons() {
     document.querySelectorAll('.map-btn').forEach(b => {
-      if (b.id === 'eqazyna-toggle' || /^geo\d+-toggle$/.test(b.id) || b.id === 'fig1b-toggle' || b.id === 'itm-toggle' || (b.id && (b.id.startsWith('process-') || b.id.startsWith('crust-')))) return;
+      if (b.id === 'eqazyna-toggle' || b.id === 'digitized200k-toggle' || /^geo\d+-toggle$/.test(b.id) || b.id === 'fig1b-toggle' || b.id === 'itm-toggle' || (b.id && (b.id.startsWith('process-') || b.id.startsWith('crust-')))) return;
       const on = b.dataset.ov ? ovOn.has(b.dataset.id) : mainsOn.has(b.dataset.id);
       b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
     });
@@ -1453,6 +1481,7 @@
     return null;
   }
   function swatchOf(k) {
+    if (k === 'ov:digitized200k') return { c: '#67a599', g: '' };
     if (k === 'eq') return { c: '#1d6fa8', g: '' };
     if (k === 'pr:open') return { c: '#22c55e', g: '' };
     if (k === 'pr:dec') return { c: '#c026d3', g: '' };
@@ -1587,6 +1616,7 @@
     window.atlasLayerOrder.apply(map, layerOrderCtx());
   }
   window.atlasOrderLayers = orderLayers;
+  window.atlasSyncDigitized200k = () => { applyKeyOpacity('ov:digitized200k'); orderLayers(); };
   // Safety net: any layer added or moved by any module (lazy overlays, scans, tools, style or basemap switches) is put back in its band.
   (function () {
     let pending = false;
@@ -1845,6 +1875,7 @@
   }
   function toggleHid(k) {
     if (layerHid.has(k)) layerHid.delete(k); else layerHid.add(k);
+    if (k === 'ov:digitized200k' && layerHid.has(k) && window.atlasDigitized200k) window.atlasDigitized200k.closePopup();
     applyKeyVis(k); saveLayers(); renderActive(); renderLegend();
     pulseSwatch(document.querySelector(actRowSel(k)));
     notifyProfileLayers();
@@ -2301,7 +2332,7 @@
   }
   $('groups').addEventListener('click', e => {
     const b = e.target.closest('.map-btn'); if (!b) return;
-    if (b.id === 'eqazyna-toggle' || /^geo\d+-toggle$/.test(b.id) || b.id === 'fig1b-toggle' || b.id === 'itm-toggle' || (b.id && (b.id.startsWith('process-') || b.id.startsWith('crust-')))) return;
+    if (b.id === 'eqazyna-toggle' || b.id === 'digitized200k-toggle' || /^geo\d+-toggle$/.test(b.id) || b.id === 'fig1b-toggle' || b.id === 'itm-toggle' || (b.id && (b.id.startsWith('process-') || b.id.startsWith('crust-')))) return;
     if (b.dataset.ov) { toggleOverlay(b.dataset.id); return; }
     toggleMain(b.dataset.id);
   });
@@ -5102,7 +5133,7 @@
     if (window.atlasProfile && window.atlasProfile.click && window.atlasProfile.click(e)) return;
     if (window.atlasMeasure && window.atlasMeasure.click && window.atlasMeasure.click(e)) return;
     if (window.atlasObs && window.atlasObs.click && window.atlasObs.click(e)) return;
-    if (window.atlasDigitized200k && window.atlasDigitized200k.onMapClick && window.atlasDigitized200k.onMapClick(e)) return;
+    if (window.atlasDigitized200k && window.atlasDigitized200k.onMapClick && window.atlasDigitized200k.onMapClick(e)) { closeFeaturePopup(); clearSel(); return; }
     const text = e.lngLat.lat.toFixed(5) + ', ' + e.lngLat.lng.toFixed(5);
     const cl = clusterAt(e.point);
     if (cl) {
