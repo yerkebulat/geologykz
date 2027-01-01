@@ -1540,7 +1540,7 @@
     if (k === 'fig1b') return map.getLayer(FIG1B.id) ? [FIG1B.id] : [];
     if (k === 'itm') return [ITM.id + '-img', ITM.id + '-pt'].filter(id => map.getLayer(id));
     if (k.startsWith('crust:')) return window.atlasCrust ? window.atlasCrust.layersFor(k) : [];
-    if (isSheet(k)) return styleLayers().map(l => l.id).filter(id => id === k + '-fill' || id === k + '-outline' || id.startsWith(k + '-scan-'));
+    if (isSheet(k)) return styleLayers().map(l => l.id).filter(id => id === k + '-fill' || id === k + '-outline' || id === k + '-note-outline' || id.startsWith(k + '-scan-'));
     return [];
   }
   function keyBbox(k) {
@@ -1650,6 +1650,7 @@
       }
       if (/^geo\d+-fill$/.test(id)) { setPaint(id, 'fill-opacity', 0.18 * v); return; }
       if (/^geo\d+-outline$/.test(id)) { setPaint(id, 'line-opacity', v); return; }
+      if (/^geo\d+-note-outline$/.test(id)) { setPaint(id, 'line-opacity', 0.9 * v); return; }
       if (typ === 'fill') {
         if (main) setPaint(id, 'fill-opacity', ['case', ['has', 'h'], v * 0.6, v]);
         else {

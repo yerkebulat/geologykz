@@ -237,6 +237,7 @@
       if (!m.getLayer(CONTACT)) {
         m.addLayer({
           id: CONTACT, type: 'line', source: SRC, 'source-layer': 'contacts',
+          minzoom: 5,
           metadata: { 'atlas:band': 'line' },
           layout: { visibility: vis, 'line-join': 'round' },
           paint: { 'line-color': 'rgba(60,50,40,0.55)', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.3, 10, 0.6, 13, 0.9] }

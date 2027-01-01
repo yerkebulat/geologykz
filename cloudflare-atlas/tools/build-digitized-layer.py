@@ -960,9 +960,138 @@ def collect_seamless(keep, tmp, include_faults=True):
     print(f'  joined {seam_joins} fault pairs across sheet seams ({len(faults)} final faults)')
     return units, contacts, mismatch_feats, faults, sources
 
+
+def overview_units(units, keep, step=0.02):
+    """Continuous, generalized colored units for zooms below 5."""
+    import cv2
+    import numpy as np
+    import shapely
+
+    geoms = [shape(u["geometry"]) for u in units]
+    if not geoms:
+        return []
+    bounds = shapely.total_bounds(geoms)
+    # Limit memory if the digitized area grows.
+    width_deg = max(bounds[2] - bounds[0], step)
+    height_deg = max(bounds[3] - bounds[1], step)
+    step = max(step, math.sqrt(width_deg * height_deg / 6000000.0))
+    x0 = (math.floor(bounds[0] / step) - 2) * step
+    y1 = (math.ceil(bounds[3] / step) + 2) * step
+    w = int(math.ceil((bounds[2] - x0) / step)) + 2
+    h = int(math.ceil((y1 - bounds[1]) / step)) + 2
+
+    colors = {}
+    unit_colors = [0]
+    for u in units:
+        c = u["properties"].get("color") or "#d9d9d9"
+        unit_colors.append(colors.setdefault(c, len(colors) + 1))
+    footprint = unary_union([box(*sheet_id_to_bounds(sid)) for sid in keep])
+    shapely.prepare(footprint)
+    ids = np.zeros((h, w), dtype=np.int32)
+    shift = 4
+
+    def pts(coords):
+        a = np.asarray(coords, dtype=np.float64)
+        p = np.empty((len(a), 2), dtype=np.float64)
+        p[:, 0] = (a[:, 0] - x0) / step - 0.5
+        p[:, 1] = (y1 - a[:, 1]) / step - 0.5
+        return np.rint(p * (1 << shift)).astype(np.int32)
+
+    order = np.argsort(-shapely.area(geoms), kind="stable")
+    for idx in order:
+        i = int(idx)
+        for p in extract_polys(geoms[i]):
+            ext = pts(p.exterior.coords)
+            if not p.interiors:
+                cv2.fillPoly(ids, [ext], i + 1, lineType=cv2.LINE_8, shift=shift)
+                continue
+            xs = ext[:, 0] >> shift
+            ys = ext[:, 1] >> shift
+            a = max(0, int(xs.min()) - 1)
+            b = min(w, int(xs.max()) + 2)
+            d = max(0, int(ys.min()) - 1)
+            e = min(h, int(ys.max()) + 2)
+            if b <= a or e <= d:
+                continue
+            mask = np.zeros((e - d, b - a), dtype=np.uint8)
+            off = np.array([a << shift, d << shift], dtype=np.int32)
+            cv2.fillPoly(mask, [ext - off], 1, lineType=cv2.LINE_8, shift=shift)
+            for ring in p.interiors:
+                cv2.fillPoly(mask, [pts(ring.coords) - off], 0, lineType=cv2.LINE_8, shift=shift)
+            ids[d:e, a:b][mask.astype(bool)] = i + 1
+
+    color_raster = np.asarray(unit_colors, dtype=np.int32)[ids]
+    out = []
+    for color, cid in colors.items():
+        mask = (color_raster == cid).astype(np.uint8)
+        n, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=4)
+        if n <= 1:
+            continue
+        left, top, ww, hh = cv2.boundingRect(mask)
+        runs = defaultdict(list)
+        for row in range(top, top + hh):
+            arr = labels[row, left:left + ww]
+            change = np.flatnonzero(np.diff(np.concatenate(([0], arr, [0]))))
+            if len(change) < 2:
+                continue
+            values = arr[change[:-1]]
+            for j in np.flatnonzero(values):
+                a = int(change[j]) + left
+                b = int(change[j + 1]) + left
+                runs[int(values[j])].append((a, row, b, row + 1))
+        for comp, rs in runs.items():
+            a = np.asarray(rs, dtype=np.float64)
+            boxes = shapely.box(x0 + a[:, 0] * step, y1 - a[:, 3] * step,
+                                x0 + a[:, 2] * step, y1 - a[:, 1] * step)
+            merged = shapely.union_all(boxes).simplify(step * 0.65, preserve_topology=True)
+            if not footprint.covers(merged):
+                merged = merged.intersection(footprint)
+            polys = extract_polys(merged)
+            if not polys:
+                continue
+            longest = max(rs, key=lambda r: r[2] - r[0])
+            rep = int(ids[longest[1], (longest[0] + longest[2] - 1) // 2]) - 1
+            props = dict(units[rep]["properties"])
+            props["color"] = color
+            geom = polys[0] if len(polys) == 1 else MultiPolygon(polys)
+            out.append({"type": "Feature", "geometry": mapping(geom), "properties": props})
+    return out
+
+
+def build_overview(units, faults, keep, tmp):
+    ov = overview_units(units, keep)
+    up = os.path.join(tmp, "overview_units.geojson")
+    fp = os.path.join(tmp, "overview_faults.geojson")
+    with open(up, "w") as f:
+        json.dump({"type": "FeatureCollection", "features": ov}, f, ensure_ascii=False)
+    simple_faults = []
+    for fault in faults:
+        g = shape(fault["geometry"]).simplify(0.01, preserve_topology=True)
+        if not g.is_empty:
+            simple_faults.append({"type": "Feature", "geometry": mapping(g), "properties": fault["properties"]})
+    with open(fp, "w") as f:
+        json.dump({"type": "FeatureCollection", "features": simple_faults}, f, ensure_ascii=False)
+    path = os.path.join(tmp, "overview.pmtiles")
+    subprocess.run([
+        "tippecanoe", "-o", path, "--force",
+        "-Z0", "-z4",
+        "--no-feature-limit", "--no-tile-size-limit",
+        "--detect-shared-borders",
+        "--simplification=2",
+        "--full-detail=12", "--low-detail=12", "--minimum-detail=12",
+        "--no-tiny-polygon-reduction",
+        "-L", "units:" + up,
+        "-L", "faults:" + fp,
+        "--name", "Digitized geology 1:200k",
+        "--quiet",
+    ], check=True)
+    log("overview units: %d (%.2f MB)" % (len(ov), os.path.getsize(path) / 1e6))
+    return path
+
+
 def content_hash(keep, units, contacts, mismatches, faults):
     h = hashlib.sha256()
-    h.update(b"v4-harmonized-palette")
+    h.update(b"v5-low-zoom-overview")
     h.update(json.dumps(keep).encode())
     h.update(json.dumps(units, sort_keys=True, separators=(",", ":")).encode())
     h.update(json.dumps(contacts, sort_keys=True, separators=(",", ":")).encode())
@@ -1121,8 +1250,9 @@ def main():
         json.dump({"type": "FeatureCollection", "features": mismatches}, open(smp, "w"), ensure_ascii=False)
         json.dump({"type": "FeatureCollection", "features": faults}, open(fp, "w"), ensure_ascii=False)
         out = os.path.join(WORK, "digitized200k-%s.pmtiles" % version)
+        detail = os.path.join(tmp, "detail.pmtiles")
         cmd = [
-            "tippecanoe", "-o", out, "--force",
+            "tippecanoe", "-o", detail, "--force",
             "-Z5", "-z13",
             "--no-feature-limit", "--no-tile-size-limit",
             "--detect-shared-borders", "--coalesce-smallest-as-needed",
@@ -1136,6 +1266,20 @@ def main():
             "--quiet",
         ]
         subprocess.run(cmd, check=True)
+        overview = build_overview(units, faults, keep, tmp)
+        combined = os.path.join(tmp, "combined.pmtiles")
+        subprocess.run(["pmtiles", "merge", "-q", detail, overview, combined], check=True)
+        metadata_path = os.path.join(tmp, "metadata.json")
+        metadata = json.loads(subprocess.run(
+            ["pmtiles", "show", combined, "--metadata"], check=True, capture_output=True, text=True
+        ).stdout)
+        for layer in metadata.get("vector_layers", []):
+            if layer.get("id") in ("units", "faults"):
+                layer["minzoom"] = 0
+        with open(metadata_path, "w") as f:
+            json.dump(metadata, f)
+        subprocess.run(["pmtiles", "edit", "-q", combined, "--metadata", metadata_path], check=True)
+        shutil.move(combined, out)
         size = os.path.getsize(out)
         log("pmtiles: %s (%.1f MB)" % (out, size / 1e6))
 
