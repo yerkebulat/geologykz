@@ -1347,16 +1347,31 @@
     (Array.isArray(m.files) ? m.files : []).forEach((p, i) => { const x = lid + '-s-' + i; if (map.getLayer(x)) map.removeLayer(x); if (map.getSource(x)) map.removeSource(x); });
     renderLegend();
   }
+  // A layer hidden with the eye in Active layers kept that hidden flag after it was
+  // switched off, so switching it on again from the Maps list drew it invisible.
+  // Switching a layer on from the Maps list now always shows it, and switching on a
+  // layer that is on but hidden shows it again instead of switching it off.
+  function showIfHidden(k) {
+    if (!layerHid.has(k)) return false;
+    layerHid.delete(k);
+    applyKeyVis(k);
+    saveLayers();
+    return true;
+  }
   function toggleOverlay(id) {
+    const k = 'ov:' + id;
     if (id === 'observations') {
+      if (ovOn.has(id) && showIfHidden(k)) { syncButtons(); syncList(); renderLegend(); return; }
       if (ovOn.has(id)) ovOn.delete(id); else ovOn.add(id);
+      layerHid.delete(k);
       if (window.atlasObs) window.atlasObs.setOn(ovOn.has(id));
       try { localStorage.setItem(OV_STORE, JSON.stringify([...ovOn])); } catch (e) {}
       syncButtons(); syncList(); renderLegend();
       return;
     }
-    if (ovOn.has(id)) { ovOn.delete(id); removeOverlay(id); }
-    else { ovOn.add(id); addOverlay(id); }
+    if (ovOn.has(id) && showIfHidden(k)) { syncButtons(); syncList(); renderLegend(); return; }
+    if (ovOn.has(id)) { ovOn.delete(id); removeOverlay(id); layerHid.delete(k); }
+    else { layerHid.delete(k); ovOn.add(id); addOverlay(id); }
     try { localStorage.setItem(OV_STORE, JSON.stringify([...ovOn])); } catch (e) {}
     syncButtons(); syncList(); renderLegend();
   }
@@ -1399,8 +1414,10 @@
     if (map.getSource('atlas-m-' + id)) map.removeSource('atlas-m-' + id);
   }
   function toggleMain(id) {
-    if (mainsOn.has(id)) { mainsOn.delete(id); removeMain(id); }
-    else { mainsOn.add(id); addMain(id); }
+    const k = 'm:' + id;
+    if (mainsOn.has(id) && showIfHidden(k)) { syncButtons(); syncList(); renderLegend(); return; }
+    if (mainsOn.has(id)) { mainsOn.delete(id); removeMain(id); layerHid.delete(k); }
+    else { layerHid.delete(k); mainsOn.add(id); addMain(id); }
     syncButtons(); syncList(); renderLegend();
   }
 
