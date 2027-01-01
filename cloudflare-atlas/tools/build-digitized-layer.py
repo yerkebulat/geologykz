@@ -395,14 +395,25 @@ def qualifying():
             queue = read_json(qp)
         except Exception:
             queue = None
+    blind = None
+    bp = os.path.join(OUTPUTS, "blind_audit.json")
+    if os.path.exists(bp):
+        try:
+            blind = (read_json(bp) or {}).get("sheets") or {}
+        except Exception:
+            blind = None
     keep, report = [], []
     for s in sheet_dirs():
         backend, uniform, contact = status_of(s, queue)
-        ok = (
-            backend == "manual"
-            and uniform is not None and uniform >= MIN_UNIFORM
-            and contact is not None and contact >= MIN_CONTACT
-        )
+        b = blind.get(s) if blind else None
+        if b is not None:
+            ok = (b.get("status") == "pass")
+        else:
+            ok = (
+                backend == "manual"
+                and uniform is not None and uniform >= MIN_UNIFORM
+                and contact is not None and contact >= MIN_CONTACT
+            )
         report.append((s, backend, uniform, contact, ok))
         if ok:
             keep.append(s)
