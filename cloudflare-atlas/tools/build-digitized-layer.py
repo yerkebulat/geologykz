@@ -809,12 +809,32 @@ def collect_seamless(keep, tmp, include_faults=True):
         comps[find(i)].append(all_polys[i])
 
     final_polys = []
+    # Keep the corrected attribution of these sheets when joining sheets.
+    preserve_sheets = {"M-42-IX", "M-42-X"}
+    groups = []
     for items in comps.values():
-        if len(items) == 1:
+        if len(items) > 1 and any(it["sheet"] in preserve_sheets for it in items):
+            preserved = defaultdict(list)
+            rest = []
+            for it in items:
+                if it["sheet"] in preserve_sheets:
+                    preserved[(it["code"], it["age"], it["suite"], it["name"])].append(it)
+                else:
+                    rest.append(it)
+            for group in preserved.values():
+                groups.append((group, None))
+            if rest:
+                # Neighboring sheets retain the attribution they had before this split.
+                groups.append((rest, max(items, key=lambda x: x["area"])))
+        else:
+            groups.append((items, None))
+
+    for items, preserved_rep in groups:
+        if len(items) == 1 and preserved_rep is None:
             final_polys.append(items[0])
             continue
         merged = make_valid(unary_union([it["geom"] for it in items]))
-        rep = max(items, key=lambda x: x["area"])
+        rep = preserved_rep if preserved_rep is not None else max(items, key=lambda x: x["area"])
         sheets_set = sorted(set(it["sheet"] for it in items))
         sheet_lbl = sheets_set[0] if len(sheets_set) == 1 else ",".join(sheets_set[:3])
         all_interp = all(it["interpolated"] for it in items)
