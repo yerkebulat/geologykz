@@ -135,7 +135,7 @@ def parse_two_level_code(code):
     c_clean = re.sub(r"_\d+$", "", c).strip()
     if (
         not c_clean
-        or c_clean.upper() in ("SKIP", "UNKNOWN", "NONE", "NULL")
+        or c_clean.upper() in ("SKIP", "UNKNOWN", "UNK", "NONE", "NULL")
         or (c_clean.startswith("U") and c_clean[1:].isdigit())
         or c_clean.startswith("UNK_")
         or c_clean.isdigit()

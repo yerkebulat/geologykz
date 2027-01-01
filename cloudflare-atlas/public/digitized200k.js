@@ -245,12 +245,13 @@
       if (!m.getLayer(SEAM)) {
         m.addLayer({
           id: SEAM, type: 'line', source: SRC, 'source-layer': 'seam_mismatches',
+          minzoom: 10,
           metadata: { 'atlas:band': 'line' },
           layout: { visibility: vis, 'line-join': 'round', 'line-cap': 'butt' },
           paint: {
-            'line-color': 'rgba(95,68,54,0.75)',
-            'line-dasharray': [4, 3],
-            'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.6, 10, 1.0, 13, 1.4]
+            'line-color': 'rgba(95,68,54,0.45)',
+            'line-dasharray': [3, 3],
+            'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.7, 13, 1.1]
           }
         });
       }
