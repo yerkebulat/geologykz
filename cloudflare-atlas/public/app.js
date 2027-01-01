@@ -176,7 +176,10 @@
       id: 'digitized-faults-200k', overlay: true, kind: 'line',
       title: df ? df.en : 'Digitized faults 1:200k (beta)',
       title_ru: df ? df.ru : '', title_kk: df ? df.kk : '',
-      legend: []
+      legend: [
+        { t: 0, c: '#b31217', l: 'Fault', l_ru: 'Разлом', l_kk: 'Жарылым', g: 'line' },
+        { t: 0, c: '#b31217', l: 'Inferred fault', l_ru: 'Предполагаемый разлом', l_kk: 'Болжамды жарылым', g: 'line', dash: true }
+      ]
     };
   }
   // Overlay layers (independent toggles); draw order comes from the Active layers stack.
@@ -1491,7 +1494,7 @@
   }
   function swatchOf(k) {
     if (k === 'ov:digitized200k') return { c: '#67a599', g: '' };
-    if (k === 'ov:digitized-faults-200k') return { c: '#d7191c', g: 'line' };
+    if (k === 'ov:digitized-faults-200k') return { c: '#b31217', g: 'line' };
     if (k === 'eq') return { c: '#1d6fa8', g: '' };
     if (k === 'pr:open') return { c: '#22c55e', g: '' };
     if (k === 'pr:dec') return { c: '#c026d3', g: '' };
@@ -2140,7 +2143,8 @@
       const seen = new Set();
       items.forEach(e => {
         const key = e.c + '|' + (m.id === 'mineral-kz-lithology' ? pickLeg(e) : e.l); if (seen.has(key)) return; seen.add(key);
-        h += `<div class="lg-row"><span class="sw ${e.g === 'fill' ? '' : e.g}" style="background:${esc(e.c)}"></span><span>${esc(pickLeg(e) || (m.themes && m.themes[t]) || '')}</span></div>`;
+        const bg = e.dash ? `repeating-linear-gradient(90deg,${esc(e.c)} 0 5px,transparent 5px 8px)` : esc(e.c);
+        h += `<div class="lg-row"><span class="sw ${e.g === 'fill' ? '' : e.g}" style="background:${bg}"></span><span>${esc(pickLeg(e) || (m.themes && m.themes[t]) || '')}</span></div>`;
       });
     });
     return h;

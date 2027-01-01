@@ -48,6 +48,7 @@ ACCOUNT = os.environ.get("CLOUDFLARE_ACCOUNT_ID") or os.environ.get("R2_ACCOUNT_
 PREFIX = "digitized/"
 MANIFEST_KEY = PREFIX + "manifest.json"
 MIN_UNIFORM = 90.0
+MIN_CONTACT = 70.0
 KEEP_VERSIONS = 3
 SLIVER_KM2 = 0.05
 
@@ -237,7 +238,7 @@ def sheet_dirs():
 
 
 def status_of(sheet, queue):
-    backend, uniform = None, None
+    backend, uniform, contact = None, None, None
     qc_path = os.path.join(OUTPUTS, sheet, "qc_report.json")
     if os.path.exists(qc_path):
         try:
@@ -246,6 +247,9 @@ def status_of(sheet, queue):
             up = qc.get("uniform_points")
             if isinstance(up, dict) and up.get("accuracy_pct") is not None:
                 uniform = float(up["accuracy_pct"])
+            cp = qc.get("contact_points_within_100m")
+            if isinstance(cp, dict) and cp.get("accuracy_pct") is not None:
+                contact = float(cp["accuracy_pct"])
         except Exception:
             pass
     q = (queue.get("sheets") or {}).get(sheet) if queue else None
@@ -254,9 +258,11 @@ def status_of(sheet, queue):
             backend = q.get("backend")
         if uniform is None and q.get("uniform_pct") is not None:
             uniform = float(q["uniform_pct"])
+        if contact is None and q.get("contact_pct") is not None:
+            contact = float(q["contact_pct"])
         if q.get("status") not in (None, "done"):
-            return backend, None
-    return backend, uniform
+            return backend, None, None
+    return backend, uniform, contact
 
 
 def qualifying():
@@ -269,9 +275,13 @@ def qualifying():
             queue = None
     keep, report = [], []
     for s in sheet_dirs():
-        backend, uniform = status_of(s, queue)
-        ok = backend == "manual" and uniform is not None and uniform >= MIN_UNIFORM
-        report.append((s, backend, uniform, ok))
+        backend, uniform, contact = status_of(s, queue)
+        ok = (
+            backend == "manual"
+            and uniform is not None and uniform >= MIN_UNIFORM
+            and contact is not None and contact >= MIN_CONTACT
+        )
+        report.append((s, backend, uniform, contact, ok))
         if ok:
             keep.append(s)
     return keep, report
@@ -298,7 +308,7 @@ def _process_sheet_seamless(sid, u_feats, overrides):
         p = dict(f.get("properties") or {})
         fid = p.get("face_id")
         if fid and fid in overrides:
-            p["code"] = overrides[fid].get("code", p.get("code", ""))
+            ov = overrides[fid]; p["code"] = ov if isinstance(ov, str) else ov.get("code", p.get("code", ""))
         code = str(p.get("code") or "")
         age, suite = parse_two_level_code(code)
         if suite.startswith("UNK") or (suite.startswith("U") and suite[1:].isdigit()):
@@ -562,17 +572,21 @@ def collect_seamless(keep, tmp, include_faults=True):
             "age_b": age_b, "code_b": code_b, "length_deg": round(tot_deg, 5),
         })
 
-    # Merge contact lines for compact vector tiles
+    # Merge contact lines per 0.5-deg spatial bucket to keep RAM bounded and fast
     contacts = []
     if contact_lines:
-        u_c = unary_union(contact_lines)
-        merged_c = linemerge(u_c) if isinstance(u_c, MultiLineString) else u_c
-        for ln in extract_lines(merged_c):
-            contacts.append({
-                "type": "Feature",
-                "geometry": mapping(ln),
-                "properties": {},
-            })
+        buckets = defaultdict(list)
+        for ln in contact_lines:
+            b = ln.bounds
+            buckets[(int(math.floor(b[0] * 2)), int(math.floor(b[1] * 2)))].append(ln)
+        for b_lns in buckets.values():
+            merged_c = linemerge(MultiLineString(b_lns)) if len(b_lns) > 1 else b_lns[0]
+            for ln in extract_lines(merged_c):
+                contacts.append({
+                    "type": "Feature",
+                    "geometry": mapping(ln),
+                    "properties": {},
+                })
 
     # Write seam_mismatches.json into outputs/stitched/
     try:
@@ -714,8 +728,8 @@ def main():
         return 0
 
     keep, report = qualifying()
-    for s, backend, uniform, ok in report:
-        log("%-10s backend=%-7s uniform=%-6s %s" % (s, backend, uniform, "INCLUDE" if ok else "skip"))
+    for s, backend, uniform, contact, ok in report:
+        log("%-10s backend=%-7s uniform=%-6s contact=%-6s %s" % (s, backend, uniform, contact, "INCLUDE" if ok else "skip"))
     if not keep:
         log("no qualifying sheets, nothing to do")
         return 0

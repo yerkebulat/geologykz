@@ -11,6 +11,7 @@
   var CONTACT = 'atlas-ov-digitized200k-contact';
   var SEAM = 'atlas-ov-digitized200k-seam';
   var FAULT = 'atlas-ov-digitized-faults-200k';
+  var FAULT_INF = 'atlas-ov-digitized-faults-200k-inferred';
   var MANIFEST = '/tiles/digitized/manifest.json';
   var REFRESH_MS = 5 * 60 * 1000;
 
@@ -84,10 +85,14 @@
     intrusive: { en: 'Intrusive rocks', ru: 'Интрузивные породы', kk: 'Интрузивті жыныстар' },
     contacts: { en: 'Geological contacts', ru: 'Геологические контакты', kk: 'Геологиялық шекаралар' },
     seam: { en: 'Sheet seam difference', ru: 'Расхождение на стыке листов', kk: 'Парақ түйісуіндегі айырмашылық' },
-    faults: { en: 'Faults (1:200k)', ru: 'Разломы (1:200 000)', kk: 'Жарылымдар (1:200 000)' }
+    faults: { en: 'Fault', ru: 'Разлом', kk: 'Жарылым' },
+    faultsInferred: { en: 'Inferred fault', ru: 'Предполагаемый разлом', kk: 'Болжамды жарылым' }
   };
   function entry(c, names, g) { return { t: 0, c: c, l: names.en, l_ru: names.ru, l_kk: names.kk, g: g }; }
-  var faultLegendRows = [entry('#d7191c', TEXT.faults, 'line')];
+  var faultLegendRows = [
+    entry('#b31217', TEXT.faults, 'line'),
+    { t: 0, c: '#b31217', l: TEXT.faultsInferred.en, l_ru: TEXT.faultsInferred.ru, l_kk: TEXT.faultsInferred.kk, g: 'line', dash: true }
+  ];
 
   function periodOf(age) {
     var a = String(age || '').trim();
@@ -178,7 +183,7 @@
     var m = map();
     if (!m) return;
     try {
-      if (m.getLayer(FAULT)) m.removeLayer(FAULT);
+      [FAULT_INF, FAULT].forEach(function (id) { if (m.getLayer(id)) m.removeLayer(id); });
     } catch (e) {}
     cleanupSourceIfUnused();
   }
@@ -188,7 +193,7 @@
     if (!m) return;
     if (!on && !faultsOn) {
       try {
-        [FAULT, SEAM, CONTACT, FILL].forEach(function (id) { if (m.getLayer(id)) m.removeLayer(id); });
+        [FAULT_INF, FAULT, SEAM, CONTACT, FILL].forEach(function (id) { if (m.getLayer(id)) m.removeLayer(id); });
         if (m.getSource(SRC)) m.removeSource(SRC);
       } catch (e) {}
       loadedUrl = null;
@@ -201,7 +206,7 @@
     ensureProtocol();
     if (loadedUrl && loadedUrl !== url) {
       try {
-        [FAULT, SEAM, CONTACT, FILL].forEach(function (id) { if (m.getLayer(id)) m.removeLayer(id); });
+        [FAULT_INF, FAULT, SEAM, CONTACT, FILL].forEach(function (id) { if (m.getLayer(id)) m.removeLayer(id); });
         if (m.getSource(SRC)) m.removeSource(SRC);
       } catch (e) {}
       loadedUrl = null;
@@ -259,11 +264,25 @@
       if (!m.getLayer(FAULT)) {
         m.addLayer({
           id: FAULT, type: 'line', source: SRC, 'source-layer': 'faults',
+          filter: ['!=', ['get', 'kind'], 'inferred'],
           metadata: { 'atlas:band': 'line' },
           layout: { visibility: fVis, 'line-join': 'round', 'line-cap': 'round' },
           paint: {
-            'line-color': '#d7191c',
-            'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.8, 10, 1.4, 13, 2.2]
+            'line-color': '#b31217',
+            'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1.4, 9, 1.8, 12, 2.4, 14, 2.8]
+          }
+        });
+      }
+      if (!m.getLayer(FAULT_INF)) {
+        m.addLayer({
+          id: FAULT_INF, type: 'line', source: SRC, 'source-layer': 'faults',
+          filter: ['==', ['get', 'kind'], 'inferred'],
+          metadata: { 'atlas:band': 'line' },
+          layout: { visibility: fVis, 'line-join': 'round', 'line-cap': 'butt' },
+          paint: {
+            'line-color': '#b31217',
+            'line-dasharray': [4, 2.5],
+            'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1.3, 9, 1.7, 12, 2.2, 14, 2.5]
           }
         });
       }
