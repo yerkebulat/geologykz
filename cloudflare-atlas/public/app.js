@@ -24,6 +24,19 @@
       const d = Number(s.get('cd'));
       if (isFinite(d) && d >= 0 && d <= 80) out.cd = Math.round(d / 10) * 10;
     }
+    // op=key:pct,... lists layer opacities that differ from the default, so a shared
+    // link opens with the sender's opacities. Values are clamped to 10-100.
+    if (s.has('op')) {
+      const op = {};
+      (s.get('op') || '').split(',').forEach(item => {
+        const i = item.lastIndexOf(':');
+        if (i <= 0) return;
+        const k = item.slice(0, i), n = Number(item.slice(i + 1));
+        if (!/^[a-z0-9:_-]+$/i.test(k) || !isFinite(n)) return;
+        op[k] = Math.max(10, Math.min(100, Math.round(n))) / 100;
+      });
+      out.op = op;
+    }
     if (s.has('cx')) {
       const pts = (s.get('cx') || '').split(';').map(pair => {
         const ab = pair.split(',').map(Number);
@@ -511,6 +524,12 @@
   }
   if (SAVED_VIEW && SAVED_VIEW.op && typeof SAVED_VIEW.op === 'object') {
     Object.keys(SAVED_VIEW.op).forEach(k => { layerOp[k] = SAVED_VIEW.op[k]; });
+  }
+  // A shared link's opacities win over the ones saved on this device. Layers the link
+  // does not list start from the default, not from this device's saved value.
+  if (HASH && HASH.op) {
+    Object.keys(layerOp).forEach(k => { delete layerOp[k]; });
+    Object.keys(HASH.op).forEach(k => { layerOp[k] = HASH.op[k]; });
   }
   function saveLayers() { try { localStorage.setItem(LAYER_STORE, JSON.stringify({ order, op: layerOp, hid: [...layerHid], mains: [...mainsOn], fig1b: fig1bOn, itm: itmOn, box: actOpen })); } catch (e) {} queueHash(); if (window.atlasCompare && window.atlasCompare.refresh) window.atlasCompare.refresh(); }
   function opOf(k) { const v = Number(layerOp[k]); return isFinite(v) && v >= 0 && v <= 1 ? v : 0.85; }
@@ -3031,6 +3050,10 @@
     if (!mn.length) p.delete('m'); else p.set('m', mn.join(','));
     if (!sp.length) p.delete('l'); else p.set('l', sp.join(','));
     if (gridOn) p.set('g', '1');
+    const activeOpKeys = new Set(pinnedKeys().concat(activeKeys()));
+    const ops = [...activeOpKeys].filter(k => layerOp[k] != null && Math.abs(opOf(k) - 0.85) > 0.001)
+      .sort().map(k => k + ':' + Math.max(10, Math.min(100, Math.round(opOf(k) * 100))));
+    if (ops.length) p.set('op', ops.join(','));
     if (basemap === 'sat') { p.set('bm', 'sat'); p.set('sat', satKind); }
     const obsId = (window.atlasObs && window.atlasObs.currentId) ? window.atlasObs.currentId() : '';
     if (obsId) p.set('obs', obsId);
