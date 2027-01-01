@@ -1397,10 +1397,12 @@
     if (pm) return 'pr:' + pm[1];
     const cm = /^crust-(moho|cov|sed|vs)-toggle$/.exec(b.id || '');
     if (cm) return 'crust:' + cm[1];
+    const sheet = SHEET_KEYS.find(k => b.id === k + '-toggle');
+    if (sheet) return sheet;
     if (/^geo\d+-toggle$/.test(b.id || '')) return b.id.replace(/-toggle$/, '');
     if (b.id === 'digitized200k-toggle' || b.id === 'digitized-faults-200k-toggle') return 'ov:' + b.id.replace(/-toggle$/, '');
     const id = b.dataset.id;
-    if (!id || id === 'observations') return null;
+    if (!id) return null;
     if (b.dataset.ov) return 'ov:' + id;
     return 'm:' + id;
   }
@@ -2410,22 +2412,31 @@
     other.appendChild(ibWrap.children[0]);
     other.appendChild(ibWrap.children[0]);
   }
-  // Runs before the layer's own toggle handler. A layer that is on, shown, but saved
-  // at near 0% opacity is brought back to the default instead of being switched off.
-  // Otherwise, once the toggle has run, a layer that ended up on gets the same reset.
+  // Runs before every layer's own toggle handler, so all layer types behave the same.
+  // A layer that is on but hidden or saved at near 0% opacity is shown again instead
+  // of being switched off. A layer that is off starts visible at a usable opacity.
   $('groups').addEventListener('click', e => {
     const b = e.target.closest('.map-btn'); if (!b) return;
     const k = mapBtnKey(b); if (!k) return;
-    if (keyOn(k) && !layerHid.has(k) && opTooLow(k)) {
-      e.preventDefault(); e.stopImmediatePropagation();
-      restoreLowOpacity(k);
-      syncList(); renderLegend();
+    const on = keyActive(k);
+    if (on) {
+      if (layerHid.has(k) || opTooLow(k)) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        restoreLowOpacity(k);
+        showIfHidden(k);
+        syncButtons(); syncList(); renderLegend();
+      }
       return;
     }
-    const wasOn = keyOn(k);
+    showIfHidden(k);
+    restoreLowOpacity(k);
     setTimeout(() => {
-      const shownAgain = wasOn && !layerHid.has(k);
-      if ((keyOn(k) || shownAgain) && restoreLowOpacity(k)) { syncList(); renderLegend(); }
+      if (keyActive(k)) {
+        restoreLowOpacity(k);
+        applyKeyVis(k);
+        applyKeyOpacity(k);
+        syncList(); renderLegend();
+      }
     }, 0);
   }, true);
   $('groups').addEventListener('click', e => {
