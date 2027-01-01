@@ -66,6 +66,8 @@ ROMAN_MAP = {
 AGE_PALETTE = [
     # Quaternary (unified cream-yellow across Q1..Q4)
     ("Q", "#fff5b8"),
+    # Undivided Cenozoic
+    ("Kz", "#ffe88a"),
     # Neogene & Plio-Pleistocene (unified golden-yellow across N, N1, N2, N2-Q)
     ("N", "#ffe448"),
     # Paleogene (unified warm orange across Pg1..Pg3)
@@ -214,9 +216,9 @@ def parse_two_level_code(code):
             return (("%s_%s" % (pref, era)).strip("_"), rest)
         return (c_clean, "")
 
-    # Soviet intrusive shorthand: gdaD1, gaD1, g1D2, g2D2, gPt2, gA, gPz3, gdD2, kdD2, daD1, dmpC1, vO3, nO
+    # Soviet intrusive shorthand: g-gd1O3-S1, gd1D2, gdaD1, gaD1, g1D2, kdD2, daD1, dmpC1, dpD2, dO3-S1, vmpC1, vO3, nO, pS-D1, plPz3, xS-D1, xiD2, rhoPt2, iP
     m_ish = re.match(
-        r"^(g-?d|g[0-9]?[a-z]*|kd|da|dmp|v|n)(Pz|Pt|PR|Ar|AR|Cm|Pg|Cr|A|D|C|S|O|P|T|J|K)([0-9\-?]*)(.*)$",
+        r"^(g-?gd[0-9]*|g-?d[0-9]*|gd[0-9]*|g[0-9]?[a-z]*|kd|da|dmp|dp|d|vmp|v|n|pl|p|xi|x|rho|i)(Pz|Pt|PR|Ar|AR|Cm|Pg|Cr|A|D|C|S|O|P|T|J|K)([0-9\-?]*)(.*)$",
         c_clean,
     )
     if m_ish:
@@ -224,10 +226,12 @@ def parse_two_level_code(code):
         era_sys = _canon_sys(m_ish.group(2))
         era_num = (m_ish.group(3) or "").strip("-?")
         rest = (m_ish.group(4) or "").strip("_-?")
-        if tok in ("v", "n"):
+        if tok in ("v", "n", "vmp"):
             pref = "nu"
-        elif tok.startswith(("kd", "da", "dmp")):
+        elif tok in ("d", "dp") or tok.startswith(("kd", "da", "dmp")):
             pref = "delta"
+        elif tok in ("p", "pl", "x", "xi", "rho"):
+            pref = "pi"
         else:
             pref = "gamma"
         return ("%s_%s%s" % (pref, era_sys, era_num), rest)
@@ -249,6 +253,9 @@ def parse_two_level_code(code):
     if m_std:
         sys_s = _canon_sys(m_std.group(1))
         num_s = (m_std.group(2) or "").strip("-+").replace("+", "-")
+        if sys_s == "Q" and num_s and any(ch in "IVX" for ch in num_s):
+            _rm = {"IV": "4", "III": "3", "II": "2", "I": "1"}
+            num_s = "-".join(_rm.get(part, part) for part in num_s.split("-"))
         suite_s = (m_std.group(3) or "").strip("-")
         if not suite_s and "^" in c_clean:
             tail = c_clean.split("^", 1)[1]
@@ -809,8 +816,16 @@ def collect_seamless(keep, tmp, include_faults=True):
         comps[find(i)].append(all_polys[i])
 
     final_polys = []
-    # Keep the corrected attribution of these sheets when joining sheets.
+    # Keep the corrected attribution of manually verified sheets when joining sheets.
     preserve_sheets = {"M-42-IX", "M-42-X"}
+    for s in keep:
+        mc_p = os.path.join(OUTPUTS, s, "manual_corrections.json")
+        if os.path.exists(mc_p):
+            try:
+                if read_json(mc_p).get("preserve_attribution"):
+                    preserve_sheets.add(s)
+            except Exception:
+                pass
     groups = []
     for items in comps.values():
         if len(items) > 1 and any(it["sheet"] in preserve_sheets for it in items):
