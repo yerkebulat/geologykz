@@ -62,6 +62,7 @@ ROMAN_MAP = {
 }
 
 # Consistent unified stratigraphic age palette keyed on level1_age
+# Matched longest-prefix-first with boundary check so Pt != P, Cm != C, SKIP != S.
 AGE_PALETTE = [
     ("Q4", "#fff9d6"), ("Q3-4", "#fff7c2"), ("Q3", "#fff5b0"), ("Q2-4", "#fff4b6"),
     ("Q2-3", "#fff2a0"), ("Q2", "#ffef90"), ("Q1-2", "#ffec80"), ("Q1", "#ffe970"), ("Q", "#fef2c0"),
@@ -77,11 +78,12 @@ AGE_PALETTE = [
     ("S2", "#bfe8c2"), ("S1", "#a6daa9"), ("S", "#b3e1b6"),
     ("O3", "#1aa885"), ("O2-3", "#0e9d7a"), ("O2", "#009270"), ("O1-2", "#008565"), ("O1", "#00785a"), ("O", "#009270"),
     ("Cm3", "#94b46c"), ("Cm2-3", "#88aa60"), ("Cm2", "#7fa056"), ("Cm1", "#709448"), ("Cm", "#7fa056"),
+    ("Pz", "#a8b89a"),
     ("Pt", "#f5a6b8"), ("PR", "#f5a6b8"), ("R", "#f298ad"), ("V", "#eab48a"),
     ("Ar", "#f05894"), ("AR", "#f05894"),
     ("gamma", "#f0566e"), ("delta", "#d9647e"), ("nu", "#a85888"), ("pi", "#e8708a"),
 ]
-
+_AGE_PALETTE_SORTED = sorted(AGE_PALETTE, key=lambda kv: -len(kv[0]))
 
 def log(*a):
     print(*a, flush=True)
@@ -118,9 +120,26 @@ def sheet_id_to_bounds(sheet_id):
     return (lon_min, lat_min, lon_max, lat_max)
 
 
+def _canon_sys(s):
+    if s == "Cr":
+        return "K"
+    if s == "PR":
+        return "Pt"
+    if s in ("AR", "A"):
+        return "Ar"
+    return s
+
+
 def parse_two_level_code(code):
     c = str(code or "").strip()
-    if not c or (c.startswith("U") and c[1:].isdigit()) or c.startswith("UNK_"):
+    c_clean = re.sub(r"_\d+$", "", c).strip()
+    if (
+        not c_clean
+        or c_clean.upper() in ("SKIP", "UNKNOWN", "NONE", "NULL")
+        or (c_clean.startswith("U") and c_clean[1:].isdigit())
+        or c_clean.startswith("UNK_")
+        or c_clean.isdigit()
+    ):
         return ("UNKNOWN", c)
     ocr_map = {
         "Posk": ("Pg2", "sk"),
@@ -133,32 +152,81 @@ def parse_two_level_code(code):
         "05": ("O1-2", ""),
         "04p": ("O1-2", ""),
         "O39r": ("Q3-4", ""),
-        "Aar": ("Ar", ""),
+        "Aar": ("Ar", "ar"),
         "NV": ("N", ""),
         "Qui": ("Q", ""),
         "Nott": ("N", "ott"),
         "Ny2ar": ("N1", "ar"),
         "PgsSts": ("Pg2", "ts"),
+        "7D": ("gamma_D", ""),
+        "FaD": ("gamma_D", "a"),
+        "Fae": ("gamma", "ae"),
+        "yaD": ("gamma_D", "a"),
+        "My": ("UNKNOWN", "My"),
     }
-    if c in ocr_map:
-        return ocr_map[c]
-    c_clean = re.sub(r"_\d+$", "", c)
-    if any(c_clean.startswith(p) for p in ("gamma", "delta", "pi_", "iota_", "nu_", "Gamma_")):
-        m = re.match(r"^([a-zA-Z]+)_?([a-zA-Z]*?)([A-Z][a-z]?[0-9\-]*)?(.*)$", c_clean)
+    if c_clean in ocr_map:
+        return ocr_map[c_clean]
+
+    # Marine/sedimentary prefix like mPg2-3, sPz1
+    m_pref = re.match(r"^[ms](Pg|Pz|K|Cr|N|Q|J|T|P|C|D|S|O|Cm)([0-9\-+]*)(.*)$", c_clean)
+    if m_pref:
+        sys_s = _canon_sys(m_pref.group(1))
+        num_s = (m_pref.group(2) or "").strip("-+").replace("+", "-")
+        return ("%s%s" % (sys_s, num_s), (m_pref.group(3) or "").strip("_-"))
+
+    # Archean shorthand: Abk, Abk1, Abk2, Abk3, A
+    m_ar = re.match(r"^A([a-z][a-zA-Z0-9]*)$", c_clean)
+    if m_ar and not c_clean.startswith("Ar"):
+        return ("Ar", m_ar.group(1))
+    if c_clean == "A":
+        return ("Ar", "")
+
+    # Full intrusive names: gamma, delta, pi_, iota_, nu_, sigma
+    if any(c_clean.startswith(p) for p in ("gamma", "delta", "pi_", "iota_", "nu_", "Gamma_", "sigma")):
+        m = re.match(r"^([a-zA-Z]+)_?([a-zA-Z]*?)([A-Z][a-z]?[0-9\-?]*)?(.*)$", c_clean)
         if m:
-            pref = m.group(1)
-            era = m.group(3) or ""
-            rest = (m.group(2) + m.group(4)).strip("_-")
+            pref = m.group(1).lower()
+            if pref == "sigma":
+                pref = "nu"
+            era = (m.group(3) or "").rstrip("?")
+            rest = (m.group(2) + m.group(4)).strip("_-?")
             return (("%s_%s" % (pref, era)).strip("_"), rest)
         return (c_clean, "")
-    m_comp = re.match(r"^(Pg|Cr|Cm|Pt|PR|Ar|AR|Q|N|K|J|T|P|C|D|S|O)([0-9]+)?(?:\^[0-9\-]+)?-(Pg|Cr|Cm|Pt|PR|Ar|AR|Q|N|K|J|T|P|C|D|S|O)([0-9]+)?(?:\^[0-9\-]+)?([a-zA-Z0-9_+]*)$", c_clean)
+
+    # Soviet intrusive shorthand: gdaD1, gaD1, g1D2, g2D2, gPt2, gA, gPz3, gdD2, kdD2, daD1, dmpC1, vO3, nO
+    m_ish = re.match(
+        r"^(g-?d|g[0-9]?[a-z]*|kd|da|dmp|v|n)(Pz|Pt|PR|Ar|AR|Cm|Pg|Cr|A|D|C|S|O|P|T|J|K)([0-9\-?]*)(.*)$",
+        c_clean,
+    )
+    if m_ish:
+        tok = m_ish.group(1)
+        era_sys = _canon_sys(m_ish.group(2))
+        era_num = (m_ish.group(3) or "").strip("-?")
+        rest = (m_ish.group(4) or "").strip("_-?")
+        if tok in ("v", "n"):
+            pref = "nu"
+        elif tok.startswith(("kd", "da", "dmp")):
+            pref = "delta"
+        else:
+            pref = "gamma"
+        return ("%s_%s%s" % (pref, era_sys, era_num), rest)
+
+    # Compound ranges like Pg2-Pg3^chg, D2-D3fr, N2^3-Q1zn
+    m_comp = re.match(r"^(Pg|Cr|Cm|Pt|PR|Ar|AR|Pz|Q|N|K|J|T|P|C|D|S|O)([0-9]+)?(?:\^[0-9\-]+)?-(Pg|Cr|Cm|Pt|PR|Ar|AR|Pz|Q|N|K|J|T|P|C|D|S|O)([0-9]+)?(?:\^[0-9\-]+)?([a-zA-Z0-9_+]*)$", c_clean)
     if m_comp:
-        a1 = "%s%s" % (m_comp.group(1), m_comp.group(2) or "")
-        a2 = "%s%s" % (m_comp.group(3), m_comp.group(4) or "")
-        return ("%s-%s" % (a1, a2), (m_comp.group(5) or "").lstrip("^-"))
-    m_std = re.match(r"^(Pg|Cr|Cm|Pt|PR|Ar|AR|Q|N|K|J|T|P|C|D|S|O)([0-9IVX\-+]+)?(?:\^[0-9\-+a-zA-Z]*)?([a-z][a-zA-Z0-9_+\-]*)?$", c_clean)
+        s1 = _canon_sys(m_comp.group(1))
+        n1 = m_comp.group(2) or ""
+        s2 = _canon_sys(m_comp.group(3))
+        n2 = m_comp.group(4) or ""
+        suite = (m_comp.group(5) or "").lstrip("^-")
+        if s1 == s2 and n1 and n2:
+            return ("%s%s-%s" % (s1, n1, n2), suite)
+        return ("%s%s-%s%s" % (s1, n1, s2, n2), suite)
+
+    # Standard codes: 2-letter prefixes MUST come before 1-letter
+    m_std = re.match(r"^(Pg|Cr|Cm|Pt|PR|Ar|AR|Pz|Q|N|K|J|T|P|C|D|S|O)([0-9IVX\-+]+)?(?:\^[0-9\-+a-zA-Z]*)?([a-z][a-zA-Z0-9_+\-]*)?$", c_clean)
     if m_std:
-        sys_s = m_std.group(1)
+        sys_s = _canon_sys(m_std.group(1))
         num_s = (m_std.group(2) or "").strip("-+").replace("+", "-")
         suite_s = (m_std.group(3) or "").strip("-")
         if not suite_s and "^" in c_clean:
@@ -174,7 +242,7 @@ def broad_system(age):
     a = (age or "").upper()
     if not a or a == "UNKNOWN":
         return "UNKNOWN"
-    for pre in ("PG", "CR", "CM", "PT", "PR", "AR", "GAMMA", "DELTA", "NU", "PI"):
+    for pre in ("PG", "CR", "CM", "PT", "PR", "AR", "PZ", "GAMMA", "DELTA", "NU", "PI"):
         if a.startswith(pre):
             if pre == "CR": return "K"
             if pre == "PR": return "PT"
@@ -182,16 +250,42 @@ def broad_system(age):
     return a[:1]
 
 
+def broad_systems(age):
+    a = (age or "").strip()
+    if not a or a == "UNKNOWN":
+        return set()
+    out = {broad_system(a)}
+    if "-" in a:
+        parts = a.split("-")
+        for pt in parts:
+            if pt and pt[0].isalpha():
+                out.add(broad_system(pt))
+    return out
+
+
+def ages_compatible(a, b):
+    if a == b:
+        return True
+    sa, sb = broad_systems(a), broad_systems(b)
+    return bool(sa and sb and (sa & sb))
+
+
 def unified_age_color(age):
     a = (age or "").strip()
     if not a or a == "UNKNOWN":
         return "#d4d4d4"
     al = a.lower()
-    for pre, col in AGE_PALETTE:
-        if al.startswith(pre.lower()):
+    for pre, col in _AGE_PALETTE_SORTED:
+        pl = pre.lower()
+        if al == pl:
             return col
+        if al.startswith(pl):
+            nxt = al[len(pl):len(pl) + 1]
+            # Require a non-letter boundary after prefix (digit, '-', '_', etc.)
+            # except for intrusive prefixes like gamma/delta/nu/pi
+            if not nxt or not nxt.isalpha() or pl in ("gamma", "delta", "nu", "pi"):
+                return col
     return "#d9d9d9"
-
 
 def poly_area_km2(geom):
     if geom.is_empty:
@@ -299,8 +393,39 @@ def snapshot(paths, tmp):
     return out
 
 
-def _process_sheet_seamless(sid, u_feats, overrides):
-    """Clip strictly to neatline, absorb slivers < 0.05 km2, fill gaps (interpolated=True), dissolve within sheet."""
+def _bbox_pad(g, eps):
+    x0, y0, x1, y1 = g.bounds
+    return box(x0 - eps, y0 - eps, x1 + eps, y1 + eps)
+
+
+def _slice_gap_2d(gp, step=0.008):
+    """Binary divide-and-conquer split of any gap polygon (including L/U/O-shaped
+    Pulkovo border rings) into <= step cells. O(N log(1/step)) instead of O(N/step)."""
+    stack = [gp]
+    out = []
+    while stack:
+        p = stack.pop()
+        if p.is_empty:
+            continue
+        x0, y0, x1, y1 = p.bounds
+        dx, dy = x1 - x0, y1 - y0
+        if dx <= step * 1.4 and dy <= step * 1.4:
+            out.append(p)
+            continue
+        if dx >= dy:
+            xm = 0.5 * (x0 + x1)
+            a = make_valid(p.intersection(box(x0 - 1e-6, y0 - 1e-6, xm, y1 + 1e-6)))
+            b = make_valid(p.intersection(box(xm, y0 - 1e-6, x1 + 1e-6, y1 + 1e-6)))
+        else:
+            ym = 0.5 * (y0 + y1)
+            a = make_valid(p.intersection(box(x0 - 1e-6, y0 - 1e-6, x1 + 1e-6, ym)))
+            b = make_valid(p.intersection(box(x0 - 1e-6, ym, x1 + 1e-6, y1 + 1e-6)))
+        stack.extend(extract_polys(a))
+        stack.extend(extract_polys(b))
+    return out
+
+def _prepare_sheet_raw(sid, u_feats, overrides):
+    """Clip strictly to neatline, absorb slivers < 0.05 km2 and UNKNOWN patches < 1.0 km2."""
     bounds = sheet_id_to_bounds(sid)
     neat = box(*bounds)
     items = []
@@ -311,7 +436,7 @@ def _process_sheet_seamless(sid, u_feats, overrides):
             ov = overrides[fid]; p["code"] = ov if isinstance(ov, str) else ov.get("code", p.get("code", ""))
         code = str(p.get("code") or "")
         age, suite = parse_two_level_code(code)
-        if suite.startswith("UNK") or (suite.startswith("U") and suite[1:].isdigit()):
+        if age == "UNKNOWN" or suite.startswith("UNK") or (suite.startswith("U") and suite[1:].isdigit()):
             suite = ""
         g = make_valid(shape(f["geometry"])).intersection(neat)
         for poly in extract_polys(g):
@@ -330,13 +455,13 @@ def _process_sheet_seamless(sid, u_feats, overrides):
             })
 
     if not items:
-        return []
+        return [], neat
 
-    # 1. Absorb tiny slivers (< SLIVER_KM2) and tiny UNKNOWN patches (< 0.5 km2) into neighbor sharing longest border
+    # 1. Absorb tiny slivers (< SLIVER_KM2) and small UNKNOWN/SKIP patches (< 1.0 km2)
     keep_items = []
     slivers = []
     for it in items:
-        is_sliver = (it["area"] < SLIVER_KM2) or (it["age"] == "UNKNOWN" and it["area"] < 0.5)
+        is_sliver = (it["area"] < SLIVER_KM2) or (it["age"] == "UNKNOWN" and it["area"] < 1.0)
         if is_sliver:
             slivers.append(it)
         else:
@@ -346,7 +471,7 @@ def _process_sheet_seamless(sid, u_feats, overrides):
         geoms = [it["geom"] for it in keep_items]
         tree = STRtree(geoms)
         for sl in slivers:
-            cands = tree.query(sl["geom"].buffer(0.0005))
+            cands = tree.query(_bbox_pad(sl["geom"], 0.0005))
             best_i, best_len = -1, -1.0
             for ci in cands:
                 inter = sl["geom"].boundary.intersection(geoms[ci].boundary)
@@ -359,14 +484,21 @@ def _process_sheet_seamless(sid, u_feats, overrides):
             geoms[best_i] = make_valid(geoms[best_i].union(sl["geom"]))
             keep_items[best_i]["geom"] = geoms[best_i]
             keep_items[best_i]["area"] += sl["area"]
-        # Re-flatten any MultiPolygons created by union
         flat = []
         for it in keep_items:
             for poly in extract_polys(it["geom"]):
                 flat.append({**it, "geom": poly, "area": poly_area_km2(poly)})
         keep_items = flat
 
-    # 2. Fill gaps inside neatline (border gaps between sheets & interior holes) tagged interpolated=True
+    return keep_items, neat
+
+
+def _fill_sheet_gaps(sid, keep_items, neat, neighbor_trees):
+    """Fill border rings and interior holes with 2D-sliced local pieces,
+    preferring an own-sheet touching polygon that matches the neighbor sheet's age across a seam
+    (smoothly bridging ~150-250 m Pulkovo contact offsets without inventing geology)."""
+    if not keep_items:
+        return []
     covered = make_valid(unary_union([it["geom"] for it in keep_items]))
     gap_geom = make_valid(neat.difference(covered))
     gap_polys = extract_polys(gap_geom)
@@ -374,39 +506,43 @@ def _process_sheet_seamless(sid, u_feats, overrides):
         geoms = [it["geom"] for it in keep_items]
         tree = STRtree(geoms)
         sliced_gaps = []
-        step = 0.015  # ~1.2 km slices along elongated border strips
         for gp in gap_polys:
             if poly_area_km2(gp) < 1e-4:
                 continue
-            x0, y0, x1, y1 = gp.bounds
-            dx, dy = x1 - x0, y1 - y0
-            if dx > step * 1.5 and dx >= dy * 2.0:
-                n = max(2, int(math.ceil(dx / step)))
-                for k in range(n):
-                    sub = make_valid(gp.intersection(box(x0 + k * dx / n, y0 - 1e-5, x0 + (k + 1) * dx / n, y1 + 1e-5)))
-                    sliced_gaps.extend(extract_polys(sub))
-            elif dy > step * 1.5 and dy >= dx * 2.0:
-                n = max(2, int(math.ceil(dy / step)))
-                for k in range(n):
-                    sub = make_valid(gp.intersection(box(x0 - 1e-5, y0 + k * dy / n, x1 + 1e-5, y0 + (k + 1) * dy / n)))
-                    sliced_gaps.extend(extract_polys(sub))
-            else:
-                sliced_gaps.append(gp)
+            sliced_gaps.extend(_slice_gap_2d(gp, step=0.008))
 
         for gp in sliced_gaps:
             a = poly_area_km2(gp)
             if a < 1e-4:
                 continue
-            cands = tree.query(gp.buffer(0.001))
-            best_i, best_len = -1, -1.0
+            cands = tree.query(_bbox_pad(gp, 0.001))
+            scored = []
             for ci in cands:
+                ci = int(ci)
                 inter = gp.boundary.intersection(geoms[ci].boundary)
                 l = inter.length if not inter.is_empty else 0.0
-                if l > best_len:
-                    best_len = l
-                    best_i = int(ci)
-            if best_i < 0:
+                if l > 0:
+                    scored.append((l, ci))
+            if not scored:
                 best_i = int(tree.nearest(gp))
+            else:
+                scored.sort(reverse=True)
+                best_len, best_i = scored[0]
+                # If multiple own-sheet polygons touch this border slice, check if a neighbor sheet
+                # across the neatline (within ~250 m) matches one of our touching candidates' age
+                if len(scored) > 1 and neighbor_trees:
+                    qbox = _bbox_pad(gp, 0.0025)
+                    nb_ages = set()
+                    for n_tree, n_items in neighbor_trees:
+                        for ni in n_tree.query(qbox):
+                            nb_age = n_items[int(ni)]["age"]
+                            if nb_age and nb_age != "UNKNOWN":
+                                nb_ages.add(nb_age)
+                    if nb_ages and keep_items[best_i]["age"] not in nb_ages:
+                        for l, ci in scored[1:]:
+                            if l >= 0.25 * best_len and keep_items[ci]["age"] in nb_ages:
+                                best_i = ci
+                                break
             src = keep_items[best_i]
             keep_items.append({
                 "geom": gp,
@@ -419,14 +555,16 @@ def _process_sheet_seamless(sid, u_feats, overrides):
                 "interpolated": True,
             })
 
-    # 3. Dissolve adjacent polygons with same (code, age, interpolated) within sheet
+    # Dissolve adjacent polygons with same (code, age, suite) within sheet
+    # (merges Pulkovo border-gap extensions seamlessly into their parent polygon)
     groups = defaultdict(list)
     for it in keep_items:
-        groups[(it["code"], it["age"], it["suite"], it["name"], it["sheet"], it["interpolated"])].append(it["geom"])
+        groups[(it["code"], it["age"], it["suite"], it["name"], it["sheet"])].append(it)
 
     dissolved = []
-    for (code, age, suite, name, sheet, interp), glist in groups.items():
-        merged = make_valid(unary_union(glist))
+    for (code, age, suite, name, sheet), ilist in groups.items():
+        merged = make_valid(unary_union([x["geom"] for x in ilist]))
+        all_interp = all(x["interpolated"] for x in ilist)
         for poly in extract_polys(merged):
             a = poly_area_km2(poly)
             if a < 1e-4:
@@ -439,15 +577,133 @@ def _process_sheet_seamless(sid, u_feats, overrides):
                 "suite": suite,
                 "name": name,
                 "sheet": sheet,
-                "interpolated": interp,
+                "interpolated": all_interp,
             })
     return dissolved
 
 
+
+def _dist_m(lon1, lat1, lon2, lat2):
+    latm = math.radians(0.5 * (lat1 + lat2))
+    return math.hypot((lon2 - lon1) * 111320.0 * math.cos(latm), (lat2 - lat1) * 110574.0)
+
+
+def _end_vec_m(coords, at_end):
+    if len(coords) < 2:
+        return (1.0, 0.0)
+    if at_end:
+        p1, p0 = coords[-1], coords[max(0, len(coords) - 4)]
+    else:
+        p1, p0 = coords[0], coords[min(len(coords) - 1, 3)]
+    latm = math.radians(0.5 * (p0[1] + p1[1]))
+    dx = (p1[0] - p0[0]) * 111320.0 * math.cos(latm)
+    dy = (p1[1] - p0[1]) * 110574.0
+    n = math.hypot(dx, dy) + 1e-9
+    return (dx / n, dy / n)
+
+
+def _line_len_m(coords):
+    return sum(_dist_m(coords[i][0], coords[i][1], coords[i + 1][0], coords[i + 1][1]) for i in range(len(coords) - 1))
+
+
+def join_seam_faults(faults, sheet_boxes, max_gap_m=300.0, max_ang_deg=24.0):
+    # Join faults from adjacent sheets whose endpoints near a neatline match within max_gap_m.
+    if len(faults) < 2:
+        return faults, 0
+    items = []
+    for f in faults:
+        coords = list(f["geometry"]["coordinates"])
+        if len(coords) < 2:
+            continue
+        lm = _line_len_m(coords)
+        kind = f["properties"].get("kind", "")
+        sh = f["properties"].get("sheet", "")
+        items.append({
+            "coords": coords,
+            "sheets": {sh} if sh else set(),
+            "proven_m": lm if kind != "inferred" else 0.0,
+            "total_m": lm,
+        })
+
+    # Pre-check which endpoints lie within ~400 m of any sheet neatline
+    bounds = [b.bounds for b in sheet_boxes.values()]
+    def near_seam(pt):
+        lon, lat = pt
+        for w, so, e, n in bounds:
+            if (w - 0.005) <= lon <= (e + 0.005) and (so - 0.005) <= lat <= (n + 0.005):
+                if min(abs(lon - w), abs(lon - e)) <= 0.005 or min(abs(lat - so), abs(lat - n)) <= 0.004:
+                    return True
+        return False
+
+    cos_min = math.cos(math.radians(max_ang_deg))
+    joins = 0
+    merged = True
+    while merged:
+        merged = False
+        seam_flags = [(near_seam(it["coords"][0]), near_seam(it["coords"][-1])) for it in items]
+        best = None
+        best_d = max_gap_m
+        for i in range(len(items)):
+            if not (seam_flags[i][0] or seam_flags[i][1]):
+                continue
+            ci = items[i]["coords"]
+            for j in range(i + 1, len(items)):
+                if not (seam_flags[j][0] or seam_flags[j][1]):
+                    continue
+                if items[i]["sheets"] & items[j]["sheets"]:
+                    continue
+                cj = items[j]["coords"]
+                for ei, pi_end in ((0, ci[0]), (1, ci[-1])):
+                    if not seam_flags[i][ei]:
+                        continue
+                    for ej, pj_end in ((0, cj[0]), (1, cj[-1])):
+                        if not seam_flags[j][ej]:
+                            continue
+                        if abs(pi_end[0] - pj_end[0]) > 0.006 or abs(pi_end[1] - pj_end[1]) > 0.004:
+                            continue
+                        d = _dist_m(pi_end[0], pi_end[1], pj_end[0], pj_end[1])
+                        if d > best_d or d < 1e-6:
+                            continue
+                        di = _end_vec_m(ci, ei == 1)
+                        dj = _end_vec_m(cj, ej == 1)
+                        # Direction alignment between the two cross-seam continuations
+                        if (di[0] * (-dj[0]) + di[1] * (-dj[1])) < cos_min:
+                            continue
+                        best_d = d
+                        best = (i, ei, j, ej, d)
+        if best is not None:
+            i, ei, j, ej, d = best
+            ci, cj = items[i]["coords"], items[j]["coords"]
+            if ei == 0:
+                ci = ci[::-1]
+            if ej == 1:
+                cj = cj[::-1]
+            items[i]["coords"] = ci + cj
+            items[i]["sheets"] |= items[j]["sheets"]
+            items[i]["proven_m"] += items[j]["proven_m"]
+            items[i]["total_m"] += items[j]["total_m"] + d
+            items.pop(j)
+            joins += 1
+            merged = True
+
+    out = []
+    for it in items:
+        kind = "proven" if (it["proven_m"] / max(1e-6, it["total_m"])) > 0.50 else "inferred"
+        out.append({
+            "type": "Feature",
+            "geometry": {"type": "LineString", "coordinates": it["coords"]},
+            "properties": {"sheet": ",".join(sorted(it["sheets"]))[:40], "kind": kind},
+        })
+    return out, joins
+
 def collect_seamless(keep, tmp, include_faults=True):
-    all_polys = []
+    raw_by_sheet = {}
+    neat_by_sheet = {}
+    raw_trees = {}
     faults = []
     sources = {}
+
+    # Pass 1: load and clean each sheet (sliver absorption)
     for s in keep:
         cu, cf, cmc = snapshot([
             os.path.join(OUTPUTS, s, "units.geojson"),
@@ -456,12 +712,14 @@ def collect_seamless(keep, tmp, include_faults=True):
         ], tmp)
         u_feats = read_json(cu)["features"] if cu else []
         overrides = (read_json(cmc).get("polygon_overrides") or {}) if cmc else {}
-        sheet_polys = _process_sheet_seamless(s, u_feats, overrides)
-        all_polys.extend(sheet_polys)
+        items, neat = _prepare_sheet_raw(s, u_feats, overrides)
+        raw_by_sheet[s] = items
+        neat_by_sheet[s] = neat
+        if items:
+            raw_trees[s] = STRtree([it["geom"] for it in items])
         sources[s] = "seamless"
 
         if include_faults and cf:
-            neat = box(*sheet_id_to_bounds(s))
             for f in read_json(cf)["features"]:
                 g = shape(f["geometry"]).intersection(neat)
                 for ln in extract_lines(g):
@@ -472,22 +730,73 @@ def collect_seamless(keep, tmp, include_faults=True):
                         "properties": {"sheet": s, "kind": str(p.get("fault_type") or "")},
                     })
 
-    # 4. Dissolve across seams for touching polygons with identical (code, age, interpolated)
-    # (Original polygons dissolve across seams; interpolated border strips stay tagged interpolated=True)
-    cross_groups = defaultdict(list)
-    for it in all_polys:
-        cross_groups[(it["code"], it["age"], it["suite"], it["interpolated"])].append(it)
+    # Build neighbor map of touching sheets
+    neighbors = defaultdict(list)
+    for i, sa in enumerate(keep):
+        ba = neat_by_sheet[sa]
+        for sb in keep[i + 1:]:
+            bb = neat_by_sheet[sb]
+            inter = ba.boundary.intersection(bb.boundary)
+            if any(ln.length > 0.05 for ln in extract_lines(inter)):
+                neighbors[sa].append(sb)
+                neighbors[sb].append(sa)
+
+    # Pass 2: 2D-sliced neighbor-aware border gap fill + within-sheet dissolve
+    all_polys = []
+    for s in keep:
+        nb_trees = [(raw_trees[nb], raw_by_sheet[nb]) for nb in neighbors[s] if nb in raw_trees]
+        sheet_polys = _fill_sheet_gaps(s, list(raw_by_sheet[s]), neat_by_sheet[s], nb_trees)
+        all_polys.extend(sheet_polys)
+
+    # Pass 3: Cross-seam dissolve for touching polygons from DIFFERENT sheets sharing the same level1_age
+    # (preserves distinct local suites inside a single sheet while erasing fake sheet seams)
+    n_all = len(all_polys)
+    parent = list(range(n_all))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(x, y):
+        rx, ry = find(x), find(y)
+        if rx != ry:
+            parent[rx] = ry
+
+    all_geoms = [it["geom"] for it in all_polys]
+    all_tree = STRtree(all_geoms)
+    for i, it_i in enumerate(all_polys):
+        if it_i["age"] == "UNKNOWN":
+            continue
+        gi = all_geoms[i]
+        for j in all_tree.query(_bbox_pad(gi, 0.0002)):
+            j = int(j)
+            if j <= i:
+                continue
+            it_j = all_polys[j]
+            if it_i["sheet"] == it_j["sheet"]:
+                continue
+            if it_i["age"] != it_j["age"]:
+                continue
+            shared = gi.boundary.intersection(all_geoms[j].boundary)
+            if any(ln.length > 1e-5 for ln in extract_lines(shared)):
+                union(i, j)
+
+    comps = defaultdict(list)
+    for i in range(n_all):
+        comps[find(i)].append(all_polys[i])
 
     final_polys = []
-    for (code, age, suite, interp), items in cross_groups.items():
+    for items in comps.values():
         if len(items) == 1:
             final_polys.append(items[0])
             continue
         merged = make_valid(unary_union([it["geom"] for it in items]))
-        # Pick representative sheet/name from largest member
         rep = max(items, key=lambda x: x["area"])
         sheets_set = sorted(set(it["sheet"] for it in items))
         sheet_lbl = sheets_set[0] if len(sheets_set) == 1 else ",".join(sheets_set[:3])
+        all_interp = all(it["interpolated"] for it in items)
         for poly in extract_polys(merged):
             a = poly_area_km2(poly)
             if a < 1e-4:
@@ -495,15 +804,15 @@ def collect_seamless(keep, tmp, include_faults=True):
             final_polys.append({
                 "geom": poly,
                 "area": a,
-                "code": code,
-                "age": age,
-                "suite": suite,
+                "code": rep["code"],
+                "age": rep["age"],
+                "suite": rep["suite"],
                 "name": rep["name"],
                 "sheet": sheet_lbl,
-                "interpolated": interp,
+                "interpolated": all_interp,
             })
 
-    # 5. Extract contacts ONLY where adjacent units actually differ, and flag broad-age seam disagreements
+    # Pass 4: Extract contacts ONLY where adjacent units actually differ, and flag broad-age seam disagreements
     geoms = [it["geom"] for it in final_polys]
     tree = STRtree(geoms)
     contact_lines = []
@@ -511,13 +820,11 @@ def collect_seamless(keep, tmp, include_faults=True):
     mismatch_feats = []
     mismatch_log = []
 
-    # Neatline segments for seam detection
-    sheet_boxes = {s: box(*sheet_id_to_bounds(s)) for s in keep}
     neat_edges = []
     for i, sa in enumerate(keep):
-        ba = sheet_boxes[sa]
+        ba = neat_by_sheet[sa]
         for sb in keep[i + 1:]:
-            bb = sheet_boxes[sb]
+            bb = neat_by_sheet[sb]
             inter = ba.boundary.intersection(bb.boundary)
             for ln in extract_lines(inter):
                 if ln.length > 0.05:
@@ -525,19 +832,17 @@ def collect_seamless(keep, tmp, include_faults=True):
 
     for i, it_i in enumerate(final_polys):
         gi = geoms[i]
-        for j in tree.query(gi.buffer(0.0002)):
+        for j in tree.query(_bbox_pad(gi, 0.0002)):
             j = int(j)
             if j <= i:
                 continue
             it_j = final_polys[j]
-            # No contact if same unit code (e.g. original + interpolated border fill)
-            if it_i["code"] == it_j["code"]:
+            if it_i["code"] == it_j["code"] and it_i["age"] == it_j["age"]:
                 continue
             shared = gi.boundary.intersection(geoms[j].boundary)
             lines = extract_lines(shared)
             if not lines:
                 continue
-            # Check each shared boundary piece individually against sheet seams
             for ln in lines:
                 on_seam = None
                 for sa, sb, ebuf in neat_edges:
@@ -545,15 +850,13 @@ def collect_seamless(keep, tmp, include_faults=True):
                         on_seam = (sa, sb)
                         break
                 if on_seam is not None:
-                    if it_i["age"] == it_j["age"] or broad_system(it_i["age"]) == broad_system(it_j["age"]):
-                        # Same age or broad system across seam -> no fake neatline line!
+                    if ages_compatible(it_i["age"], it_j["age"]):
                         continue
                     if it_i["age"] != "UNKNOWN" and it_j["age"] != "UNKNOWN":
                         mismatch_groups[(on_seam[0] + "__" + on_seam[1], it_i["age"], it_j["age"], it_i["code"], it_j["code"])].append(ln)
                         continue
                 contact_lines.append(ln)
 
-    # Merge seam_mismatches per (seam, age_a, age_b)
     for (seam_id, age_a, age_b, code_a, code_b), lns in mismatch_groups.items():
         u_m = unary_union(lns)
         merged_m = linemerge(u_m) if isinstance(u_m, MultiLineString) else u_m
@@ -572,7 +875,6 @@ def collect_seamless(keep, tmp, include_faults=True):
             "age_b": age_b, "code_b": code_b, "length_deg": round(tot_deg, 5),
         })
 
-    # Merge contact lines per 0.5-deg spatial bucket to keep RAM bounded and fast
     contacts = []
     if contact_lines:
         buckets = defaultdict(list)
@@ -588,7 +890,6 @@ def collect_seamless(keep, tmp, include_faults=True):
                     "properties": {},
                 })
 
-    # Write seam_mismatches.json into outputs/stitched/
     try:
         st_dir = os.path.join(OUTPUTS, "stitched")
         os.makedirs(st_dir, exist_ok=True)
@@ -613,12 +914,14 @@ def collect_seamless(keep, tmp, include_faults=True):
             },
         })
 
+    sheet_boxes = neat_by_sheet
+    faults, seam_joins = join_seam_faults(faults, sheet_boxes, max_gap_m=300.0, max_ang_deg=24.0)
+    print(f'  joined {seam_joins} fault pairs across sheet seams ({len(faults)} final faults)')
     return units, contacts, mismatch_feats, faults, sources
-
 
 def content_hash(keep, units, contacts, mismatches, faults):
     h = hashlib.sha256()
-    h.update(b"v2-seamless-palette")
+    h.update(b"v3-seam-fix")
     h.update(json.dumps(keep).encode())
     h.update(json.dumps(units, sort_keys=True, separators=(",", ":")).encode())
     h.update(json.dumps(contacts, sort_keys=True, separators=(",", ":")).encode())
