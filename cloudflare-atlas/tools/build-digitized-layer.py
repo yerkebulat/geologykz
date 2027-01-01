@@ -64,24 +64,37 @@ ROMAN_MAP = {
 # Consistent unified stratigraphic age palette keyed on level1_age
 # Matched longest-prefix-first with boundary check so Pt != P, Cm != C, SKIP != S.
 AGE_PALETTE = [
-    ("Q4", "#fff9d6"), ("Q3-4", "#fff7c2"), ("Q3", "#fff5b0"), ("Q2-4", "#fff4b6"),
-    ("Q2-3", "#fff2a0"), ("Q2", "#ffef90"), ("Q1-2", "#ffec80"), ("Q1", "#ffe970"), ("Q", "#fef2c0"),
-    ("N2-Q", "#ffec68"), ("N2", "#ffe638"), ("N1-2", "#ffdc28"), ("N1", "#ffd230"), ("N", "#ffe030"),
-    ("Pg3-N1", "#fdc860"), ("Pg3", "#fdc06a"), ("Pg2-Pg3", "#fdb46c"), ("Pg2-3", "#fdb46c"),
-    ("Pg2", "#fca860"), ("Pg1-2", "#fba058"), ("Pg1", "#fa9650"), ("Pg", "#fdb46c"),
-    ("K2", "#a6d84a"), ("Cr2", "#a6d84a"), ("K1", "#8ccd57"), ("Cr1", "#8ccd57"), ("K", "#98d450"), ("Cr", "#98d450"),
-    ("J3", "#42c0f0"), ("J2", "#34b2e8"), ("J1", "#269ed8"), ("J", "#34b2e8"),
-    ("T3", "#b486d0"), ("T2", "#a376c0"), ("T1", "#9266b0"), ("T", "#a376c0"),
-    ("P2", "#f05838"), ("P1", "#e85030"), ("P", "#e85030"),
-    ("C3", "#82b8ac"), ("C2-3", "#76afa2"), ("C2", "#6ca89a"), ("C1-2", "#62a092"), ("C1", "#58988a"), ("C", "#67a599"),
-    ("D3", "#d8a048"), ("D2-D3", "#cf943e"), ("D2-3", "#cf943e"), ("D2", "#c68834"), ("D1-2", "#bd7c2c"), ("D1", "#b47024"), ("D", "#cb8c37"),
-    ("S2", "#bfe8c2"), ("S1", "#a6daa9"), ("S", "#b3e1b6"),
-    ("O3", "#1aa885"), ("O2-3", "#0e9d7a"), ("O2", "#009270"), ("O1-2", "#008565"), ("O1", "#00785a"), ("O", "#009270"),
-    ("Cm3", "#94b46c"), ("Cm2-3", "#88aa60"), ("Cm2", "#7fa056"), ("Cm1", "#709448"), ("Cm", "#7fa056"),
+    # Quaternary (unified cream-yellow across Q1..Q4)
+    ("Q", "#fff5b8"),
+    # Neogene & Plio-Pleistocene (unified golden-yellow across N, N1, N2, N2-Q)
+    ("N", "#ffe448"),
+    # Paleogene (unified warm orange across Pg1..Pg3)
+    ("Pg", "#fdb464"),
+    # Cretaceous (unified leaf green)
+    ("K", "#98d048"),
+    # Jurassic (unified sky blue)
+    ("J", "#42b4e6"),
+    # Triassic (unified violet)
+    ("T", "#8a4fa0"),
+    # Permian (unified terracotta)
+    ("P", "#ef6c48"),
+    # Carboniferous (unified blue-grey)
+    ("C", "#67a599"),
+    # Devonian (unified ochre-brown)
+    ("D", "#cb8c37"),
+    # Silurian (unified mint)
+    ("S", "#b3e1b6"),
+    # Ordovician (unified teal)
+    ("O", "#009270"),
+    # Cambrian (unified olive)
+    ("Cm", "#7fa056"),
+    # Undivided Paleozoic
     ("Pz", "#a8b89a"),
-    ("Pt", "#f5a6b8"), ("PR", "#f5a6b8"), ("R", "#f298ad"), ("V", "#eab48a"),
-    ("Ar", "#f05894"), ("AR", "#f05894"),
-    ("gamma", "#f0566e"), ("delta", "#d9647e"), ("nu", "#a85888"), ("pi", "#e8708a"),
+    # Precambrian metamorphic basement (Ar + Pt + R + V unified rose-pink)
+    ("Pt", "#f29ab0"), ("PR", "#f29ab0"), ("R", "#f29ab0"), ("V", "#f29ab0"),
+    ("Ar", "#f29ab0"), ("AR", "#f29ab0"),
+    # Intrusives (harmonized by rock family across all ages)
+    ("gamma", "#eb5a6e"), ("delta", "#d9647e"), ("nu", "#945c96"), ("pi", "#e8708a"),
 ]
 _AGE_PALETTE_SORTED = sorted(AGE_PALETTE, key=lambda kv: -len(kv[0]))
 
@@ -132,15 +145,7 @@ def _canon_sys(s):
 
 def parse_two_level_code(code):
     c = str(code or "").strip()
-    c_clean = re.sub(r"_\d+$", "", c).strip()
-    if (
-        not c_clean
-        or c_clean.upper() in ("SKIP", "UNKNOWN", "UNK", "NONE", "NULL")
-        or (c_clean.startswith("U") and c_clean[1:].isdigit())
-        or c_clean.startswith("UNK_")
-        or c_clean.isdigit()
-    ):
-        return ("UNKNOWN", c)
+    c_clean = re.sub(r"_\d+$", "", c).strip().rstrip("?")
     ocr_map = {
         "Posk": ("Pg2", "sk"),
         "Pcgr": ("Pg3", "cgr"),
@@ -163,9 +168,25 @@ def parse_two_level_code(code):
         "Fae": ("gamma", "ae"),
         "yaD": ("gamma_D", "a"),
         "My": ("UNKNOWN", "My"),
+        "Cr+Kz": ("K", "z"),
     }
     if c_clean in ocr_map:
         return ocr_map[c_clean]
+    if (
+        not c_clean
+        or c_clean.upper() in ("SKIP", "UNKNOWN", "UNK", "NONE", "NULL")
+        or (c_clean.startswith("U") and c_clean[1:].isdigit())
+        or c_clean.startswith("UNK_")
+        or c_clean.isdigit()
+    ):
+        return ("UNKNOWN", c)
+    # Sinian (Snlk1, Snlk2 = Upper Proterozoic Lakbay suite)
+    if re.match(r"^Sn[a-z]", c_clean):
+        return ("Pt2", c_clean[2:])
+    # Ultramafic sigmaO / Sigma_O
+    m_sig = re.match(r"^[Ss]igma_?([A-Z][a-z]?[0-9\-]*)$", c_clean)
+    if m_sig:
+        return ("nu_" + m_sig.group(1), "")
 
     # Marine/sedimentary prefix like mPg2-3, sPz1
     m_pref = re.match(r"^[ms](Pg|Pz|K|Cr|N|Q|J|T|P|C|D|S|O|Cm)([0-9\-+]*)(.*)$", c_clean)
@@ -245,7 +266,7 @@ def broad_system(age):
     for pre in ("PG", "CR", "CM", "PT", "PR", "AR", "PZ", "GAMMA", "DELTA", "NU", "PI"):
         if a.startswith(pre):
             if pre == "CR": return "K"
-            if pre == "PR": return "PT"
+            if pre in ("PR", "AR"): return "PT"
             return pre
     return a[:1]
 
@@ -777,7 +798,7 @@ def collect_seamless(keep, tmp, include_faults=True):
             it_j = all_polys[j]
             if it_i["sheet"] == it_j["sheet"]:
                 continue
-            if it_i["age"] != it_j["age"]:
+            if not (ages_compatible(it_i["age"], it_j["age"]) and unified_age_color(it_i["age"]) == unified_age_color(it_j["age"])):
                 continue
             shared = gi.boundary.intersection(all_geoms[j].boundary)
             if any(ln.length > 1e-5 for ln in extract_lines(shared)):
@@ -921,7 +942,7 @@ def collect_seamless(keep, tmp, include_faults=True):
 
 def content_hash(keep, units, contacts, mismatches, faults):
     h = hashlib.sha256()
-    h.update(b"v3-seam-fix")
+    h.update(b"v4-harmonized-palette")
     h.update(json.dumps(keep).encode())
     h.update(json.dumps(units, sort_keys=True, separators=(",", ":")).encode())
     h.update(json.dumps(contacts, sort_keys=True, separators=(",", ":")).encode())
