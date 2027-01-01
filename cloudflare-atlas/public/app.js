@@ -1358,6 +1358,33 @@
     saveLayers();
     return true;
   }
+  // A saved opacity near 0% (for example an accidental slider drag on a phone) makes a
+  // layer that is on and shown look switched off. Switching such a layer on from the
+  // Maps list, or showing it again with the eye, puts its opacity back to the default.
+  const OP_LOW = 0.1;
+  function opTooLow(k) { return layerOp[k] != null && opOf(k) < OP_LOW; }
+  function restoreLowOpacity(k) {
+    if (!opTooLow(k)) return false;
+    layerOp[k] = 0.85;
+    applyKeyOpacity(k);
+    saveLayers();
+    return true;
+  }
+  function mapBtnKey(b) {
+    if (b.id === 'eqazyna-toggle') return 'eq';
+    if (b.id === 'fig1b-toggle') return 'fig1b';
+    if (b.id === 'itm-toggle') return 'itm';
+    const pm = /^process-(open|dec|auction|pugfn)-toggle$/.exec(b.id || '');
+    if (pm) return 'pr:' + pm[1];
+    const cm = /^crust-(moho|cov|sed|vs)-toggle$/.exec(b.id || '');
+    if (cm) return 'crust:' + cm[1];
+    if (/^geo\d+-toggle$/.test(b.id || '')) return b.id.replace(/-toggle$/, '');
+    if (b.id === 'digitized200k-toggle' || b.id === 'digitized-faults-200k-toggle') return 'ov:' + b.id.replace(/-toggle$/, '');
+    const id = b.dataset.id;
+    if (!id || id === 'observations') return null;
+    if (b.dataset.ov) return 'ov:' + id;
+    return 'm:' + id;
+  }
   function toggleOverlay(id) {
     const k = 'ov:' + id;
     if (id === 'observations') {
@@ -1906,6 +1933,7 @@
   }
   function toggleHid(k) {
     if (layerHid.has(k)) layerHid.delete(k); else layerHid.add(k);
+    if (!layerHid.has(k)) restoreLowOpacity(k);
     if (k === 'ov:digitized200k' && layerHid.has(k) && window.atlasDigitized200k) window.atlasDigitized200k.closePopup();
     applyKeyVis(k); saveLayers(); renderActive(); renderLegend();
     pulseSwatch(document.querySelector(actRowSel(k)));
@@ -1941,7 +1969,7 @@
         searchBtn +
         `<button type="button" class="act-b" data-a="hid" aria-pressed="${hid}" aria-label="${hid ? t('act.show') : t('act.hide')}">${hid ? ICO.eyeOff : ICO.eye}</button>` +
         menu + '</div>' +
-        `<div class="act-op-row"><input type="range" class="act-op" min="0" max="1" step="0.05" value="${opOf(k)}" aria-label="${esc(t('act.opacity', { pct }))}"><span class="act-op-val" title="${esc(t('act.typeValue'))}" tabindex="0">${pct}%</span></div>` +
+        `<div class="act-op-row"><input type="range" class="act-op" min="0.1" max="1" step="0.05" value="${Math.max(0.1, opOf(k))}" aria-label="${esc(t('act.opacity', { pct }))}"><span class="act-op-val" title="${esc(t('act.typeValue'))}" tabindex="0">${pct}%</span></div>` +
         searchBox + '</div>';
     };
     box.innerHTML = `<button type="button" class="act-h" aria-expanded="${actOpen}" aria-controls="act-body"><span>${esc(t('act.title', { n }))}</span>${ICO.chev}</button>` +
@@ -2085,9 +2113,10 @@
       if (!e.target.classList.contains('act-op')) return;
       const row = e.target.closest('.act-row');
       const k = row.dataset.k;
-      layerOp[k] = Number(e.target.value); applyKeyOpacity(k);
+      const v = Math.max(0.1, Number(e.target.value) || 0);
+      layerOp[k] = v; applyKeyOpacity(k);
       const lab = row.querySelector('.act-op-val');
-      const pct = Math.round(Number(e.target.value) * 100);
+      const pct = Math.round(v * 100);
       if (lab) lab.textContent = pct + '%';
       e.target.setAttribute('aria-label', t('act.opacity', { pct }));
       if (!e.target._pulsed) { e.target._pulsed = true; pulseSwatch(row); setTimeout(() => { e.target._pulsed = false; }, 200); }
@@ -2362,6 +2391,24 @@
     other.appendChild(ibWrap.children[0]);
     other.appendChild(ibWrap.children[0]);
   }
+  // Runs before the layer's own toggle handler. A layer that is on, shown, but saved
+  // at near 0% opacity is brought back to the default instead of being switched off.
+  // Otherwise, once the toggle has run, a layer that ended up on gets the same reset.
+  $('groups').addEventListener('click', e => {
+    const b = e.target.closest('.map-btn'); if (!b) return;
+    const k = mapBtnKey(b); if (!k) return;
+    if (keyOn(k) && !layerHid.has(k) && opTooLow(k)) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      restoreLowOpacity(k);
+      syncList(); renderLegend();
+      return;
+    }
+    const wasOn = keyOn(k);
+    setTimeout(() => {
+      const shownAgain = wasOn && !layerHid.has(k);
+      if ((keyOn(k) || shownAgain) && restoreLowOpacity(k)) { syncList(); renderLegend(); }
+    }, 0);
+  }, true);
   $('groups').addEventListener('click', e => {
     const b = e.target.closest('.map-btn'); if (!b) return;
     if (b.id === 'eqazyna-toggle' || b.id === 'digitized200k-toggle' || b.id === 'digitized-faults-200k-toggle' || /^geo\d+-toggle$/.test(b.id) || b.id === 'fig1b-toggle' || b.id === 'itm-toggle' || (b.id && (b.id.startsWith('process-') || b.id.startsWith('crust-')))) return;
