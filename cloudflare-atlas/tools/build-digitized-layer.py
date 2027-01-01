@@ -170,7 +170,8 @@ def parse_two_level_code(code):
         "Fae": ("gamma", "ae"),
         "yaD": ("gamma_D", "a"),
         "My": ("UNKNOWN", "My"),
-        "Cr+Kz": ("K", "z"),
+        "Cr+Kz": ("K-Kz", ""),
+        "Kz": ("Kz", ""),
     }
     if c_clean in ocr_map:
         return ocr_map[c_clean]
@@ -270,7 +271,7 @@ def broad_system(age):
     a = (age or "").upper()
     if not a or a == "UNKNOWN":
         return "UNKNOWN"
-    for pre in ("PG", "CR", "CM", "PT", "PR", "AR", "PZ", "GAMMA", "DELTA", "NU", "PI"):
+    for pre in ("KZ", "PG", "CR", "CM", "PT", "PR", "AR", "PZ", "GAMMA", "DELTA", "NU", "PI"):
         if a.startswith(pre):
             if pre == "CR": return "K"
             if pre in ("PR", "AR"): return "PT"
@@ -288,6 +289,8 @@ def broad_systems(age):
         for pt in parts:
             if pt and pt[0].isalpha():
                 out.add(broad_system(pt))
+    if "KZ" in out:
+        out.update({"Q", "N", "PG"})
     return out
 
 
