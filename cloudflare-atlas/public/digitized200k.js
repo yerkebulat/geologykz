@@ -29,6 +29,8 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
   var PERIODS = [
+    ['KZ', { en: 'Cenozoic', ru: 'Кайнозой', kk: 'Кайнозой' }],
+    ['PZ', { en: 'Paleozoic', ru: 'Палеозой', kk: 'Палеозой' }],
     ['PG', { en: 'Paleogene', ru: 'Палеоген', kk: 'Палеоген' }],
     ['CM', { en: 'Cambrian', ru: 'Кембрий', kk: 'Кембрий' }],
     ['CR', { en: 'Cretaceous', ru: 'Мел', kk: 'Бор' }],
@@ -49,7 +51,10 @@
   var INTRUSIVE = {
     gamma: { en: 'granite', ru: 'граниты', kk: 'граниттер' },
     delta: { en: 'diorite', ru: 'диориты', kk: 'диориттер' },
-    gabbro: { en: 'gabbro', ru: 'габбро', kk: 'габбро' }
+    gabbro: { en: 'gabbro', ru: 'габбро', kk: 'габбро' },
+    nu: { en: 'gabbro / ultramafic', ru: 'габбро / ультрамафиты', kk: 'габбро / ультрамафиттер' },
+    pi: { en: 'porphyry / syenite', ru: 'порфиры / сиениты', kk: 'порфирлер / сиениттер' },
+    sigma: { en: 'ultramafic', ru: 'ультрамафиты', kk: 'ультрамафиттер' }
   };
   var UNKNOWN = { en: 'Not determined', ru: 'Не определён', kk: 'Анықталмаған' };
 
@@ -128,7 +133,7 @@
       var c = /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : '#d9d9d9';
       groups[k][c] = (groups[k][c] || 0) + 1;
     });
-    var sequence = ['Q', 'N', 'PG', 'K', 'J', 'T', 'P', 'C', 'D', 'S', 'O', 'CM', 'PR', 'AR', 'intrusive', 'unknown'];
+    var sequence = ['Q', 'KZ', 'N', 'PG', 'K', 'J', 'T', 'P', 'C', 'D', 'S', 'O', 'CM', 'PZ', 'PR', 'AR', 'intrusive', 'unknown'];
     var rows = [];
     sequence.forEach(function (k) {
       if (!groups[k]) return;

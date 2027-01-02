@@ -61,44 +61,18 @@ ROMAN_MAP = {
     "XXXI": 31, "XXXII": 32, "XXXIII": 33, "XXXIV": 34, "XXXV": 35, "XXXVI": 36,
 }
 
-# Consistent unified stratigraphic age palette keyed on level1_age
-# Matched longest-prefix-first with boundary check so Pt != P, Cm != C, SKIP != S.
-AGE_PALETTE = [
-    # Quaternary (unified cream-yellow across Q1..Q4)
-    ("Q", "#fff5b8"),
-    # Undivided Cenozoic
-    ("Kz", "#ffe88a"),
-    # Neogene & Plio-Pleistocene (unified golden-yellow across N, N1, N2, N2-Q)
-    ("N", "#ffe448"),
-    # Paleogene (unified warm orange across Pg1..Pg3)
-    ("Pg", "#fdb464"),
-    # Cretaceous (unified leaf green)
-    ("K", "#98d048"),
-    # Jurassic (unified sky blue)
-    ("J", "#42b4e6"),
-    # Triassic (unified violet)
-    ("T", "#8a4fa0"),
-    # Permian (unified terracotta)
-    ("P", "#ef6c48"),
-    # Carboniferous (unified blue-grey)
-    ("C", "#67a599"),
-    # Devonian (unified ochre-brown)
-    ("D", "#cb8c37"),
-    # Silurian (unified mint)
-    ("S", "#b3e1b6"),
-    # Ordovician (unified teal)
-    ("O", "#009270"),
-    # Cambrian (unified olive)
-    ("Cm", "#7fa056"),
-    # Undivided Paleozoic
-    ("Pz", "#a8b89a"),
-    # Precambrian metamorphic basement (Ar + Pt + R + V unified rose-pink)
-    ("Pt", "#f29ab0"), ("PR", "#f29ab0"), ("R", "#f29ab0"), ("V", "#f29ab0"),
-    ("Ar", "#f29ab0"), ("AR", "#f29ab0"),
-    # Intrusives (harmonized by rock family across all ages)
-    ("gamma", "#eb5a6e"), ("delta", "#d9647e"), ("nu", "#945c96"), ("pi", "#e8708a"),
-]
-_AGE_PALETTE_SORTED = sorted(AGE_PALETTE, key=lambda kv: -len(kv[0]))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from geology_palette import (
+    AGE_PALETTE,
+    UNKNOWN_COLOR,
+    parse_two_level_code,
+    broad_system,
+    broad_systems,
+    ages_compatible,
+    unified_age_color,
+    is_known_age,
+)
 
 def log(*a):
     print(*a, flush=True)
@@ -135,188 +109,226 @@ def sheet_id_to_bounds(sheet_id):
     return (lon_min, lat_min, lon_max, lat_max)
 
 
-def _canon_sys(s):
-    if s == "Cr":
-        return "K"
-    if s == "PR":
-        return "Pt"
-    if s in ("AR", "A"):
-        return "Ar"
-    return s
+
+def line_km(ln):
+    coords = list(ln.coords)
+    tot = 0.0
+    for (x1, y1), (x2, y2) in zip(coords, coords[1:]):
+        lat = math.radians(0.5 * (y1 + y2))
+        dx = (x2 - x1) * 111.320 * math.cos(lat)
+        dy = (y2 - y1) * 111.132
+        tot += math.hypot(dx, dy)
+    return tot
 
 
-def parse_two_level_code(code):
-    c = str(code or "").strip()
-    c_clean = re.sub(r"_\d+$", "", c).strip().rstrip("?")
-    ocr_map = {
-        "Posk": ("Pg2", "sk"),
-        "Pcgr": ("Pg3", "cgr"),
-        "P_3g": ("Pg3", ""),
-        "Pai-Paia": ("Pg2-3", ""),
-        "Paget": ("Pg3", ""),
-        "Pg-Pal": ("Pg2-3", ""),
-        "Pg1+2": ("Pg1-2", ""),
-        "05": ("O1-2", ""),
-        "04p": ("O1-2", ""),
-        "O39r": ("Q3-4", ""),
-        "Aar": ("Ar", "ar"),
-        "NV": ("N", ""),
-        "Qui": ("Q", ""),
-        "Nott": ("N", "ott"),
-        "Ny2ar": ("N1", "ar"),
-        "PgsSts": ("Pg2", "ts"),
-        "7D": ("gamma_D", ""),
-        "FaD": ("gamma_D", "a"),
-        "Fae": ("gamma", "ae"),
-        "yaD": ("gamma_D", "a"),
-        "My": ("UNKNOWN", "My"),
-        "Cr+Kz": ("K-Kz", ""),
-        "Kz": ("Kz", ""),
-    }
-    if c_clean in ocr_map:
-        return ocr_map[c_clean]
-    if (
-        not c_clean
-        or c_clean.upper() in ("SKIP", "UNKNOWN", "UNK", "NONE", "NULL")
-        or (c_clean.startswith("U") and c_clean[1:].isdigit())
-        or c_clean.startswith("UNK_")
-        or c_clean.isdigit()
-    ):
-        return ("UNKNOWN", c)
-    # Sinian (Snlk1, Snlk2 = Upper Proterozoic Lakbay suite)
-    if re.match(r"^Sn[a-z]", c_clean):
-        return ("Pt2", c_clean[2:])
-    # Ultramafic sigmaO / Sigma_O
-    m_sig = re.match(r"^[Ss]igma_?([A-Z][a-z]?[0-9\-]*)$", c_clean)
-    if m_sig:
-        return ("nu_" + m_sig.group(1), "")
+_BEDROCK_SYS = {"K", "J", "T", "P", "C", "D", "S", "O", "CM", "PZ", "PT"}
+_CENOZOIC_SYS = {"Q", "N", "PG", "KZ"}
+_ADJACENT_PERIODS = {
+    ("C", "P"), ("C", "D"), ("D", "S"), ("O", "S"), ("CM", "O"),
+    ("CM", "PT"), ("K", "PG"), ("J", "K"), ("J", "T"), ("P", "T"),
+}
 
-    # Marine/sedimentary prefix like mPg2-3, sPz1
-    m_pref = re.match(r"^[ms](Pg|Pz|K|Cr|N|Q|J|T|P|C|D|S|O|Cm)([0-9\-+]*)(.*)$", c_clean)
-    if m_pref:
-        sys_s = _canon_sys(m_pref.group(1))
-        num_s = (m_pref.group(2) or "").strip("-+").replace("+", "-")
-        return ("%s%s" % (sys_s, num_s), (m_pref.group(3) or "").strip("_-"))
 
-    # Archean shorthand: Abk, Abk1, Abk2, Abk3, A
-    m_ar = re.match(r"^A([a-z][a-zA-Z0-9]*)$", c_clean)
-    if m_ar and not c_clean.startswith("Ar"):
-        return ("Ar", m_ar.group(1))
-    if c_clean == "A":
-        return ("Ar", "")
+def seam_harmonize_rule(age_a, age_b):
+    """Return (priority, rule_name, max_loser_area_km2) if (age_a, age_b) is a plausible
+    edition/generalization difference across a sheet neatline, else None.
+    Never reconciles non-adjacent bedrock periods or intrusive contacts."""
+    if age_a == "UNKNOWN" and age_b == "UNKNOWN":
+        return None
+    if age_a == "UNKNOWN" or age_b == "UNKNOWN":
+        return (1, "unknown_to_named_neighbor", 1e9)
+    if ages_compatible(age_a, age_b):
+        return (2, "same_system_subdivision", 1e9)
+    sa, sb = broad_system(age_a), broad_system(age_b)
+    pair = tuple(sorted([sa, sb]))
+    if sa in _CENOZOIC_SYS and sb in _CENOZOIC_SYS:
+        return (3, "cenozoic_cover_adjacent", 2500.0)
+    if ("Q" in pair) and (pair[0] in _BEDROCK_SYS or pair[1] in _BEDROCK_SYS):
+        return (4, "quaternary_cover_over_bedrock", 500.0)
+    if ("N" in pair) and (pair[0] in _BEDROCK_SYS or pair[1] in _BEDROCK_SYS):
+        return (5, "neogene_cover_over_bedrock", 400.0)
+    if pair in _ADJACENT_PERIODS:
+        return (6, "adjacent_stratigraphic_period", 400.0)
+    return None
 
-    # Full intrusive names: gamma, delta, pi_, iota_, nu_, sigma
-    if any(c_clean.startswith(p) for p in ("gamma", "delta", "pi_", "iota_", "nu_", "Gamma_", "sigma")):
-        m = re.match(r"^([a-zA-Z]+)_?([a-zA-Z]*?)([A-Z][a-z]?[0-9\-?]*)?(.*)$", c_clean)
-        if m:
-            pref = m.group(1).lower()
-            if pref == "sigma":
-                pref = "nu"
-            era = (m.group(3) or "").rstrip("?")
-            rest = (m.group(2) + m.group(4)).strip("_-?")
-            return (("%s_%s" % (pref, era)).strip("_"), rest)
-        return (c_clean, "")
 
-    # Soviet intrusive shorthand: g-gd1O3-S1, gd1D2, gdaD1, gaD1, g1D2, kdD2, daD1, dmpC1, dpD2, dO3-S1, vmpC1, vO3, nO, pS-D1, plPz3, xS-D1, xiD2, rhoPt2, iP
-    m_ish = re.match(
-        r"^(g-?gd[0-9]*|g-?d[0-9]*|gd[0-9]*|g[0-9]?[a-z]*|kd|da|dmp|dp|d|vmp|v|n|pl|p|xi|x|rho|i)(Pz|Pt|PR|Ar|AR|Cm|Pg|Cr|A|D|C|S|O|P|T|J|K)([0-9\-?]*)(.*)$",
-        c_clean,
-    )
-    if m_ish:
-        tok = m_ish.group(1)
-        era_sys = _canon_sys(m_ish.group(2))
-        era_num = (m_ish.group(3) or "").strip("-?")
-        rest = (m_ish.group(4) or "").strip("_-?")
-        if tok in ("v", "n", "vmp"):
-            pref = "nu"
-        elif tok in ("d", "dp") or tok.startswith(("kd", "da", "dmp")):
-            pref = "delta"
-        elif tok in ("p", "pl", "x", "xi", "rho"):
-            pref = "pi"
+def _load_sheet_scores():
+    scores = {}
+    bp = os.path.join(OUTPUTS, "blind_audit.json")
+    if not os.path.exists(bp):
+        return scores
+    try:
+        data = read_json(bp)
+        entries = data.get("sheets") if isinstance(data, dict) and "sheets" in data else data
+        if isinstance(entries, dict):
+            for sh, info in entries.items():
+                if not isinstance(info, dict):
+                    continue
+                sc = info.get("score")
+                if isinstance(sc, (int, float)):
+                    scores[sh] = float(sc)
+                elif isinstance(sc, str):
+                    nums = [float(x) for x in re.findall(r"(\d+(?:\.\d+)?)\s*/\s*10", sc)]
+                    if nums:
+                        scores[sh] = sum(nums) / len(nums)
+    except Exception:
+        pass
+    return scores
+
+
+def _build_seam_adjacency(polys):
+    """Build cross-sheet seam adjacency list: adj[i] = list of (j, shared_km)."""
+    geoms = [it["geom"] for it in polys]
+    tree = STRtree(geoms)
+    adj = defaultdict(list)
+    edges = []
+    for i, it_i in enumerate(polys):
+        gi = geoms[i]
+        for j in tree.query(_bbox_pad(gi, 0.0002)):
+            j = int(j)
+            if j <= i:
+                continue
+            it_j = polys[j]
+            if it_i["sheet"] == it_j["sheet"]:
+                continue
+            shared = gi.boundary.intersection(geoms[j].boundary)
+            lns = extract_lines(shared)
+            if not lns:
+                continue
+            km = sum(line_km(ln) for ln in lns)
+            if km < 0.01:
+                continue
+            adj[i].append((j, km))
+            adj[j].append((i, km))
+            edges.append((i, j, km))
+    return adj, edges
+
+
+def _measure_from_edges(polys, edges):
+    color_km = 0.0
+    broad_km = 0.0
+    by_pair = defaultdict(float)
+    for i, j, km in edges:
+        ai, aj = polys[i]["age"], polys[j]["age"]
+        if unified_age_color(ai) == unified_age_color(aj):
+            continue
+        color_km += km
+        if not ages_compatible(ai, aj):
+            broad_km += km
+        pair = tuple(sorted([broad_system(ai), broad_system(aj)]))
+        by_pair["%s<->%s" % pair] += km
+    return color_km, broad_km, by_pair
+
+
+def _harmonize_seams(all_polys, sheet_scores):
+    """Greedy, winner-locked, net-reduction seam harmonization for edition/generalization
+    differences. Never chains beyond 1 hop from original age and only applies a change
+    when it strictly reduces total cross-sheet color-jump km across all of that polygon's
+    seam neighbors. Writes WORK/seam_harmonization_report.json."""
+    adj, edges = _build_seam_adjacency(all_polys)
+    before_color_km, before_broad_km, before_pairs = _measure_from_edges(all_polys, edges)
+
+    orig_ages = [it["age"] for it in all_polys]
+    # Build candidate list: (priority, -km, i, j, km, rule_name, max_loser_area)
+    cands = []
+    for i, j, km in edges:
+        if km < 0.05:
+            continue
+        if unified_age_color(orig_ages[i]) == unified_age_color(orig_ages[j]):
+            continue
+        res = seam_harmonize_rule(orig_ages[i], orig_ages[j])
+        if res is None:
+            continue
+        prio, rname, max_area = res
+        cands.append((prio, -km, i, j, km, rname, max_area))
+
+    cands.sort()
+
+    changed = set()
+    locked_winners = set()
+    rule_counts = defaultdict(int)
+    rule_km = defaultdict(float)
+
+    def jump_km_for(idx, test_age):
+        tc = unified_age_color(test_age)
+        tot = 0.0
+        for nb, skm in adj[idx]:
+            if unified_age_color(all_polys[nb]["age"]) != tc:
+                tot += skm
+        return tot
+
+    for prio, _nkm, i, j, km, rname, max_area in cands:
+        cur_i, cur_j = all_polys[i]["age"], all_polys[j]["age"]
+        if unified_age_color(cur_i) == unified_age_color(cur_j):
+            continue
+        # Re-verify compatibility against current ages (no multi-hop drift)
+        if seam_harmonize_rule(cur_i, cur_j) is None:
+            continue
+
+        # Decide preferred (winner, loser) order
+        if rname == "unknown_to_named_neighbor":
+            order = [(i, j)] if cur_i != "UNKNOWN" else [(j, i)]
         else:
-            pref = "gamma"
-        return ("%s_%s%s" % (pref, era_sys, era_num), rest)
+            si = sheet_scores.get(all_polys[i]["sheet"], 8.0)
+            sj = sheet_scores.get(all_polys[j]["sheet"], 8.0)
+            if abs(si - sj) >= 1.0:
+                w, l = (i, j) if si > sj else (j, i)
+            else:
+                w, l = (i, j) if all_polys[i]["area"] >= all_polys[j]["area"] else (j, i)
+            order = [(w, l), (l, w)]
 
-    # Compound ranges like Pg2-Pg3^chg, D2-D3fr, N2^3-Q1zn
-    m_comp = re.match(r"^(Pg|Cr|Cm|Pt|PR|Ar|AR|Pz|Q|N|K|J|T|P|C|D|S|O)([0-9]+)?(?:\^[0-9\-]+)?-(Pg|Cr|Cm|Pt|PR|Ar|AR|Pz|Q|N|K|J|T|P|C|D|S|O)([0-9]+)?(?:\^[0-9\-]+)?([a-zA-Z0-9_+]*)$", c_clean)
-    if m_comp:
-        s1 = _canon_sys(m_comp.group(1))
-        n1 = m_comp.group(2) or ""
-        s2 = _canon_sys(m_comp.group(3))
-        n2 = m_comp.group(4) or ""
-        suite = (m_comp.group(5) or "").lstrip("^-")
-        if s1 == s2 and n1 and n2:
-            return ("%s%s-%s" % (s1, n1, n2), suite)
-        return ("%s%s-%s%s" % (s1, n1, s2, n2), suite)
+        for w, l in order:
+            if l in changed or l in locked_winners:
+                continue
+            if all_polys[l]["area"] > max_area:
+                continue
+            target_age = all_polys[w]["age"]
+            # Must remain compatible with l's ORIGINAL age (strictly 1-hop)
+            if seam_harmonize_rule(orig_ages[l], target_age) is None:
+                continue
+            old_jkm = jump_km_for(l, all_polys[l]["age"])
+            new_jkm = jump_km_for(l, target_age)
+            if new_jkm + 0.05 < old_jkm:
+                all_polys[l]["orig_age"] = orig_ages[l]
+                all_polys[l]["age"] = target_age
+                all_polys[l]["harmonized_rule"] = rname
+                changed.add(l)
+                locked_winners.add(w)
+                rule_counts[rname] += 1
+                rule_km[rname] += (old_jkm - new_jkm)
+                break
 
-    # Standard codes: 2-letter prefixes MUST come before 1-letter
-    m_std = re.match(r"^(Pg|Cr|Cm|Pt|PR|Ar|AR|Pz|Q|N|K|J|T|P|C|D|S|O)([0-9IVX\-+]+)?(?:\^[0-9\-+a-zA-Z]*)?([a-z][a-zA-Z0-9_+\-]*)?$", c_clean)
-    if m_std:
-        sys_s = _canon_sys(m_std.group(1))
-        num_s = (m_std.group(2) or "").strip("-+").replace("+", "-")
-        if sys_s == "Q" and num_s and any(ch in "IVX" for ch in num_s):
-            _rm = {"IV": "4", "III": "3", "II": "2", "I": "1"}
-            num_s = "-".join(_rm.get(part, part) for part in num_s.split("-"))
-        suite_s = (m_std.group(3) or "").strip("-")
-        if not suite_s and "^" in c_clean:
-            tail = c_clean.split("^", 1)[1]
-            m_tail = re.search(r"([a-z][a-zA-Z0-9_+\-]*)$", tail)
-            if m_tail:
-                suite_s = m_tail.group(1)
-        return ("%s%s" % (sys_s, num_s), suite_s)
-    return (c_clean, "")
+    after_color_km, after_broad_km, after_pairs = _measure_from_edges(all_polys, edges)
+    harmonized_n = len(changed)
+    log("seam harmonization: color-jump seam %.1f km -> %.1f km (%.1f%% reduction); broad-age %.1f km -> %.1f km (%.1f%% reduction); polygons reconciled: %d" % (
+        before_color_km, after_color_km,
+        (100.0 * (before_color_km - after_color_km) / before_color_km) if before_color_km > 0 else 0.0,
+        before_broad_km, after_broad_km,
+        (100.0 * (before_broad_km - after_broad_km) / before_broad_km) if before_broad_km > 0 else 0.0,
+        harmonized_n
+    ))
+    for rname in sorted(rule_counts):
+        log("  rule %-32s: %4d polygons (%.1f km net reduction)" % (rname, rule_counts[rname], rule_km[rname]))
 
+    try:
+        os.makedirs(WORK, exist_ok=True)
+        report = {
+            "before_color_jump_km": round(before_color_km, 2),
+            "after_color_jump_km": round(after_color_km, 2),
+            "reduction_pct": round((100.0 * (before_color_km - after_color_km) / before_color_km) if before_color_km > 0 else 0.0, 2),
+            "before_broad_mismatch_km": round(before_broad_km, 2),
+            "after_broad_mismatch_km": round(after_broad_km, 2),
+            "broad_reduction_pct": round((100.0 * (before_broad_km - after_broad_km) / before_broad_km) if before_broad_km > 0 else 0.0, 2),
+            "polygons_reconciled": harmonized_n,
+            "rules": {k: {"polygons": rule_counts[k], "net_reduction_km": round(rule_km[k], 2)} for k in sorted(rule_counts)},
+            "top_before_pairs_km": dict(sorted(before_pairs.items(), key=lambda kv: -kv[1])[:15]),
+            "top_after_pairs_km": dict(sorted(after_pairs.items(), key=lambda kv: -kv[1])[:15]),
+        }
+        with open(os.path.join(WORK, "seam_harmonization_report.json"), "w", encoding="utf-8") as rf:
+            json.dump(report, rf, indent=2)
+    except Exception as e:
+        log("warn: could not write seam_harmonization_report.json:", e)
 
-def broad_system(age):
-    a = (age or "").upper()
-    if not a or a == "UNKNOWN":
-        return "UNKNOWN"
-    for pre in ("KZ", "PG", "CR", "CM", "PT", "PR", "AR", "PZ", "GAMMA", "DELTA", "NU", "PI"):
-        if a.startswith(pre):
-            if pre == "CR": return "K"
-            if pre in ("PR", "AR"): return "PT"
-            return pre
-    return a[:1]
-
-
-def broad_systems(age):
-    a = (age or "").strip()
-    if not a or a == "UNKNOWN":
-        return set()
-    out = {broad_system(a)}
-    if "-" in a:
-        parts = a.split("-")
-        for pt in parts:
-            if pt and pt[0].isalpha():
-                out.add(broad_system(pt))
-    if "KZ" in out:
-        out.update({"Q", "N", "PG"})
-    return out
-
-
-def ages_compatible(a, b):
-    if a == b:
-        return True
-    sa, sb = broad_systems(a), broad_systems(b)
-    return bool(sa and sb and (sa & sb))
-
-
-def unified_age_color(age):
-    a = (age or "").strip()
-    if not a or a == "UNKNOWN":
-        return "#d4d4d4"
-    al = a.lower()
-    for pre, col in _AGE_PALETTE_SORTED:
-        pl = pre.lower()
-        if al == pl:
-            return col
-        if al.startswith(pl):
-            nxt = al[len(pl):len(pl) + 1]
-            # Require a non-letter boundary after prefix (digit, '-', '_', etc.)
-            # except for intrusive prefixes like gamma/delta/nu/pi
-            if not nxt or not nxt.isalpha() or pl in ("gamma", "delta", "nu", "pi"):
-                return col
-    return "#d9d9d9"
 
 def poly_area_km2(geom):
     if geom.is_empty:
@@ -789,6 +801,10 @@ def collect_seamless(keep, tmp, include_faults=True):
         nb_trees = [(raw_trees[nb], raw_by_sheet[nb]) for nb in neighbors[s] if nb in raw_trees]
         sheet_polys = _fill_sheet_gaps(s, list(raw_by_sheet[s]), neat_by_sheet[s], nb_trees)
         all_polys.extend(sheet_polys)
+
+    # Pass 2.5: Harmonize edition/generalization seam color jumps (recorded rules, single pass)
+    sheet_scores = _load_sheet_scores()
+    _harmonize_seams(all_polys, sheet_scores)
 
     # Pass 3: Cross-seam dissolve for touching polygons from DIFFERENT sheets sharing the same level1_age
     # (preserves distinct local suites inside a single sheet while erasing fake sheet seams)
