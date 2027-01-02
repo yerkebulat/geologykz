@@ -84,3 +84,22 @@ python3 tools/build-digitized-layer.py
 ```
 
 It reads `/workspace/tomo/audit/digitize-pipeline/outputs` (override with `DIGITIZE_OUTPUTS`), never writes there, rebuilds the tiles, and uploads only when the qualifying sheets or their content changed. Otherwise it prints that nothing changed and exits 0. A lock skips overlapping runs. `--dry-run` builds without uploading, `--force` uploads even if unchanged. Needs `tippecanoe` and one R2 credential: `CLOUDFLARE_API_TOKEN`, a logged-in wrangler, or `R2_ACCESS_KEY_ID` plus `R2_SECRET_ACCESS_KEY`. The app checks the manifest every 5 minutes while the layer is on, so new sheets appear without a code deploy.
+
+## ICS age colours for the digitized 1:200k layer
+
+Every digitized polygon is coloured only from its unit code, never from the scanned legend colour. The colour is the official CGMW RGB of the ICS International Chronostratigraphic Chart, taken at the most specific level the code supports (stage, then epoch/series, then period). The tile `age` property holds the ICS unit key (for example `Tournaisian`, `Visean`, `Piacenzian`), and the atlas legend and popup name that unit in English, Russian and Kazakh.
+
+Files:
+
+- `tools/ics/ics_colors.json`: versioned colour table (194 ICS units, RGB and hex) with `schema_version`, `chart_version`, `source` and `source_url`. Source: CRAN package georefdatar 0.6.5, dataset ICS_Colors (CGMW colours).
+- `tools/ics/soviet_ics_map.py`: documented mapping from Soviet 1:200k notation to ICS units, the ICS hierarchy used by seam harmonization, and the intrusive red/pink family graded by age. Its docstring has the mapping table.
+- `tools/geology_palette.py`: facade used by `tools/build-digitized-layer.py` and by the digitize pipeline (`pipeline/palette.py`). It parses the series-level age, refines it to the ICS unit, and returns the colour.
+- `tools/ics/test_palette.py` and `tools/ics/fixtures_sheet_codes.json`: unit tests covering every code on the current sheets plus common Soviet notations.
+
+How to extend:
+
+1. New colour table version: replace `tools/ics/ics_colors.json` with the new table in the same format and update `chart_version`. Keep unit names identical, or update `ICS_UNIT_COLOR` in `soviet_ics_map.py`. The loader refuses to start if a mapped ICS unit is missing from the table.
+2. New Soviet notation: add the rule in the matching `_*_unit` function or in `ics_unit_for` in `soviet_ics_map.py`. If it needs a new ICS unit, add it to `ICS_UNIT_COLOR` and `ICS_PARENT`, add EN/RU/KK names to `ICS_NAMES` and `ICS_ORDER` in `public/digitized200k.js`, and add a case to `COMMON` in the tests.
+3. Run `python3 -m unittest tools/ics/test_palette.py`, then rebuild with `python3 tools/build-digitized-layer.py`.
+
+New sheets are handled automatically by the builder and the pipeline. Codes that cannot be mapped (unknown, unlisted or unmapped) are listed per sheet in `qc_report.json` under `codes_for_review` with `code_review_flag`, so they can be checked instead of silently staying grey.

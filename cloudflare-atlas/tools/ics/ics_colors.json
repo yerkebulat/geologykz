@@ -1,0 +1,2152 @@
+{
+ "schema_version": 1,
+ "chart": "ICS International Chronostratigraphic Chart, CGMW colours",
+ "chart_version": "ICS chart colours as distributed by CGMW (Vrielynck 2022); dataset snapshot in georefdatar 0.6.5 (2024-01)",
+ "source": "CRAN package georefdatar 0.6.5, dataset ICS_Colors (The CGMW ICS color codes)",
+ "source_url": "https://cran.r-project.org/package=georefdatar",
+ "chart_url": "https://stratigraphy.org/chart",
+ "columns_used": [
+  "standard sorting order",
+  "Long List (formatted)",
+  "Rank",
+  "Red",
+  "Green",
+  "Blue"
+ ],
+ "units": [
+  {
+   "order": 1,
+   "name": "Meghalayan",
+   "rank": "Stage",
+   "rgb": [
+    253,
+    237,
+    236
+   ],
+   "hex": "#fdedec"
+  },
+  {
+   "order": 2,
+   "name": "Upper/Late Holocene",
+   "rank": "Subseries",
+   "rgb": [
+    253,
+    237,
+    236
+   ],
+   "hex": "#fdedec"
+  },
+  {
+   "order": 3,
+   "name": "Northgrippian",
+   "rank": "Stage",
+   "rgb": [
+    253,
+    236,
+    228
+   ],
+   "hex": "#fdece4"
+  },
+  {
+   "order": 4,
+   "name": "Middle Holocene",
+   "rank": "Subseries",
+   "rgb": [
+    253,
+    236,
+    228
+   ],
+   "hex": "#fdece4"
+  },
+  {
+   "order": 5,
+   "name": "Greenlandian",
+   "rank": "Stage",
+   "rgb": [
+    254,
+    236,
+    219
+   ],
+   "hex": "#feecdb"
+  },
+  {
+   "order": 6,
+   "name": "Lower/Early Holocene",
+   "rank": "Subseries",
+   "rgb": [
+    254,
+    236,
+    219
+   ],
+   "hex": "#feecdb"
+  },
+  {
+   "order": 7,
+   "name": "Holocene",
+   "rank": "Series",
+   "rgb": [
+    254,
+    235,
+    210
+   ],
+   "hex": "#feebd2"
+  },
+  {
+   "order": 8,
+   "name": "Upper Pleistocene",
+   "rank": "Stage",
+   "rgb": [
+    255,
+    242,
+    211
+   ],
+   "hex": "#fff2d3"
+  },
+  {
+   "order": 9,
+   "name": "Upper/Late Pleistocene",
+   "rank": "Subseries",
+   "rgb": [
+    255,
+    242,
+    211
+   ],
+   "hex": "#fff2d3"
+  },
+  {
+   "order": 10,
+   "name": "Chibanian",
+   "rank": "Stage",
+   "rgb": [
+    255,
+    242,
+    199
+   ],
+   "hex": "#fff2c7"
+  },
+  {
+   "order": 11,
+   "name": "Middle Pleistocene",
+   "rank": "Subseries",
+   "rgb": [
+    255,
+    242,
+    199
+   ],
+   "hex": "#fff2c7"
+  },
+  {
+   "order": 12,
+   "name": "Calabrian",
+   "rank": "Stage",
+   "rgb": [
+    255,
+    242,
+    186
+   ],
+   "hex": "#fff2ba"
+  },
+  {
+   "order": 13,
+   "name": "Gelasian",
+   "rank": "Stage",
+   "rgb": [
+    255,
+    237,
+    179
+   ],
+   "hex": "#ffedb3"
+  },
+  {
+   "order": 14,
+   "name": "Lower/Early Pleistocene",
+   "rank": "Subseries",
+   "rgb": [
+    255,
+    240,
+    185
+   ],
+   "hex": "#fff0b9"
+  },
+  {
+   "order": 15,
+   "name": "Pleistocene",
+   "rank": "Series",
+   "rgb": [
+    255,
+    239,
+    175
+   ],
+   "hex": "#ffefaf"
+  },
+  {
+   "order": 16,
+   "name": "Quaternary",
+   "rank": "System",
+   "rgb": [
+    249,
+    249,
+    127
+   ],
+   "hex": "#f9f97f"
+  },
+  {
+   "order": 17,
+   "name": "Piacenzian",
+   "rank": "Stage",
+   "rgb": [
+    255,
+    255,
+    191
+   ],
+   "hex": "#ffffbf"
+  },
+  {
+   "order": 18,
+   "name": "Upper/Late Pliocene",
+   "rank": "Subseries",
+   "rgb": [
+    255,
+    242,
+    205
+   ],
+   "hex": "#fff2cd"
+  },
+  {
+   "order": 19,
+   "name": "Zanclean",
+   "rank": "Stage",
+   "rgb": [
+    255,
+    255,
+    179
+   ],
+   "hex": "#ffffb3"
+  },
+  {
+   "order": 20,
+   "name": "Lower/Early Pliocene",
+   "rank": "Subseries",
+   "rgb": [
+    255,
+    242,
+    195
+   ],
+   "hex": "#fff2c3"
+  },
+  {
+   "order": 21,
+   "name": "Pliocene",
+   "rank": "Series",
+   "rgb": [
+    255,
+    255,
+    153
+   ],
+   "hex": "#ffff99"
+  },
+  {
+   "order": 22,
+   "name": "Messinian",
+   "rank": "Stage",
+   "rgb": [
+    255,
+    255,
+    115
+   ],
+   "hex": "#ffff73"
+  },
+  {
+   "order": 23,
+   "name": "Tortonian",
+   "rank": "Stage",
+   "rgb": [
+    255,
+    255,
+    102
+   ],
+   "hex": "#ffff66"
+  },
+  {
+   "order": 24,
+   "name": "Upper/Late Miocene",
+   "rank": "Subseries",
+   "rgb": [
+    255,
+    236,
+    140
+   ],
+   "hex": "#ffec8c"
+  },
+  {
+   "order": 25,
+   "name": "Serravallian",
+   "rank": "Stage",
+   "rgb": [
+    255,
+    255,
+    89
+   ],
+   "hex": "#ffff59"
+  },
+  {
+   "order": 26,
+   "name": "Langhian",
+   "rank": "Stage",
+   "rgb": [
+    255,
+    255,
+    77
+   ],
+   "hex": "#ffff4d"
+  },
+  {
+   "order": 27,
+   "name": "Middle Miocene",
+   "rank": "Subseries",
+   "rgb": [
+    255,
+    236,
+    115
+   ],
+   "hex": "#ffec73"
+  },
+  {
+   "order": 28,
+   "name": "Burdigalian",
+   "rank": "Stage",
+   "rgb": [
+    255,
+    255,
+    65
+   ],
+   "hex": "#ffff41"
+  },
+  {
+   "order": 29,
+   "name": "Aquitanian",
+   "rank": "Stage",
+   "rgb": [
+    255,
+    255,
+    51
+   ],
+   "hex": "#ffff33"
+  },
+  {
+   "order": 30,
+   "name": "Lower/Early Miocene",
+   "rank": "Subseries",
+   "rgb": [
+    255,
+    236,
+    85
+   ],
+   "hex": "#ffec55"
+  },
+  {
+   "order": 31,
+   "name": "Miocene",
+   "rank": "Series",
+   "rgb": [
+    255,
+    255,
+    0
+   ],
+   "hex": "#ffff00"
+  },
+  {
+   "order": 32,
+   "name": "Neogene",
+   "rank": "System",
+   "rgb": [
+    255,
+    230,
+    25
+   ],
+   "hex": "#ffe619"
+  },
+  {
+   "order": 33,
+   "name": "Chattian",
+   "rank": "Stage",
+   "rgb": [
+    254,
+    230,
+    170
+   ],
+   "hex": "#fee6aa"
+  },
+  {
+   "order": 34,
+   "name": "Rupelian",
+   "rank": "Stage",
+   "rgb": [
+    254,
+    217,
+    154
+   ],
+   "hex": "#fed99a"
+  },
+  {
+   "order": 35,
+   "name": "Oligocene",
+   "rank": "Series",
+   "rgb": [
+    254,
+    192,
+    122
+   ],
+   "hex": "#fec07a"
+  },
+  {
+   "order": 36,
+   "name": "Priabonian",
+   "rank": "Stage",
+   "rgb": [
+    253,
+    205,
+    161
+   ],
+   "hex": "#fdcda1"
+  },
+  {
+   "order": 37,
+   "name": "Bartonian",
+   "rank": "Stage",
+   "rgb": [
+    253,
+    192,
+    145
+   ],
+   "hex": "#fdc091"
+  },
+  {
+   "order": 38,
+   "name": "Lutetian",
+   "rank": "Stage",
+   "rgb": [
+    253,
+    180,
+    130
+   ],
+   "hex": "#fdb482"
+  },
+  {
+   "order": 39,
+   "name": "Ypresian",
+   "rank": "Stage",
+   "rgb": [
+    252,
+    167,
+    115
+   ],
+   "hex": "#fca773"
+  },
+  {
+   "order": 40,
+   "name": "Eocene",
+   "rank": "Series",
+   "rgb": [
+    253,
+    180,
+    108
+   ],
+   "hex": "#fdb46c"
+  },
+  {
+   "order": 41,
+   "name": "Thanetian",
+   "rank": "Stage",
+   "rgb": [
+    253,
+    191,
+    111
+   ],
+   "hex": "#fdbf6f"
+  },
+  {
+   "order": 42,
+   "name": "Selandian",
+   "rank": "Stage",
+   "rgb": [
+    254,
+    191,
+    101
+   ],
+   "hex": "#febf65"
+  },
+  {
+   "order": 43,
+   "name": "Danian",
+   "rank": "Stage",
+   "rgb": [
+    253,
+    180,
+    98
+   ],
+   "hex": "#fdb462"
+  },
+  {
+   "order": 44,
+   "name": "Paleocene",
+   "rank": "Series",
+   "rgb": [
+    253,
+    167,
+    95
+   ],
+   "hex": "#fda75f"
+  },
+  {
+   "order": 45,
+   "name": "Paleogene",
+   "rank": "System",
+   "rgb": [
+    253,
+    154,
+    82
+   ],
+   "hex": "#fd9a52"
+  },
+  {
+   "order": 46,
+   "name": "Cenozoic",
+   "rank": "Erathem",
+   "rgb": [
+    242,
+    249,
+    29
+   ],
+   "hex": "#f2f91d"
+  },
+  {
+   "order": 47,
+   "name": "Maastrichtian",
+   "rank": "Stage",
+   "rgb": [
+    242,
+    250,
+    140
+   ],
+   "hex": "#f2fa8c"
+  },
+  {
+   "order": 48,
+   "name": "Campanian",
+   "rank": "Stage",
+   "rgb": [
+    230,
+    244,
+    127
+   ],
+   "hex": "#e6f47f"
+  },
+  {
+   "order": 49,
+   "name": "Santonian",
+   "rank": "Stage",
+   "rgb": [
+    217,
+    239,
+    116
+   ],
+   "hex": "#d9ef74"
+  },
+  {
+   "order": 50,
+   "name": "Coniacian",
+   "rank": "Stage",
+   "rgb": [
+    204,
+    233,
+    104
+   ],
+   "hex": "#cce968"
+  },
+  {
+   "order": 51,
+   "name": "Turonian",
+   "rank": "Stage",
+   "rgb": [
+    191,
+    227,
+    93
+   ],
+   "hex": "#bfe35d"
+  },
+  {
+   "order": 52,
+   "name": "Cenomanian",
+   "rank": "Stage",
+   "rgb": [
+    179,
+    222,
+    83
+   ],
+   "hex": "#b3de53"
+  },
+  {
+   "order": 53,
+   "name": "Upper Cretaceous",
+   "rank": "Series",
+   "rgb": [
+    166,
+    216,
+    74
+   ],
+   "hex": "#a6d84a"
+  },
+  {
+   "order": 54,
+   "name": "Albian",
+   "rank": "Stage",
+   "rgb": [
+    204,
+    234,
+    151
+   ],
+   "hex": "#ccea97"
+  },
+  {
+   "order": 55,
+   "name": "Aptian",
+   "rank": "Stage",
+   "rgb": [
+    191,
+    228,
+    138
+   ],
+   "hex": "#bfe48a"
+  },
+  {
+   "order": 56,
+   "name": "Barremian",
+   "rank": "Stage",
+   "rgb": [
+    179,
+    223,
+    127
+   ],
+   "hex": "#b3df7f"
+  },
+  {
+   "order": 57,
+   "name": "Hauterivian",
+   "rank": "Stage",
+   "rgb": [
+    166,
+    217,
+    117
+   ],
+   "hex": "#a6d975"
+  },
+  {
+   "order": 58,
+   "name": "Valanginian",
+   "rank": "Stage",
+   "rgb": [
+    153,
+    211,
+    106
+   ],
+   "hex": "#99d36a"
+  },
+  {
+   "order": 59,
+   "name": "Berriasian",
+   "rank": "Stage",
+   "rgb": [
+    140,
+    205,
+    96
+   ],
+   "hex": "#8ccd60"
+  },
+  {
+   "order": 60,
+   "name": "Lower Cretaceous",
+   "rank": "Series",
+   "rgb": [
+    140,
+    205,
+    87
+   ],
+   "hex": "#8ccd57"
+  },
+  {
+   "order": 61,
+   "name": "Cretaceous",
+   "rank": "System",
+   "rgb": [
+    127,
+    198,
+    78
+   ],
+   "hex": "#7fc64e"
+  },
+  {
+   "order": 62,
+   "name": "Tithonian",
+   "rank": "Stage",
+   "rgb": [
+    217,
+    241,
+    247
+   ],
+   "hex": "#d9f1f7"
+  },
+  {
+   "order": 63,
+   "name": "Kimmeridgian",
+   "rank": "Stage",
+   "rgb": [
+    204,
+    236,
+    244
+   ],
+   "hex": "#ccecf4"
+  },
+  {
+   "order": 64,
+   "name": "Oxfordian",
+   "rank": "Stage",
+   "rgb": [
+    191,
+    231,
+    241
+   ],
+   "hex": "#bfe7f1"
+  },
+  {
+   "order": 65,
+   "name": "Upper Jurassic",
+   "rank": "Series",
+   "rgb": [
+    179,
+    227,
+    238
+   ],
+   "hex": "#b3e3ee"
+  },
+  {
+   "order": 66,
+   "name": "Callovian",
+   "rank": "Stage",
+   "rgb": [
+    191,
+    231,
+    229
+   ],
+   "hex": "#bfe7e5"
+  },
+  {
+   "order": 67,
+   "name": "Bathonian",
+   "rank": "Stage",
+   "rgb": [
+    179,
+    226,
+    227
+   ],
+   "hex": "#b3e2e3"
+  },
+  {
+   "order": 68,
+   "name": "Bajocian",
+   "rank": "Stage",
+   "rgb": [
+    166,
+    221,
+    224
+   ],
+   "hex": "#a6dde0"
+  },
+  {
+   "order": 69,
+   "name": "Aalenian",
+   "rank": "Stage",
+   "rgb": [
+    154,
+    217,
+    221
+   ],
+   "hex": "#9ad9dd"
+  },
+  {
+   "order": 70,
+   "name": "Middle Jurassic",
+   "rank": "Series",
+   "rgb": [
+    128,
+    207,
+    216
+   ],
+   "hex": "#80cfd8"
+  },
+  {
+   "order": 71,
+   "name": "Toarcian",
+   "rank": "Stage",
+   "rgb": [
+    153,
+    206,
+    227
+   ],
+   "hex": "#99cee3"
+  },
+  {
+   "order": 72,
+   "name": "Pliensbachian",
+   "rank": "Stage",
+   "rgb": [
+    128,
+    197,
+    221
+   ],
+   "hex": "#80c5dd"
+  },
+  {
+   "order": 73,
+   "name": "Sinemurian",
+   "rank": "Stage",
+   "rgb": [
+    103,
+    188,
+    216
+   ],
+   "hex": "#67bcd8"
+  },
+  {
+   "order": 74,
+   "name": "Hettangian",
+   "rank": "Stage",
+   "rgb": [
+    78,
+    179,
+    211
+   ],
+   "hex": "#4eb3d3"
+  },
+  {
+   "order": 75,
+   "name": "Lower Jurassic",
+   "rank": "Series",
+   "rgb": [
+    66,
+    174,
+    208
+   ],
+   "hex": "#42aed0"
+  },
+  {
+   "order": 76,
+   "name": "Jurassic",
+   "rank": "System",
+   "rgb": [
+    52,
+    178,
+    201
+   ],
+   "hex": "#34b2c9"
+  },
+  {
+   "order": 77,
+   "name": "Rhaetian",
+   "rank": "Stage",
+   "rgb": [
+    227,
+    185,
+    219
+   ],
+   "hex": "#e3b9db"
+  },
+  {
+   "order": 78,
+   "name": "Norian",
+   "rank": "Stage",
+   "rgb": [
+    214,
+    170,
+    211
+   ],
+   "hex": "#d6aad3"
+  },
+  {
+   "order": 79,
+   "name": "Carnian",
+   "rank": "Stage",
+   "rgb": [
+    201,
+    155,
+    203
+   ],
+   "hex": "#c99bcb"
+  },
+  {
+   "order": 80,
+   "name": "Upper Triassic",
+   "rank": "Series",
+   "rgb": [
+    189,
+    140,
+    195
+   ],
+   "hex": "#bd8cc3"
+  },
+  {
+   "order": 81,
+   "name": "Ladinian",
+   "rank": "Stage",
+   "rgb": [
+    201,
+    131,
+    191
+   ],
+   "hex": "#c983bf"
+  },
+  {
+   "order": 82,
+   "name": "Anisian",
+   "rank": "Stage",
+   "rgb": [
+    188,
+    117,
+    183
+   ],
+   "hex": "#bc75b7"
+  },
+  {
+   "order": 83,
+   "name": "Middle Triassic",
+   "rank": "Series",
+   "rgb": [
+    177,
+    104,
+    177
+   ],
+   "hex": "#b168b1"
+  },
+  {
+   "order": 84,
+   "name": "Olenekian",
+   "rank": "Stage",
+   "rgb": [
+    176,
+    81,
+    165
+   ],
+   "hex": "#b051a5"
+  },
+  {
+   "order": 85,
+   "name": "Induan",
+   "rank": "Stage",
+   "rgb": [
+    164,
+    70,
+    159
+   ],
+   "hex": "#a4469f"
+  },
+  {
+   "order": 86,
+   "name": "Lower Triassic",
+   "rank": "Series",
+   "rgb": [
+    152,
+    57,
+    153
+   ],
+   "hex": "#983999"
+  },
+  {
+   "order": 87,
+   "name": "Triassic",
+   "rank": "System",
+   "rgb": [
+    129,
+    43,
+    146
+   ],
+   "hex": "#812b92"
+  },
+  {
+   "order": 88,
+   "name": "Mesozoic",
+   "rank": "Erathem",
+   "rgb": [
+    103,
+    197,
+    202
+   ],
+   "hex": "#67c5ca"
+  },
+  {
+   "order": 89,
+   "name": "Changhsingian",
+   "rank": "Stage",
+   "rgb": [
+    252,
+    192,
+    178
+   ],
+   "hex": "#fcc0b2"
+  },
+  {
+   "order": 90,
+   "name": "Wuchiapingian",
+   "rank": "Stage",
+   "rgb": [
+    252,
+    180,
+    162
+   ],
+   "hex": "#fcb4a2"
+  },
+  {
+   "order": 91,
+   "name": "Lopingian",
+   "rank": "Series",
+   "rgb": [
+    251,
+    167,
+    148
+   ],
+   "hex": "#fba794"
+  },
+  {
+   "order": 92,
+   "name": "Capitanian",
+   "rank": "Stage",
+   "rgb": [
+    251,
+    154,
+    133
+   ],
+   "hex": "#fb9a85"
+  },
+  {
+   "order": 93,
+   "name": "Wordian",
+   "rank": "Stage",
+   "rgb": [
+    251,
+    141,
+    118
+   ],
+   "hex": "#fb8d76"
+  },
+  {
+   "order": 94,
+   "name": "Roadian",
+   "rank": "Stage",
+   "rgb": [
+    251,
+    128,
+    105
+   ],
+   "hex": "#fb8069"
+  },
+  {
+   "order": 95,
+   "name": "Guadalupian",
+   "rank": "Series",
+   "rgb": [
+    251,
+    116,
+    92
+   ],
+   "hex": "#fb745c"
+  },
+  {
+   "order": 96,
+   "name": "Kungurian",
+   "rank": "Stage",
+   "rgb": [
+    227,
+    135,
+    118
+   ],
+   "hex": "#e38776"
+  },
+  {
+   "order": 97,
+   "name": "Artinskian",
+   "rank": "Stage",
+   "rgb": [
+    227,
+    123,
+    104
+   ],
+   "hex": "#e37b68"
+  },
+  {
+   "order": 98,
+   "name": "Sakmarian",
+   "rank": "Stage",
+   "rgb": [
+    227,
+    111,
+    92
+   ],
+   "hex": "#e36f5c"
+  },
+  {
+   "order": 99,
+   "name": "Asselian",
+   "rank": "Stage",
+   "rgb": [
+    227,
+    99,
+    80
+   ],
+   "hex": "#e36350"
+  },
+  {
+   "order": 100,
+   "name": "Cisuralian",
+   "rank": "Series",
+   "rgb": [
+    239,
+    88,
+    69
+   ],
+   "hex": "#ef5845"
+  },
+  {
+   "order": 101,
+   "name": "Permian",
+   "rank": "System",
+   "rgb": [
+    240,
+    64,
+    40
+   ],
+   "hex": "#f04028"
+  },
+  {
+   "order": 102,
+   "name": "Gzhelian",
+   "rank": "Stage",
+   "rgb": [
+    204,
+    212,
+    199
+   ],
+   "hex": "#ccd4c7"
+  },
+  {
+   "order": 103,
+   "name": "Kasimovian",
+   "rank": "Stage",
+   "rgb": [
+    191,
+    208,
+    197
+   ],
+   "hex": "#bfd0c5"
+  },
+  {
+   "order": 104,
+   "name": "Upper Pennsylvanian",
+   "rank": "Series",
+   "rgb": [
+    191,
+    208,
+    186
+   ],
+   "hex": "#bfd0ba"
+  },
+  {
+   "order": 105,
+   "name": "Moscovian",
+   "rank": "Stage",
+   "rgb": [
+    179,
+    203,
+    185
+   ],
+   "hex": "#b3cbb9"
+  },
+  {
+   "order": 106,
+   "name": "Middle Pennsylvanian",
+   "rank": "Series",
+   "rgb": [
+    166,
+    199,
+    183
+   ],
+   "hex": "#a6c7b7"
+  },
+  {
+   "order": 107,
+   "name": "Bashkirian",
+   "rank": "Stage",
+   "rgb": [
+    153,
+    194,
+    181
+   ],
+   "hex": "#99c2b5"
+  },
+  {
+   "order": 108,
+   "name": "Lower Pennsylvanian",
+   "rank": "Series",
+   "rgb": [
+    140,
+    190,
+    180
+   ],
+   "hex": "#8cbeb4"
+  },
+  {
+   "order": 109,
+   "name": "Pennsylvanian",
+   "rank": "Subsystem",
+   "rgb": [
+    126,
+    188,
+    198
+   ],
+   "hex": "#7ebcc6"
+  },
+  {
+   "order": 110,
+   "name": "Serpukhovian",
+   "rank": "Stage",
+   "rgb": [
+    191,
+    194,
+    107
+   ],
+   "hex": "#bfc26b"
+  },
+  {
+   "order": 111,
+   "name": "Upper Mississippian",
+   "rank": "Series",
+   "rgb": [
+    179,
+    190,
+    108
+   ],
+   "hex": "#b3be6c"
+  },
+  {
+   "order": 112,
+   "name": "Visean",
+   "rank": "Stage",
+   "rgb": [
+    166,
+    185,
+    108
+   ],
+   "hex": "#a6b96c"
+  },
+  {
+   "order": 113,
+   "name": "Middle Mississippian",
+   "rank": "Series",
+   "rgb": [
+    153,
+    180,
+    108
+   ],
+   "hex": "#99b46c"
+  },
+  {
+   "order": 114,
+   "name": "Tournaisian",
+   "rank": "Stage",
+   "rgb": [
+    140,
+    176,
+    108
+   ],
+   "hex": "#8cb06c"
+  },
+  {
+   "order": 115,
+   "name": "Lower Mississippian",
+   "rank": "Series",
+   "rgb": [
+    128,
+    171,
+    108
+   ],
+   "hex": "#80ab6c"
+  },
+  {
+   "order": 116,
+   "name": "Mississippian",
+   "rank": "Subsystem",
+   "rgb": [
+    103,
+    143,
+    102
+   ],
+   "hex": "#678f66"
+  },
+  {
+   "order": 117,
+   "name": "Carboniferous",
+   "rank": "System",
+   "rgb": [
+    103,
+    165,
+    153
+   ],
+   "hex": "#67a599"
+  },
+  {
+   "order": 118,
+   "name": "Famennian",
+   "rank": "Stage",
+   "rgb": [
+    242,
+    237,
+    179
+   ],
+   "hex": "#f2edb3"
+  },
+  {
+   "order": 119,
+   "name": "Frasnian",
+   "rank": "Stage",
+   "rgb": [
+    242,
+    237,
+    173
+   ],
+   "hex": "#f2edad"
+  },
+  {
+   "order": 120,
+   "name": "Upper Devonian",
+   "rank": "Series",
+   "rgb": [
+    241,
+    225,
+    157
+   ],
+   "hex": "#f1e19d"
+  },
+  {
+   "order": 121,
+   "name": "Givetian",
+   "rank": "Stage",
+   "rgb": [
+    241,
+    225,
+    133
+   ],
+   "hex": "#f1e185"
+  },
+  {
+   "order": 122,
+   "name": "Eifelian",
+   "rank": "Stage",
+   "rgb": [
+    241,
+    213,
+    118
+   ],
+   "hex": "#f1d576"
+  },
+  {
+   "order": 123,
+   "name": "Middle Devonian",
+   "rank": "Series",
+   "rgb": [
+    241,
+    200,
+    104
+   ],
+   "hex": "#f1c868"
+  },
+  {
+   "order": 124,
+   "name": "Emsian",
+   "rank": "Stage",
+   "rgb": [
+    229,
+    208,
+    117
+   ],
+   "hex": "#e5d075"
+  },
+  {
+   "order": 125,
+   "name": "Pragian",
+   "rank": "Stage",
+   "rgb": [
+    229,
+    196,
+    104
+   ],
+   "hex": "#e5c468"
+  },
+  {
+   "order": 126,
+   "name": "Lochkovian",
+   "rank": "Stage",
+   "rgb": [
+    229,
+    183,
+    90
+   ],
+   "hex": "#e5b75a"
+  },
+  {
+   "order": 127,
+   "name": "Lower Devonian",
+   "rank": "Series",
+   "rgb": [
+    229,
+    172,
+    77
+   ],
+   "hex": "#e5ac4d"
+  },
+  {
+   "order": 128,
+   "name": "Devonian",
+   "rank": "System",
+   "rgb": [
+    203,
+    140,
+    55
+   ],
+   "hex": "#cb8c37"
+  },
+  {
+   "order": 129,
+   "name": "Pridoli",
+   "rank": "Stage",
+   "rgb": [
+    230,
+    245,
+    225
+   ],
+   "hex": "#e6f5e1"
+  },
+  {
+   "order": 130,
+   "name": "Pridoli",
+   "rank": "Series",
+   "rgb": [
+    230,
+    245,
+    225
+   ],
+   "hex": "#e6f5e1"
+  },
+  {
+   "order": 131,
+   "name": "Ludfordian",
+   "rank": "Stage",
+   "rgb": [
+    217,
+    240,
+    223
+   ],
+   "hex": "#d9f0df"
+  },
+  {
+   "order": 132,
+   "name": "Gorstian",
+   "rank": "Stage",
+   "rgb": [
+    204,
+    236,
+    221
+   ],
+   "hex": "#ccecdd"
+  },
+  {
+   "order": 133,
+   "name": "Ludlow",
+   "rank": "Series",
+   "rgb": [
+    191,
+    230,
+    207
+   ],
+   "hex": "#bfe6cf"
+  },
+  {
+   "order": 134,
+   "name": "Homerian",
+   "rank": "Stage",
+   "rgb": [
+    204,
+    235,
+    209
+   ],
+   "hex": "#ccebd1"
+  },
+  {
+   "order": 135,
+   "name": "Sheinwoodian",
+   "rank": "Stage",
+   "rgb": [
+    191,
+    230,
+    195
+   ],
+   "hex": "#bfe6c3"
+  },
+  {
+   "order": 136,
+   "name": "Wenlock",
+   "rank": "Series",
+   "rgb": [
+    179,
+    225,
+    194
+   ],
+   "hex": "#b3e1c2"
+  },
+  {
+   "order": 137,
+   "name": "Telychian",
+   "rank": "Stage",
+   "rgb": [
+    191,
+    230,
+    207
+   ],
+   "hex": "#bfe6cf"
+  },
+  {
+   "order": 138,
+   "name": "Aeronian",
+   "rank": "Stage",
+   "rgb": [
+    179,
+    225,
+    194
+   ],
+   "hex": "#b3e1c2"
+  },
+  {
+   "order": 139,
+   "name": "Rhuddanian",
+   "rank": "Stage",
+   "rgb": [
+    166,
+    220,
+    181
+   ],
+   "hex": "#a6dcb5"
+  },
+  {
+   "order": 140,
+   "name": "Llandovery",
+   "rank": "Series",
+   "rgb": [
+    153,
+    215,
+    179
+   ],
+   "hex": "#99d7b3"
+  },
+  {
+   "order": 141,
+   "name": "Silurian",
+   "rank": "System",
+   "rgb": [
+    179,
+    225,
+    182
+   ],
+   "hex": "#b3e1b6"
+  },
+  {
+   "order": 142,
+   "name": "Hirnantian",
+   "rank": "Stage",
+   "rgb": [
+    166,
+    219,
+    171
+   ],
+   "hex": "#a6dbab"
+  },
+  {
+   "order": 143,
+   "name": "Katian",
+   "rank": "Stage",
+   "rgb": [
+    153,
+    214,
+    159
+   ],
+   "hex": "#99d69f"
+  },
+  {
+   "order": 144,
+   "name": "Sandbian",
+   "rank": "Stage",
+   "rgb": [
+    140,
+    208,
+    148
+   ],
+   "hex": "#8cd094"
+  },
+  {
+   "order": 145,
+   "name": "Upper Ordovician",
+   "rank": "Series",
+   "rgb": [
+    127,
+    202,
+    147
+   ],
+   "hex": "#7fca93"
+  },
+  {
+   "order": 146,
+   "name": "Darriwilian",
+   "rank": "Stage",
+   "rgb": [
+    116,
+    198,
+    156
+   ],
+   "hex": "#74c69c"
+  },
+  {
+   "order": 147,
+   "name": "Dapingian",
+   "rank": "Stage",
+   "rgb": [
+    102,
+    192,
+    146
+   ],
+   "hex": "#66c092"
+  },
+  {
+   "order": 148,
+   "name": "Middle Ordovician",
+   "rank": "Series",
+   "rgb": [
+    77,
+    180,
+    126
+   ],
+   "hex": "#4db47e"
+  },
+  {
+   "order": 149,
+   "name": "Floian",
+   "rank": "Stage",
+   "rgb": [
+    65,
+    176,
+    135
+   ],
+   "hex": "#41b087"
+  },
+  {
+   "order": 150,
+   "name": "Tremadocian",
+   "rank": "Stage",
+   "rgb": [
+    51,
+    169,
+    126
+   ],
+   "hex": "#33a97e"
+  },
+  {
+   "order": 151,
+   "name": "Lower Ordovician",
+   "rank": "Series",
+   "rgb": [
+    26,
+    157,
+    111
+   ],
+   "hex": "#1a9d6f"
+  },
+  {
+   "order": 152,
+   "name": "Ordovician",
+   "rank": "System",
+   "rgb": [
+    0,
+    146,
+    112
+   ],
+   "hex": "#009270"
+  },
+  {
+   "order": 153,
+   "name": "Stage 10",
+   "rank": "Stage",
+   "rgb": [
+    230,
+    245,
+    201
+   ],
+   "hex": "#e6f5c9"
+  },
+  {
+   "order": 154,
+   "name": "Jiangshanian",
+   "rank": "Stage",
+   "rgb": [
+    217,
+    240,
+    187
+   ],
+   "hex": "#d9f0bb"
+  },
+  {
+   "order": 155,
+   "name": "Paibian",
+   "rank": "Stage",
+   "rgb": [
+    204,
+    235,
+    174
+   ],
+   "hex": "#ccebae"
+  },
+  {
+   "order": 156,
+   "name": "Furongian",
+   "rank": "Series",
+   "rgb": [
+    179,
+    224,
+    149
+   ],
+   "hex": "#b3e095"
+  },
+  {
+   "order": 157,
+   "name": "Guzhangian",
+   "rank": "Stage",
+   "rgb": [
+    204,
+    223,
+    170
+   ],
+   "hex": "#ccdfaa"
+  },
+  {
+   "order": 158,
+   "name": "Drumian",
+   "rank": "Stage",
+   "rgb": [
+    191,
+    217,
+    157
+   ],
+   "hex": "#bfd99d"
+  },
+  {
+   "order": 159,
+   "name": "Wuliuan",
+   "rank": "Stage",
+   "rgb": [
+    179,
+    212,
+    146
+   ],
+   "hex": "#b3d492"
+  },
+  {
+   "order": 160,
+   "name": "Miaolingian",
+   "rank": "Series",
+   "rgb": [
+    166,
+    207,
+    134
+   ],
+   "hex": "#a6cf86"
+  },
+  {
+   "order": 161,
+   "name": "Stage 4",
+   "rank": "Stage",
+   "rgb": [
+    179,
+    202,
+    142
+   ],
+   "hex": "#b3ca8e"
+  },
+  {
+   "order": 162,
+   "name": "Stage 3",
+   "rank": "Stage",
+   "rgb": [
+    166,
+    197,
+    131
+   ],
+   "hex": "#a6c583"
+  },
+  {
+   "order": 163,
+   "name": "Series 2",
+   "rank": "Series",
+   "rgb": [
+    153,
+    192,
+    120
+   ],
+   "hex": "#99c078"
+  },
+  {
+   "order": 164,
+   "name": "Stage 2",
+   "rank": "Stage",
+   "rgb": [
+    166,
+    186,
+    128
+   ],
+   "hex": "#a6ba80"
+  },
+  {
+   "order": 165,
+   "name": "Fortunian",
+   "rank": "Stage",
+   "rgb": [
+    153,
+    181,
+    117
+   ],
+   "hex": "#99b575"
+  },
+  {
+   "order": 166,
+   "name": "Terreneuvian",
+   "rank": "Series",
+   "rgb": [
+    140,
+    176,
+    108
+   ],
+   "hex": "#8cb06c"
+  },
+  {
+   "order": 167,
+   "name": "Cambrian",
+   "rank": "System",
+   "rgb": [
+    127,
+    160,
+    86
+   ],
+   "hex": "#7fa056"
+  },
+  {
+   "order": 168,
+   "name": "Paleozoic",
+   "rank": "Erathem",
+   "rgb": [
+    153,
+    192,
+    141
+   ],
+   "hex": "#99c08d"
+  },
+  {
+   "order": 169,
+   "name": "Phanerozoic",
+   "rank": "Eonothem",
+   "rgb": [
+    154,
+    217,
+    221
+   ],
+   "hex": "#9ad9dd"
+  },
+  {
+   "order": 170,
+   "name": "Ediacaran",
+   "rank": "System",
+   "rgb": [
+    254,
+    217,
+    106
+   ],
+   "hex": "#fed96a"
+  },
+  {
+   "order": 171,
+   "name": "Cryogenian",
+   "rank": "System",
+   "rgb": [
+    254,
+    204,
+    92
+   ],
+   "hex": "#fecc5c"
+  },
+  {
+   "order": 172,
+   "name": "Tonian",
+   "rank": "System",
+   "rgb": [
+    254,
+    191,
+    78
+   ],
+   "hex": "#febf4e"
+  },
+  {
+   "order": 173,
+   "name": "Neoproterozoic",
+   "rank": "Erathem",
+   "rgb": [
+    254,
+    179,
+    66
+   ],
+   "hex": "#feb342"
+  },
+  {
+   "order": 174,
+   "name": "Stenian",
+   "rank": "System",
+   "rgb": [
+    254,
+    217,
+    154
+   ],
+   "hex": "#fed99a"
+  },
+  {
+   "order": 175,
+   "name": "Ectasian",
+   "rank": "System",
+   "rgb": [
+    253,
+    204,
+    138
+   ],
+   "hex": "#fdcc8a"
+  },
+  {
+   "order": 176,
+   "name": "Calymmian",
+   "rank": "System",
+   "rgb": [
+    253,
+    192,
+    122
+   ],
+   "hex": "#fdc07a"
+  },
+  {
+   "order": 177,
+   "name": "Mesoproterozoic",
+   "rank": "Erathem",
+   "rgb": [
+    253,
+    180,
+    98
+   ],
+   "hex": "#fdb462"
+  },
+  {
+   "order": 178,
+   "name": "Statherian",
+   "rank": "System",
+   "rgb": [
+    248,
+    117,
+    167
+   ],
+   "hex": "#f875a7"
+  },
+  {
+   "order": 179,
+   "name": "Orosirian",
+   "rank": "System",
+   "rgb": [
+    247,
+    104,
+    152
+   ],
+   "hex": "#f76898"
+  },
+  {
+   "order": 180,
+   "name": "Rhyacian",
+   "rank": "System",
+   "rgb": [
+    247,
+    91,
+    137
+   ],
+   "hex": "#f75b89"
+  },
+  {
+   "order": 181,
+   "name": "Siderian",
+   "rank": "System",
+   "rgb": [
+    247,
+    79,
+    124
+   ],
+   "hex": "#f74f7c"
+  },
+  {
+   "order": 182,
+   "name": "Paleoproterozoic",
+   "rank": "Erathem",
+   "rgb": [
+    247,
+    67,
+    112
+   ],
+   "hex": "#f74370"
+  },
+  {
+   "order": 183,
+   "name": "Proterozoic",
+   "rank": "Eonothem",
+   "rgb": [
+    247,
+    53,
+    99
+   ],
+   "hex": "#f73563"
+  },
+  {
+   "order": 184,
+   "name": "unnamed1",
+   "rank": "System",
+   "rgb": [
+    250,
+    167,
+    200
+   ],
+   "hex": "#faa7c8"
+  },
+  {
+   "order": 185,
+   "name": "Neoarchean",
+   "rank": "Erathem",
+   "rgb": [
+    249,
+    155,
+    193
+   ],
+   "hex": "#f99bc1"
+  },
+  {
+   "order": 186,
+   "name": "unnamed2",
+   "rank": "System",
+   "rgb": [
+    248,
+    129,
+    181
+   ],
+   "hex": "#f881b5"
+  },
+  {
+   "order": 187,
+   "name": "Mesoarchean",
+   "rank": "Erathem",
+   "rgb": [
+    247,
+    104,
+    169
+   ],
+   "hex": "#f768a9"
+  },
+  {
+   "order": 188,
+   "name": "unnamed3",
+   "rank": "System",
+   "rgb": [
+    246,
+    104,
+    178
+   ],
+   "hex": "#f668b2"
+  },
+  {
+   "order": 189,
+   "name": "Paleoarchean",
+   "rank": "Erathem",
+   "rgb": [
+    244,
+    68,
+    159
+   ],
+   "hex": "#f4449f"
+  },
+  {
+   "order": 190,
+   "name": "unnamed4",
+   "rank": "System",
+   "rgb": [
+    230,
+    29,
+    140
+   ],
+   "hex": "#e61d8c"
+  },
+  {
+   "order": 191,
+   "name": "Eoarchean",
+   "rank": "Erathem",
+   "rgb": [
+    218,
+    3,
+    127
+   ],
+   "hex": "#da037f"
+  },
+  {
+   "order": 192,
+   "name": "Archean",
+   "rank": "Eonothem",
+   "rgb": [
+    240,
+    4,
+    127
+   ],
+   "hex": "#f0047f"
+  },
+  {
+   "order": 193,
+   "name": "Hadean",
+   "rank": "Eonothem",
+   "rgb": [
+    174,
+    2,
+    126
+   ],
+   "hex": "#ae027e"
+  },
+  {
+   "order": 194,
+   "name": "Precambrian",
+   "rank": "super-Eonothem",
+   "rgb": [
+    247,
+    67,
+    112
+   ],
+   "hex": "#f74370"
+  }
+ ]
+}

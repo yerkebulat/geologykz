@@ -58,10 +58,102 @@
   };
   var UNKNOWN = { en: 'Not determined', ru: 'Не определён', kk: 'Анықталмаған' };
 
+  // ICS unit names for tile age values (see tools/ics/soviet_ics_map.py).
+  var ICS_NAMES = {
+    Holocene: { en: 'Holocene', ru: 'Голоцен', kk: 'Голоцен' },
+    UpperPleistocene: { en: 'Upper Pleistocene', ru: 'Верхний плейстоцен', kk: 'Жоғарғы плейстоцен' },
+    MiddlePleistocene: { en: 'Middle Pleistocene', ru: 'Средний плейстоцен', kk: 'Ортаңғы плейстоцен' },
+    LowerPleistocene: { en: 'Lower Pleistocene', ru: 'Нижний плейстоцен', kk: 'Төменгі плейстоцен' },
+    Pleistocene: { en: 'Pleistocene', ru: 'Плейстоцен', kk: 'Плейстоцен' },
+    Quaternary: { en: 'Quaternary', ru: 'Четвертичный', kk: 'Төрттік' },
+    Piacenzian: { en: 'Piacenzian (Upper Pliocene)', ru: 'Пьяченцский (верхний плиоцен)', kk: 'Пьяченца (жоғарғы плиоцен)' },
+    Zanclean: { en: 'Zanclean (Lower Pliocene)', ru: 'Занклский (нижний плиоцен)', kk: 'Занкл (төменгі плиоцен)' },
+    Pliocene: { en: 'Pliocene', ru: 'Плиоцен', kk: 'Плиоцен' },
+    UpperMiocene: { en: 'Upper Miocene', ru: 'Верхний миоцен', kk: 'Жоғарғы миоцен' },
+    MiddleMiocene: { en: 'Middle Miocene', ru: 'Средний миоцен', kk: 'Ортаңғы миоцен' },
+    LowerMiocene: { en: 'Lower Miocene', ru: 'Нижний миоцен', kk: 'Төменгі миоцен' },
+    Miocene: { en: 'Miocene', ru: 'Миоцен', kk: 'Миоцен' },
+    Neogene: { en: 'Neogene', ru: 'Неоген', kk: 'Неоген' },
+    Chattian: { en: 'Chattian (Upper Oligocene)', ru: 'Хаттский (верхний олигоцен)', kk: 'Хатт (жоғарғы олигоцен)' },
+    Rupelian: { en: 'Rupelian (Lower Oligocene)', ru: 'Рюпельский (нижний олигоцен)', kk: 'Рюпель (төменгі олигоцен)' },
+    Oligocene: { en: 'Oligocene', ru: 'Олигоцен', kk: 'Олигоцен' },
+    Priabonian: { en: 'Priabonian (Upper Eocene)', ru: 'Приабонский (верхний эоцен)', kk: 'Приабон (жоғарғы эоцен)' },
+    Ypresian: { en: 'Ypresian (Lower Eocene)', ru: 'Ипрский (нижний эоцен)', kk: 'Ипр (төменгі эоцен)' },
+    Eocene: { en: 'Eocene', ru: 'Эоцен', kk: 'Эоцен' },
+    Paleocene: { en: 'Paleocene', ru: 'Палеоцен', kk: 'Палеоцен' },
+    Paleogene: { en: 'Paleogene', ru: 'Палеоген', kk: 'Палеоген' },
+    Cenozoic: { en: 'Cenozoic', ru: 'Кайнозой', kk: 'Кайнозой' },
+    Maastrichtian: { en: 'Maastrichtian', ru: 'Маастрихтский', kk: 'Маастрихт' },
+    Campanian: { en: 'Campanian', ru: 'Кампанский', kk: 'Кампан' },
+    Santonian: { en: 'Santonian', ru: 'Сантонский', kk: 'Сантон' },
+    Coniacian: { en: 'Coniacian', ru: 'Коньякский', kk: 'Коньяк' },
+    Turonian: { en: 'Turonian', ru: 'Туронский', kk: 'Турон' },
+    Cenomanian: { en: 'Cenomanian', ru: 'Сеноманский', kk: 'Сеноман' },
+    UpperCretaceous: { en: 'Upper Cretaceous', ru: 'Верхний мел', kk: 'Жоғарғы бор' },
+    Albian: { en: 'Albian', ru: 'Альбский', kk: 'Альб' },
+    Aptian: { en: 'Aptian', ru: 'Аптский', kk: 'Апт' },
+    LowerCretaceous: { en: 'Lower Cretaceous', ru: 'Нижний мел', kk: 'Төменгі бор' },
+    Cretaceous: { en: 'Cretaceous', ru: 'Мел', kk: 'Бор' },
+    UpperJurassic: { en: 'Upper Jurassic', ru: 'Верхняя юра', kk: 'Жоғарғы юра' },
+    MiddleJurassic: { en: 'Middle Jurassic', ru: 'Средняя юра', kk: 'Ортаңғы юра' },
+    LowerJurassic: { en: 'Lower Jurassic', ru: 'Нижняя юра', kk: 'Төменгі юра' },
+    Jurassic: { en: 'Jurassic', ru: 'Юра', kk: 'Юра' },
+    UpperTriassic: { en: 'Upper Triassic', ru: 'Верхний триас', kk: 'Жоғарғы триас' },
+    MiddleTriassic: { en: 'Middle Triassic', ru: 'Средний триас', kk: 'Ортаңғы триас' },
+    LowerTriassic: { en: 'Lower Triassic', ru: 'Нижний триас', kk: 'Төменгі триас' },
+    Triassic: { en: 'Triassic', ru: 'Триас', kk: 'Триас' },
+    UpperPermian: { en: 'Upper Permian', ru: 'Верхняя пермь', kk: 'Жоғарғы пермь' },
+    Cisuralian: { en: 'Cisuralian (Lower Permian)', ru: 'Приуральский (нижняя пермь)', kk: 'Приураль (төменгі пермь)' },
+    Permian: { en: 'Permian', ru: 'Пермь', kk: 'Пермь' },
+    UpperPennsylvanian: { en: 'Upper Pennsylvanian (Upper Carboniferous)', ru: 'Верхний пенсильваний (верхний карбон)', kk: 'Жоғарғы пенсильваний (жоғарғы тас көмір)' },
+    Moscovian: { en: 'Moscovian', ru: 'Московский', kk: 'Мәскеу' },
+    Bashkirian: { en: 'Bashkirian', ru: 'Башкирский', kk: 'Башқұрт' },
+    Pennsylvanian: { en: 'Pennsylvanian (Middle Carboniferous)', ru: 'Пенсильваний (средний карбон)', kk: 'Пенсильваний (ортаңғы тас көмір)' },
+    Serpukhovian: { en: 'Serpukhovian', ru: 'Серпуховский', kk: 'Серпухов' },
+    Visean: { en: 'Visean', ru: 'Визейский', kk: 'Визе' },
+    Tournaisian: { en: 'Tournaisian', ru: 'Турнейский', kk: 'Турне' },
+    Mississippian: { en: 'Mississippian (Lower Carboniferous)', ru: 'Миссисипий (нижний карбон)', kk: 'Миссисипий (төменгі тас көмір)' },
+    Carboniferous: { en: 'Carboniferous', ru: 'Карбон', kk: 'Тас көмір' },
+    Famennian: { en: 'Famennian', ru: 'Фаменский', kk: 'Фамен' },
+    Frasnian: { en: 'Frasnian', ru: 'Франский', kk: 'Фран' },
+    UpperDevonian: { en: 'Upper Devonian', ru: 'Верхний девон', kk: 'Жоғарғы девон' },
+    Givetian: { en: 'Givetian', ru: 'Живетский', kk: 'Живет' },
+    Eifelian: { en: 'Eifelian', ru: 'Эйфельский', kk: 'Эйфель' },
+    MiddleDevonian: { en: 'Middle Devonian', ru: 'Средний девон', kk: 'Ортаңғы девон' },
+    LowerDevonian: { en: 'Lower Devonian', ru: 'Нижний девон', kk: 'Төменгі девон' },
+    Devonian: { en: 'Devonian', ru: 'Девон', kk: 'Девон' },
+    Pridoli: { en: 'Pridoli', ru: 'Пржидольский', kk: 'Пржидол' },
+    Ludlow: { en: 'Ludlow', ru: 'Лудловский', kk: 'Лудлов' },
+    Wenlock: { en: 'Wenlock', ru: 'Венлокский', kk: 'Венлок' },
+    Llandovery: { en: 'Llandovery', ru: 'Лландоверийский', kk: 'Лландовери' },
+    Silurian: { en: 'Silurian', ru: 'Силур', kk: 'Силур' },
+    UpperOrdovician: { en: 'Upper Ordovician', ru: 'Верхний ордовик', kk: 'Жоғарғы ордовик' },
+    MiddleOrdovician: { en: 'Middle Ordovician', ru: 'Средний ордовик', kk: 'Ортаңғы ордовик' },
+    LowerOrdovician: { en: 'Lower Ordovician', ru: 'Нижний ордовик', kk: 'Төменгі ордовик' },
+    Ordovician: { en: 'Ordovician', ru: 'Ордовик', kk: 'Ордовик' },
+    Furongian: { en: 'Furongian (Upper Cambrian)', ru: 'Фуронгский (верхний кембрий)', kk: 'Фуронг (жоғарғы кембрий)' },
+    Miaolingian: { en: 'Miaolingian (Middle Cambrian)', ru: 'Мяолинский (средний кембрий)', kk: 'Мяолин (ортаңғы кембрий)' },
+    LowerCambrian: { en: 'Lower Cambrian', ru: 'Нижний кембрий', kk: 'Төменгі кембрий' },
+    Cambrian: { en: 'Cambrian', ru: 'Кембрий', kk: 'Кембрий' },
+    Paleozoic: { en: 'Paleozoic', ru: 'Палеозой', kk: 'Палеозой' },
+    Neoproterozoic: { en: 'Neoproterozoic', ru: 'Неопротерозой', kk: 'Неопротерозой' },
+    Mesoproterozoic: { en: 'Mesoproterozoic', ru: 'Мезопротерозой', kk: 'Мезопротерозой' },
+    Paleoproterozoic: { en: 'Paleoproterozoic', ru: 'Палеопротерозой', kk: 'Палеопротерозой' },
+    Proterozoic: { en: 'Proterozoic', ru: 'Протерозой', kk: 'Протерозой' },
+    Archean: { en: 'Archean', ru: 'Архей', kk: 'Архей' },
+  };
+  var ICS_ORDER = ['Holocene', 'UpperPleistocene', 'MiddlePleistocene', 'LowerPleistocene', 'Pleistocene', 'Quaternary', 'Piacenzian', 'Zanclean', 'Pliocene', 'UpperMiocene', 'MiddleMiocene', 'LowerMiocene', 'Miocene', 'Neogene', 'Chattian', 'Rupelian', 'Oligocene', 'Priabonian', 'Ypresian', 'Eocene', 'Paleocene', 'Paleogene', 'Cenozoic', 'Maastrichtian', 'Campanian', 'Santonian', 'Coniacian', 'Turonian', 'Cenomanian', 'UpperCretaceous', 'Albian', 'Aptian', 'LowerCretaceous', 'Cretaceous', 'UpperJurassic', 'MiddleJurassic', 'LowerJurassic', 'Jurassic', 'UpperTriassic', 'MiddleTriassic', 'LowerTriassic', 'Triassic', 'UpperPermian', 'Cisuralian', 'Permian', 'UpperPennsylvanian', 'Moscovian', 'Bashkirian', 'Pennsylvanian', 'Serpukhovian', 'Visean', 'Tournaisian', 'Mississippian', 'Carboniferous', 'Famennian', 'Frasnian', 'UpperDevonian', 'Givetian', 'Eifelian', 'MiddleDevonian', 'LowerDevonian', 'Devonian', 'Pridoli', 'Ludlow', 'Wenlock', 'Llandovery', 'Silurian', 'UpperOrdovician', 'MiddleOrdovician', 'LowerOrdovician', 'Ordovician', 'Furongian', 'Miaolingian', 'LowerCambrian', 'Cambrian', 'Paleozoic', 'Neoproterozoic', 'Mesoproterozoic', 'Paleoproterozoic', 'Proterozoic', 'Archean'];
+
   function ageName(age) {
     var a = String(age || '').trim();
     var L = lang();
     if (!a || /^unknown$/i.test(a)) return UNKNOWN[L] || UNKNOWN.en;
+    if (ICS_NAMES[a]) return ICS_NAMES[a][L] || ICS_NAMES[a].en;
+    var ip = a.split('_');
+    if (ip.length > 1 && ICS_NAMES[ip[1]]) {
+      var rk = INTRUSIVE[ip[0]] ? (INTRUSIVE[ip[0]][L] || INTRUSIVE[ip[0]].en) : ip[0];
+      return rk + ', ' + (ICS_NAMES[ip[1]][L] || ICS_NAMES[ip[1]].en);
+    }
     var parts = a.split('_');
     var rock = '';
     var code = parts[parts.length - 1];
@@ -124,25 +216,34 @@
     var m = map();
     if (!on || !m || !m.getLayer(FILL)) return;
     if (m.getLayoutProperty(FILL, 'visibility') === 'none') return;
-    var groups = {};
+    var L = lang();
+    var seen = {};
+    var legacy = {};
     m.queryRenderedFeatures({ layers: [FILL] }).forEach(function (f) {
       var p = f.properties || {};
-      var k = periodOf(p.age) || 'unknown';
-      if (k === 'CR') k = 'K';
-      if (!groups[k]) groups[k] = {};
+      var a = String(p.age || '').trim();
       var c = /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : '#d9d9d9';
-      groups[k][c] = (groups[k][c] || 0) + 1;
+      if (ICS_NAMES[a]) { seen[a] = c; return; }
+      var k = periodOf(a) || 'unknown';
+      if (k === 'CR') k = 'K';
+      if (!legacy[k]) legacy[k] = {};
+      legacy[k][c] = (legacy[k][c] || 0) + 1;
+    });
+    var rows = [];
+    ICS_ORDER.forEach(function (a) {
+      if (!seen[a]) return;
+      var nm = ICS_NAMES[a];
+      rows.push({ t: 0, c: seen[a], l: nm.en, l_ru: nm.ru, l_kk: nm.kk, g: 'fill' });
     });
     var sequence = ['Q', 'KZ', 'N', 'PG', 'K', 'J', 'T', 'P', 'C', 'D', 'S', 'O', 'CM', 'PZ', 'PR', 'AR', 'intrusive', 'unknown'];
-    var rows = [];
     sequence.forEach(function (k) {
-      if (!groups[k]) return;
-      var c = Object.keys(groups[k]).sort(function (a, b) { return groups[k][b] - groups[k][a] || a.localeCompare(b); })[0];
+      if (!legacy[k]) return;
+      var c = Object.keys(legacy[k]).sort(function (a, b) { return legacy[k][b] - legacy[k][a] || a.localeCompare(b); })[0];
       rows.push(entry(c, namesOf(k === 'unknown' ? null : k), 'fill'));
     });
     rows.push(entry('#75695e', TEXT.contacts, 'line'));
     rows.push(entry('#8c6a5a', TEXT.seam, 'line'));
-    var sig = JSON.stringify(rows);
+    var sig = L + JSON.stringify(rows);
     if (sig === legendSig) return;
     legendSig = sig;
     legendRows = rows;

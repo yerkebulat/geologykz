@@ -1,0 +1,2588 @@
+{
+"A": [
+"Archean",
+"",
+"#f0047f",
+null
+],
+"Aar": [
+"Archean",
+"ar",
+"#f0047f",
+null
+],
+"Abk": [
+"Archean",
+"bk",
+"#f0047f",
+null
+],
+"Abk1": [
+"Archean",
+"bk1",
+"#f0047f",
+null
+],
+"Abk2": [
+"Archean",
+"bk2",
+"#f0047f",
+null
+],
+"Abk3": [
+"Archean",
+"bk3",
+"#f0047f",
+null
+],
+"C1": [
+"Mississippian",
+"",
+"#678f66",
+null
+],
+"C1n-C2kr": [
+"Serpukhovian",
+"kr",
+"#bfc26b",
+null
+],
+"C1n-C2ts": [
+"Serpukhovian",
+"ts",
+"#bfc26b",
+null
+],
+"C1n1bl": [
+"Serpukhovian",
+"n1bl",
+"#bfc26b",
+null
+],
+"C1n2": [
+"Bashkirian",
+"n2",
+"#99c2b5",
+null
+],
+"C1n2-C2ts": [
+"Bashkirian",
+"n2-C2ts",
+"#99c2b5",
+null
+],
+"C1t": [
+"Tournaisian",
+"t",
+"#8cb06c",
+null
+],
+"C1t-v1": [
+"Tournaisian",
+"t-v1",
+"#8cb06c",
+null
+],
+"C1t1": [
+"Tournaisian",
+"t1",
+"#8cb06c",
+null
+],
+"C1t1-2": [
+"Tournaisian",
+"t1-2",
+"#8cb06c",
+null
+],
+"C1t1ks": [
+"Tournaisian",
+"t1ks",
+"#8cb06c",
+null
+],
+"C1t1sk": [
+"Tournaisian",
+"t1sk",
+"#8cb06c",
+null
+],
+"C1t2": [
+"Tournaisian",
+"t2",
+"#8cb06c",
+null
+],
+"C1t2-v1": [
+"Tournaisian",
+"t2-v1",
+"#8cb06c",
+null
+],
+"C1t2a": [
+"Tournaisian",
+"t2a",
+"#8cb06c",
+null
+],
+"C1t2b": [
+"Tournaisian",
+"t2b",
+"#8cb06c",
+null
+],
+"C1t2rs": [
+"Tournaisian",
+"t2rs",
+"#8cb06c",
+null
+],
+"C1v": [
+"Visean",
+"v",
+"#a6b96c",
+null
+],
+"C1v-n": [
+"Visean",
+"v-n",
+"#a6b96c",
+null
+],
+"C1v1": [
+"Visean",
+"v1",
+"#a6b96c",
+null
+],
+"C1v1+2": [
+"Visean",
+"v1+2",
+"#a6b96c",
+null
+],
+"C1v1-2": [
+"Visean",
+"v1-2",
+"#a6b96c",
+null
+],
+"C1v1ish": [
+"Visean",
+"v1ish",
+"#a6b96c",
+null
+],
+"C1v2": [
+"Visean",
+"v2",
+"#a6b96c",
+null
+],
+"C1v2-3": [
+"Visean",
+"v2-3",
+"#a6b96c",
+null
+],
+"C1v2-n": [
+"Visean",
+"v2-n",
+"#a6b96c",
+null
+],
+"C1v2ag": [
+"Visean",
+"v2ag",
+"#a6b96c",
+null
+],
+"C1v2jag": [
+"Visean",
+"v2jag",
+"#a6b96c",
+null
+],
+"C1v3": [
+"Visean",
+"v3",
+"#a6b96c",
+null
+],
+"C1v3+n": [
+"Visean",
+"v3+n",
+"#a6b96c",
+null
+],
+"C1v3+n1": [
+"Visean",
+"v3+n1",
+"#a6b96c",
+null
+],
+"C1v3-n": [
+"Visean",
+"v3-n",
+"#a6b96c",
+null
+],
+"C1v3-n1": [
+"Visean",
+"v3-n1",
+"#a6b96c",
+null
+],
+"C2": [
+"Pennsylvanian",
+"",
+"#7ebcc6",
+null
+],
+"C2+C3": [
+"Pennsylvanian",
+"",
+"#7ebcc6",
+null
+],
+"C2-3dg": [
+"Pennsylvanian",
+"dg",
+"#7ebcc6",
+null
+],
+"C2-3vl": [
+"Pennsylvanian",
+"vl",
+"#7ebcc6",
+null
+],
+"C2vl": [
+"Pennsylvanian",
+"vl",
+"#7ebcc6",
+null
+],
+"C3": [
+"UpperPennsylvanian",
+"",
+"#bfd0ba",
+null
+],
+"C3kr": [
+"UpperPennsylvanian",
+"kr",
+"#bfd0ba",
+null
+],
+"Cm": [
+"Cambrian",
+"",
+"#7fa056",
+null
+],
+"Cm1bk": [
+"LowerCambrian",
+"bk",
+"#99c078",
+null
+],
+"Cm1bl1": [
+"LowerCambrian",
+"bl1",
+"#99c078",
+null
+],
+"Cm1bl2": [
+"LowerCambrian",
+"bl2",
+"#99c078",
+null
+],
+"Cm1kr": [
+"LowerCambrian",
+"kr",
+"#99c078",
+null
+],
+"Cm1rn": [
+"LowerCambrian",
+"rn",
+"#99c078",
+null
+],
+"Cm2": [
+"Miaolingian",
+"",
+"#a6cf86",
+null
+],
+"Cm2-3": [
+"Miaolingian",
+"",
+"#a6cf86",
+null
+],
+"Cm2-3kk": [
+"Miaolingian",
+"kk",
+"#a6cf86",
+null
+],
+"Cm2-3kk1": [
+"Miaolingian",
+"kk1",
+"#a6cf86",
+null
+],
+"Cm2-3kk2": [
+"Miaolingian",
+"kk2",
+"#a6cf86",
+null
+],
+"Cm2bk": [
+"Miaolingian",
+"bk",
+"#a6cf86",
+null
+],
+"Cm3ak1": [
+"Furongian",
+"ak1",
+"#b3e095",
+null
+],
+"Cm3ak2": [
+"Furongian",
+"ak2",
+"#b3e095",
+null
+],
+"Cma?": [
+"Cambrian",
+"a",
+"#7fa056",
+null
+],
+"Cmb?": [
+"Cambrian",
+"b",
+"#7fa056",
+null
+],
+"Cmkk1": [
+"Cambrian",
+"kk1",
+"#7fa056",
+null
+],
+"Cmkk2": [
+"Cambrian",
+"kk2",
+"#7fa056",
+null
+],
+"Cr": [
+"Cretaceous",
+"",
+"#7fc64e",
+null
+],
+"Cr+Kz": [
+"Cretaceous",
+"",
+"#7fc64e",
+null
+],
+"Cr1ap-al2kr": [
+"Aptian",
+"ap-al2kr",
+"#bfe48a",
+null
+],
+"Cr2-Pg1k": [
+"UpperCretaceous",
+"k",
+"#a6d84a",
+null
+],
+"Cr2cm+t": [
+"Cenomanian",
+"cm+t",
+"#b3de53",
+null
+],
+"Cr2cp-m": [
+"Campanian",
+"cp-m",
+"#e6f47f",
+null
+],
+"Cr2m": [
+"Maastrichtian",
+"m",
+"#f2fa8c",
+null
+],
+"Cr2sn": [
+"UpperCretaceous",
+"sn",
+"#a6d84a",
+null
+],
+"Cr2t-sn1ash": [
+"Turonian",
+"t-sn1ash",
+"#bfe35d",
+null
+],
+"Cyv3": [
+"Visean",
+"yv3",
+"#a6b96c",
+null
+],
+"Cyv3-n": [
+"Visean",
+"yv3-n",
+"#a6b96c",
+null
+],
+"D1-2": [
+"LowerDevonian",
+"",
+"#e5ac4d",
+null
+],
+"D1-2a": [
+"LowerDevonian",
+"a",
+"#e5ac4d",
+null
+],
+"D1-2b": [
+"LowerDevonian",
+"b",
+"#e5ac4d",
+null
+],
+"D1-2c": [
+"LowerDevonian",
+"c",
+"#e5ac4d",
+null
+],
+"D1-2d": [
+"LowerDevonian",
+"d",
+"#e5ac4d",
+null
+],
+"D1-2kd": [
+"LowerDevonian",
+"kd",
+"#e5ac4d",
+null
+],
+"D1c": [
+"LowerDevonian",
+"c",
+"#e5ac4d",
+null
+],
+"D1c-D2e": [
+"LowerDevonian",
+"e",
+"#e5ac4d",
+null
+],
+"D2": [
+"MiddleDevonian",
+"",
+"#f1c868",
+null
+],
+"D2-3": [
+"MiddleDevonian",
+"",
+"#f1c868",
+null
+],
+"D2-D3fr": [
+"MiddleDevonian",
+"fr",
+"#f1c868",
+null
+],
+"D2-D3fr1": [
+"MiddleDevonian",
+"fr1",
+"#f1c868",
+null
+],
+"D2-D3fr2": [
+"MiddleDevonian",
+"fr2",
+"#f1c868",
+null
+],
+"D2_2": [
+"MiddleDevonian",
+"",
+"#f1c868",
+null
+],
+"D2e": [
+"Eifelian",
+"e",
+"#f1d576",
+null
+],
+"D2ebr": [
+"Eifelian",
+"ebr",
+"#f1d576",
+null
+],
+"D2ebr1": [
+"Eifelian",
+"ebr1",
+"#f1d576",
+null
+],
+"D2etl": [
+"Eifelian",
+"etl",
+"#f1d576",
+null
+],
+"D2gv": [
+"Givetian",
+"gv",
+"#f1e185",
+null
+],
+"D2gv-D3fr": [
+"Givetian",
+"fr",
+"#f1e185",
+null
+],
+"D3": [
+"UpperDevonian",
+"",
+"#f1e19d",
+null
+],
+"D3-C1": [
+"UpperDevonian",
+"",
+"#f1e19d",
+null
+],
+"D3fm": [
+"Famennian",
+"fm",
+"#f2edb3",
+null
+],
+"D3fm-C1t1": [
+"Famennian",
+"t1",
+"#f2edb3",
+null
+],
+"D3fr": [
+"Frasnian",
+"fr",
+"#f2edad",
+null
+],
+"D3frkm": [
+"Frasnian",
+"frkm",
+"#f2edad",
+null
+],
+"D3frs": [
+"Frasnian",
+"frs",
+"#f2edad",
+null
+],
+"J1+2ub": [
+"LowerJurassic",
+"ub",
+"#42aed0",
+null
+],
+"J1-2": [
+"LowerJurassic",
+"",
+"#42aed0",
+null
+],
+"J1-2ub": [
+"LowerJurassic",
+"ub",
+"#42aed0",
+null
+],
+"J2ds": [
+"MiddleJurassic",
+"ds",
+"#80cfd8",
+null
+],
+"J2dz": [
+"MiddleJurassic",
+"dz",
+"#80cfd8",
+null
+],
+"J3": [
+"UpperJurassic",
+"",
+"#b3e3ee",
+null
+],
+"J3dm": [
+"UpperJurassic",
+"dm",
+"#b3e3ee",
+null
+],
+"Jub": [
+"Jurassic",
+"ub",
+"#34b2c9",
+null
+],
+"K1al-K2cm": [
+"Albian",
+"cm",
+"#ccea97",
+null
+],
+"K1ap-al": [
+"Aptian",
+"ap-al",
+"#bfe48a",
+null
+],
+"K1nc": [
+"LowerCretaceous",
+"nc",
+"#8ccd57",
+null
+],
+"K2-Pg1k": [
+"UpperCretaceous",
+"k",
+"#a6d84a",
+null
+],
+"K2cm": [
+"Cenomanian",
+"cm",
+"#b3de53",
+null
+],
+"K2cm-t": [
+"Cenomanian",
+"cm-t",
+"#b3de53",
+null
+],
+"K2cn-st": [
+"Coniacian",
+"cn-st",
+"#cce968",
+null
+],
+"K2cp": [
+"Campanian",
+"cp",
+"#e6f47f",
+null
+],
+"K2cp1": [
+"Campanian",
+"cp1",
+"#e6f47f",
+null
+],
+"K2d": [
+"UpperCretaceous",
+"d",
+"#a6d84a",
+null
+],
+"K2m": [
+"Maastrichtian",
+"m",
+"#f2fa8c",
+null
+],
+"K2sn": [
+"UpperCretaceous",
+"sn",
+"#a6d84a",
+null
+],
+"K2st": [
+"Santonian",
+"st",
+"#d9ef74",
+null
+],
+"K2t": [
+"Turonian",
+"t",
+"#bfe35d",
+null
+],
+"Kak": [
+"Cretaceous",
+"ak",
+"#7fc64e",
+null
+],
+"Kal-cm": [
+"Albian",
+"al-cm",
+"#ccea97",
+null
+],
+"Kot": [
+"Turonian",
+"ot",
+"#bfe35d",
+null
+],
+"Kz": [
+"Cenozoic",
+"",
+"#f2f91d",
+null
+],
+"N": [
+"Neogene",
+"",
+"#ffe619",
+null
+],
+"N1": [
+"Miocene",
+"",
+"#ffff00",
+null
+],
+"N1-2pv": [
+"Miocene",
+"pv",
+"#ffff00",
+null
+],
+"N1-2tn": [
+"Miocene",
+"tn",
+"#ffff00",
+null
+],
+"N1-N2pv": [
+"Miocene",
+"pv",
+"#ffff00",
+null
+],
+"N1^1-2": [
+"LowerMiocene",
+"",
+"#ffec55",
+null
+],
+"N1^1-2ar": [
+"LowerMiocene",
+"ar",
+"#ffec55",
+null
+],
+"N1^1ar": [
+"LowerMiocene",
+"ar",
+"#ffec55",
+null
+],
+"N1^2-3-N2^1-2pv": [
+"MiddleMiocene",
+"pv",
+"#ffec73",
+null
+],
+"N1^2-3pv": [
+"MiddleMiocene",
+"pv",
+"#ffec73",
+null
+],
+"N1^2-N2": [
+"MiddleMiocene",
+"",
+"#ffec73",
+null
+],
+"N1^2-N2^2pv": [
+"MiddleMiocene",
+"pv",
+"#ffec73",
+null
+],
+"N1ak": [
+"Miocene",
+"ak",
+"#ffff00",
+null
+],
+"N1ak+ar": [
+"Miocene",
+"ak+ar",
+"#ffff00",
+null
+],
+"N1ar": [
+"Miocene",
+"ar",
+"#ffff00",
+null
+],
+"N1gl": [
+"Miocene",
+"gl",
+"#ffff00",
+null
+],
+"N1trm": [
+"Miocene",
+"trm",
+"#ffff00",
+null
+],
+"N1trs": [
+"Miocene",
+"trs",
+"#ffff00",
+null
+],
+"N2": [
+"Pliocene",
+"",
+"#ffff99",
+null
+],
+"N2-Q1": [
+"Pliocene",
+"",
+"#ffff99",
+null
+],
+"N2-Q1?": [
+"Pliocene",
+"",
+"#ffff99",
+null
+],
+"N2?": [
+"Pliocene",
+"",
+"#ffff99",
+null
+],
+"N2^2": [
+"Pliocene",
+"",
+"#ffff99",
+null
+],
+"N2^3": [
+"Piacenzian",
+"",
+"#ffffbf",
+null
+],
+"N2^3-Q1": [
+"Piacenzian",
+"",
+"#ffffbf",
+null
+],
+"N2^3-Q1zn": [
+"Piacenzian",
+"zn",
+"#ffffbf",
+null
+],
+"N2^3-Q2": [
+"Piacenzian",
+"",
+"#ffffbf",
+null
+],
+"N2kc": [
+"Pliocene",
+"kc",
+"#ffff99",
+null
+],
+"N2kt": [
+"Pliocene",
+"kt",
+"#ffff99",
+null
+],
+"N3": [
+"Pliocene",
+"",
+"#ffff99",
+null
+],
+"O": [
+"Ordovician",
+"",
+"#009270",
+null
+],
+"O1": [
+"LowerOrdovician",
+"",
+"#1a9d6f",
+null
+],
+"O1-2": [
+"LowerOrdovician",
+"",
+"#1a9d6f",
+null
+],
+"O1-2kr": [
+"LowerOrdovician",
+"kr",
+"#1a9d6f",
+null
+],
+"O1ash": [
+"LowerOrdovician",
+"ash",
+"#1a9d6f",
+null
+],
+"O1k": [
+"LowerOrdovician",
+"k",
+"#1a9d6f",
+null
+],
+"O1nm": [
+"LowerOrdovician",
+"nm",
+"#1a9d6f",
+null
+],
+"O1sr": [
+"LowerOrdovician",
+"sr",
+"#1a9d6f",
+null
+],
+"O2": [
+"MiddleOrdovician",
+"",
+"#4db47e",
+null
+],
+"O2-3": [
+"MiddleOrdovician",
+"",
+"#4db47e",
+null
+],
+"O2-3c": [
+"MiddleOrdovician",
+"c",
+"#4db47e",
+null
+],
+"O2-3dl1": [
+"MiddleOrdovician",
+"dl1",
+"#4db47e",
+null
+],
+"O2-3dl2": [
+"MiddleOrdovician",
+"dl2",
+"#4db47e",
+null
+],
+"O2sb": [
+"MiddleOrdovician",
+"sb",
+"#4db47e",
+null
+],
+"O3": [
+"UpperOrdovician",
+"",
+"#7fca93",
+null
+],
+"O3-S": [
+"UpperOrdovician",
+"",
+"#7fca93",
+null
+],
+"O3er": [
+"UpperOrdovician",
+"er",
+"#7fca93",
+null
+],
+"O3gr1": [
+"UpperOrdovician",
+"gr1",
+"#7fca93",
+null
+],
+"O3gr2": [
+"UpperOrdovician",
+"gr2",
+"#7fca93",
+null
+],
+"O3gr3": [
+"UpperOrdovician",
+"gr3",
+"#7fca93",
+null
+],
+"O3kd": [
+"UpperOrdovician",
+"kd",
+"#7fca93",
+null
+],
+"O3kn": [
+"UpperOrdovician",
+"kn",
+"#7fca93",
+null
+],
+"O?": [
+"Ordovician",
+"",
+"#009270",
+null
+],
+"Obk?": [
+"Ordovician",
+"bk",
+"#009270",
+null
+],
+"P-T": [
+"Permian",
+"",
+"#f04028",
+null
+],
+"P1": [
+"Cisuralian",
+"",
+"#ef5845",
+null
+],
+"P1gd": [
+"Cisuralian",
+"gd",
+"#ef5845",
+null
+],
+"P1km": [
+"Cisuralian",
+"km",
+"#ef5845",
+null
+],
+"P1kn": [
+"Cisuralian",
+"kn",
+"#ef5845",
+null
+],
+"P1kr": [
+"Cisuralian",
+"kr",
+"#ef5845",
+null
+],
+"P2": [
+"UpperPermian",
+"",
+"#fb745c",
+null
+],
+"P2?": [
+"UpperPermian",
+"",
+"#fb745c",
+null
+],
+"P2shp": [
+"UpperPermian",
+"shp",
+"#fb745c",
+null
+],
+"P2sp": [
+"UpperPermian",
+"sp",
+"#fb745c",
+null
+],
+"PR3bk": [
+"Neoproterozoic",
+"bk",
+"#feb342",
+null
+],
+"PR3kr": [
+"Neoproterozoic",
+"kr",
+"#feb342",
+null
+],
+"PZ1": [
+"Paleozoic",
+"",
+"#99c08d",
+null
+],
+"P_3g": [
+"Oligocene",
+"",
+"#fec07a",
+null
+],
+"Pcgr": [
+"Oligocene",
+"cgr",
+"#fec07a",
+null
+],
+"Pg1+2": [
+"Paleocene",
+"",
+"#fda75f",
+null
+],
+"Pg1-2": [
+"Paleocene",
+"",
+"#fda75f",
+null
+],
+"Pg1-2ark": [
+"Paleocene",
+"ark",
+"#fda75f",
+null
+],
+"Pg1-Pg2^1": [
+"Paleocene",
+"",
+"#fda75f",
+null
+],
+"Pg1^2kc": [
+"Paleocene",
+"kc",
+"#fda75f",
+null
+],
+"Pg1kc": [
+"Paleocene",
+"kc",
+"#fda75f",
+null
+],
+"Pg1kch": [
+"Paleocene",
+"kch",
+"#fda75f",
+null
+],
+"Pg1tl": [
+"Paleocene",
+"tl",
+"#fda75f",
+null
+],
+"Pg2": [
+"Eocene",
+"",
+"#fdb46c",
+null
+],
+"Pg2-3^ts": [
+"Eocene",
+"ts",
+"#fdb46c",
+null
+],
+"Pg2-3cg": [
+"Eocene",
+"cg",
+"#fdb46c",
+null
+],
+"Pg2-3chg": [
+"Eocene",
+"chg",
+"#fdb46c",
+null
+],
+"Pg2-Pg3^chg": [
+"Eocene",
+"chg",
+"#fdb46c",
+null
+],
+"Pg2^1": [
+"Ypresian",
+"",
+"#fca773",
+null
+],
+"Pg2^1b": [
+"Ypresian",
+"b",
+"#fca773",
+null
+],
+"Pg2^1sr": [
+"Ypresian",
+"sr",
+"#fca773",
+null
+],
+"Pg2^2-3": [
+"Eocene",
+"",
+"#fdb46c",
+null
+],
+"Pg2^2-3ts": [
+"Eocene",
+"ts",
+"#fdb46c",
+null
+],
+"Pg2^2bt": [
+"Eocene",
+"bt",
+"#fdb46c",
+null
+],
+"Pg2^2ts1": [
+"Eocene",
+"ts1",
+"#fdb46c",
+null
+],
+"Pg2^3-Pg3^1ak": [
+"Priabonian",
+"ak",
+"#fdcda1",
+null
+],
+"Pg2^3-Pg3^1cg": [
+"Priabonian",
+"cg",
+"#fdcda1",
+null
+],
+"Pg2^3-Pg3^1chg": [
+"Priabonian",
+"chg",
+"#fdcda1",
+null
+],
+"Pg2^3cg1": [
+"Priabonian",
+"cg1",
+"#fdcda1",
+null
+],
+"Pg2^3sk": [
+"Priabonian",
+"sk",
+"#fdcda1",
+null
+],
+"Pg2^3ts2": [
+"Priabonian",
+"ts2",
+"#fdcda1",
+null
+],
+"Pg2b": [
+"Eocene",
+"b",
+"#fdb46c",
+null
+],
+"Pg2sk": [
+"Eocene",
+"sk",
+"#fdb46c",
+null
+],
+"Pg2ts": [
+"Eocene",
+"ts",
+"#fdb46c",
+null
+],
+"Pg2ts1": [
+"Eocene",
+"ts1",
+"#fdb46c",
+null
+],
+"Pg2ts2": [
+"Eocene",
+"ts2",
+"#fdb46c",
+null
+],
+"Pg3^1": [
+"Rupelian",
+"",
+"#fed99a",
+null
+],
+"Pg3^1-2": [
+"Rupelian",
+"",
+"#fed99a",
+null
+],
+"Pg3^1cg2": [
+"Rupelian",
+"cg2",
+"#fed99a",
+null
+],
+"Pg3^2": [
+"Oligocene",
+"",
+"#fec07a",
+null
+],
+"Pg3^2+3": [
+"Oligocene",
+"",
+"#fec07a",
+null
+],
+"Pg3^2-3": [
+"Oligocene",
+"",
+"#fec07a",
+null
+],
+"Pg3^2-3tr": [
+"Oligocene",
+"tr",
+"#fec07a",
+null
+],
+"Pg3^2bt": [
+"Oligocene",
+"bt",
+"#fec07a",
+null
+],
+"Pg3^2cl": [
+"Oligocene",
+"cl",
+"#fec07a",
+null
+],
+"Pg3^3": [
+"Chattian",
+"",
+"#fee6aa",
+null
+],
+"Pg3^3as": [
+"Chattian",
+"as",
+"#fee6aa",
+null
+],
+"Pg3^3chr": [
+"Chattian",
+"chr",
+"#fee6aa",
+null
+],
+"Pg3^3cr": [
+"Chattian",
+"cr",
+"#fee6aa",
+null
+],
+"Pg3cg": [
+"Oligocene",
+"cg",
+"#fec07a",
+null
+],
+"Pg3cgr": [
+"Oligocene",
+"cgr",
+"#fec07a",
+null
+],
+"Pg3cgr+nr": [
+"Oligocene",
+"cgr+nr",
+"#fec07a",
+null
+],
+"Pg3cl": [
+"Oligocene",
+"cl",
+"#fec07a",
+null
+],
+"Pg3cn": [
+"Oligocene",
+"cn",
+"#fec07a",
+null
+],
+"Pg3kd": [
+"Oligocene",
+"kd",
+"#fec07a",
+null
+],
+"Pg3kt": [
+"Oligocene",
+"kt",
+"#fec07a",
+null
+],
+"Pg3nr": [
+"Oligocene",
+"nr",
+"#fec07a",
+null
+],
+"Pg3ur": [
+"Oligocene",
+"ur",
+"#fec07a",
+null
+],
+"Posk": [
+"Eocene",
+"sk",
+"#fdb46c",
+null
+],
+"Pt": [
+"Proterozoic",
+"",
+"#f73563",
+null
+],
+"Pt1": [
+"Paleoproterozoic",
+"",
+"#f74370",
+null
+],
+"Pt1ef": [
+"Paleoproterozoic",
+"ef",
+"#f74370",
+null
+],
+"Pt1kr": [
+"Paleoproterozoic",
+"kr",
+"#f74370",
+null
+],
+"Pt1kr1": [
+"Paleoproterozoic",
+"kr1",
+"#f74370",
+null
+],
+"Pt1kr2": [
+"Paleoproterozoic",
+"kr2",
+"#f74370",
+null
+],
+"Pt1kr3": [
+"Paleoproterozoic",
+"kr3",
+"#f74370",
+null
+],
+"Pt1ks": [
+"Paleoproterozoic",
+"ks",
+"#f74370",
+null
+],
+"Pt1tm": [
+"Paleoproterozoic",
+"tm",
+"#f74370",
+null
+],
+"Pt2": [
+"Mesoproterozoic",
+"",
+"#fdb462",
+null
+],
+"Pt2-Cm1": [
+"Mesoproterozoic",
+"",
+"#fdb462",
+null
+],
+"Pt2-Cm1kr1": [
+"Mesoproterozoic",
+"kr1",
+"#fdb462",
+null
+],
+"Pt2-Cm1kr2": [
+"Mesoproterozoic",
+"kr2",
+"#fdb462",
+null
+],
+"Pt2-Cm1sr": [
+"Mesoproterozoic",
+"sr",
+"#fdb462",
+null
+],
+"Pt2Cm1": [
+"Mesoproterozoic",
+"",
+"#fdb462",
+null
+],
+"Pt2ak": [
+"Mesoproterozoic",
+"ak",
+"#fdb462",
+null
+],
+"Pt2bk": [
+"Mesoproterozoic",
+"bk",
+"#fdb462",
+null
+],
+"Pt2br1": [
+"Mesoproterozoic",
+"br1",
+"#fdb462",
+null
+],
+"Pt2br2": [
+"Mesoproterozoic",
+"br2",
+"#fdb462",
+null
+],
+"Pt2br3": [
+"Mesoproterozoic",
+"br3",
+"#fdb462",
+null
+],
+"Pt2bs1": [
+"Mesoproterozoic",
+"bs1",
+"#fdb462",
+null
+],
+"Pt2bs2": [
+"Mesoproterozoic",
+"bs2",
+"#fdb462",
+null
+],
+"Pt2gk": [
+"Mesoproterozoic",
+"gk",
+"#fdb462",
+null
+],
+"Pt2km": [
+"Mesoproterozoic",
+"km",
+"#fdb462",
+null
+],
+"Pt2knt1": [
+"Mesoproterozoic",
+"knt1",
+"#fdb462",
+null
+],
+"Pt2knt2": [
+"Mesoproterozoic",
+"knt2",
+"#fdb462",
+null
+],
+"Pt2krs": [
+"Mesoproterozoic",
+"krs",
+"#fdb462",
+null
+],
+"Pt2lk": [
+"Mesoproterozoic",
+"lk",
+"#fdb462",
+null
+],
+"Pt2tt": [
+"Mesoproterozoic",
+"tt",
+"#fdb462",
+null
+],
+"Pt2un": [
+"Mesoproterozoic",
+"un",
+"#fdb462",
+null
+],
+"Pt3er": [
+"Neoproterozoic",
+"er",
+"#feb342",
+null
+],
+"Pt?": [
+"Proterozoic",
+"",
+"#f73563",
+null
+],
+"Pta?": [
+"Proterozoic",
+"a",
+"#f73563",
+null
+],
+"Ptb?": [
+"Proterozoic",
+"b",
+"#f73563",
+null
+],
+"Ptg?": [
+"Proterozoic",
+"g",
+"#f73563",
+null
+],
+"Pttr": [
+"Proterozoic",
+"tr",
+"#f73563",
+null
+],
+"Ptv?": [
+"Proterozoic",
+"v",
+"#f73563",
+null
+],
+"Pz": [
+"Paleozoic",
+"",
+"#99c08d",
+null
+],
+"Pz1": [
+"Paleozoic",
+"",
+"#99c08d",
+null
+],
+"Pz1+2": [
+"Paleozoic",
+"",
+"#99c08d",
+null
+],
+"Pz1+S": [
+"Paleozoic",
+"",
+"#99c08d",
+null
+],
+"Pz3": [
+"Paleozoic",
+"",
+"#99c08d",
+null
+],
+"Q": [
+"Quaternary",
+"",
+"#f9f97f",
+null
+],
+"Q1": [
+"LowerPleistocene",
+"",
+"#fff0b9",
+null
+],
+"Q1-2": [
+"LowerPleistocene",
+"",
+"#fff0b9",
+null
+],
+"Q1?": [
+"LowerPleistocene",
+"",
+"#fff0b9",
+null
+],
+"Q2": [
+"MiddlePleistocene",
+"",
+"#fff2c7",
+null
+],
+"Q2+3": [
+"MiddlePleistocene",
+"",
+"#fff2c7",
+null
+],
+"Q2-3": [
+"MiddlePleistocene",
+"",
+"#fff2c7",
+null
+],
+"Q2-4": [
+"MiddlePleistocene",
+"",
+"#fff2c7",
+null
+],
+"Q2?": [
+"MiddlePleistocene",
+"",
+"#fff2c7",
+null
+],
+"Q2^3": [
+"MiddlePleistocene",
+"",
+"#fff2c7",
+null
+],
+"Q3": [
+"UpperPleistocene",
+"",
+"#fff2d3",
+null
+],
+"Q3+4": [
+"UpperPleistocene",
+"",
+"#fff2d3",
+null
+],
+"Q3-4": [
+"UpperPleistocene",
+"",
+"#fff2d3",
+null
+],
+"Q3-4^1": [
+"UpperPleistocene",
+"",
+"#fff2d3",
+null
+],
+"Q3-4e": [
+"UpperPleistocene",
+"e",
+"#fff2d3",
+null
+],
+"Q3^1": [
+"UpperPleistocene",
+"",
+"#fff2d3",
+null
+],
+"Q3^2": [
+"UpperPleistocene",
+"",
+"#fff2d3",
+null
+],
+"Q4": [
+"Holocene",
+"",
+"#feebd2",
+null
+],
+"Q4^1": [
+"Holocene",
+"",
+"#feebd2",
+null
+],
+"Q4^2": [
+"Holocene",
+"",
+"#feebd2",
+null
+],
+"QI-IIkrd": [
+"LowerPleistocene",
+"krd",
+"#fff0b9",
+null
+],
+"QII-Ik": [
+"LowerPleistocene",
+"k",
+"#fff0b9",
+null
+],
+"QIII-IIks": [
+"MiddlePleistocene",
+"ks",
+"#fff2c7",
+null
+],
+"QIV": [
+"Holocene",
+"",
+"#feebd2",
+null
+],
+"Qad": [
+"Quaternary",
+"ad",
+"#f9f97f",
+null
+],
+"Qd": [
+"Quaternary",
+"d",
+"#f9f97f",
+null
+],
+"S": [
+"Silurian",
+"",
+"#b3e1b6",
+null
+],
+"S1-2?": [
+"Silurian",
+"",
+"#b3e1b6",
+null
+],
+"S1w-S2ld": [
+"Wenlock",
+"ld",
+"#b3e1c2",
+null
+],
+"S2ld": [
+"Ludlow",
+"ld",
+"#bfe6cf",
+null
+],
+"S?": [
+"Silurian",
+"",
+"#b3e1b6",
+null
+],
+"SKIP": [
+"UNKNOWN",
+"SKIP",
+"#d4d4d4",
+"unknown_code"
+],
+"Scg1": [
+"Silurian",
+"cg1",
+"#b3e1b6",
+null
+],
+"Scg2": [
+"Silurian",
+"cg2",
+"#b3e1b6",
+null
+],
+"Sigma_O": [
+"nu_O",
+"",
+"#a95d8f",
+null
+],
+"Snak1": [
+"Mesoproterozoic",
+"ak1",
+"#fdb462",
+null
+],
+"Snak2": [
+"Mesoproterozoic",
+"ak2",
+"#fdb462",
+null
+],
+"Snlk1": [
+"Mesoproterozoic",
+"lk1",
+"#fdb462",
+null
+],
+"Snlk2": [
+"Mesoproterozoic",
+"lk2",
+"#fdb462",
+null
+],
+"Tr": [
+"Cenozoic",
+"Tr",
+"#f2f91d",
+null
+],
+"U01": [
+"UNKNOWN",
+"U01",
+"#d4d4d4",
+"unknown_code"
+],
+"U02": [
+"UNKNOWN",
+"U02",
+"#d4d4d4",
+"unknown_code"
+],
+"U03": [
+"UNKNOWN",
+"U03",
+"#d4d4d4",
+"unknown_code"
+],
+"U04": [
+"UNKNOWN",
+"U04",
+"#d4d4d4",
+"unknown_code"
+],
+"U05": [
+"UNKNOWN",
+"U05",
+"#d4d4d4",
+"unknown_code"
+],
+"U06": [
+"UNKNOWN",
+"U06",
+"#d4d4d4",
+"unknown_code"
+],
+"U07": [
+"UNKNOWN",
+"U07",
+"#d4d4d4",
+"unknown_code"
+],
+"U08": [
+"UNKNOWN",
+"U08",
+"#d4d4d4",
+"unknown_code"
+],
+"U09": [
+"UNKNOWN",
+"U09",
+"#d4d4d4",
+"unknown_code"
+],
+"U10": [
+"UNKNOWN",
+"U10",
+"#d4d4d4",
+"unknown_code"
+],
+"U15": [
+"UNKNOWN",
+"U15",
+"#d4d4d4",
+"unknown_code"
+],
+"U33": [
+"UNKNOWN",
+"U33",
+"#d4d4d4",
+"unknown_code"
+],
+"UNK_1": [
+"UNKNOWN",
+"UNK_1",
+"#d4d4d4",
+"unknown_code"
+],
+"UNK_2": [
+"UNKNOWN",
+"UNK_2",
+"#d4d4d4",
+"unknown_code"
+],
+"UNK_3": [
+"UNKNOWN",
+"UNK_3",
+"#d4d4d4",
+"unknown_code"
+],
+"UNK_4": [
+"UNKNOWN",
+"UNK_4",
+"#d4d4d4",
+"unknown_code"
+],
+"a": [
+"Quaternary",
+"a",
+"#f9f97f",
+null
+],
+"d1O3-S1": [
+"delta_O3-S1",
+"",
+"#c74f79",
+null
+],
+"dO3-S1": [
+"delta_O3",
+"S1",
+"#c74f79",
+null
+],
+"daD1": [
+"delta_D1",
+"",
+"#d06b8e",
+null
+],
+"delta_D1": [
+"delta_D1",
+"",
+"#d06b8e",
+null
+],
+"dmpC1": [
+"delta_C1",
+"",
+"#d67d9c",
+null
+],
+"dpD2": [
+"delta_D2",
+"",
+"#d06b8e",
+null
+],
+"g-dPz3": [
+"gamma_Pz3",
+"",
+"#df4749",
+null
+],
+"g-gd1O3-S1": [
+"gamma_O3",
+"S1",
+"#e15052",
+null
+],
+"g-gdO3-S1": [
+"gamma_O3",
+"S1",
+"#e15052",
+null
+],
+"g1D2": [
+"gamma_D2",
+"",
+"#e56c6e",
+null
+],
+"g1aD1": [
+"gamma_D1",
+"",
+"#e56c6e",
+null
+],
+"g2D2": [
+"gamma_D2",
+"",
+"#e56c6e",
+null
+],
+"g2O3": [
+"gamma_O3",
+"",
+"#e15052",
+null
+],
+"g2O3-S1": [
+"gamma_O3",
+"S1",
+"#e15052",
+null
+],
+"g2S": [
+"gamma_S",
+"",
+"#e35e60",
+null
+],
+"g2ppC1": [
+"gamma_C1",
+"",
+"#e97e80",
+null
+],
+"g3D2": [
+"gamma_D2",
+"",
+"#e56c6e",
+null
+],
+"g3O3-S1": [
+"gamma_O3",
+"S1",
+"#e15052",
+null
+],
+"g3S": [
+"gamma_S",
+"",
+"#e35e60",
+null
+],
+"gA": [
+"gamma_Ar",
+"",
+"#d7191c",
+null
+],
+"gC3-P": [
+"gamma_C3",
+"P",
+"#e97e80",
+null
+],
+"gD2": [
+"gamma_D2",
+"",
+"#e56c6e",
+null
+],
+"gP": [
+"gamma_P",
+"",
+"#ec9192",
+null
+],
+"gPt2": [
+"gamma_Pt2",
+"",
+"#db2e30",
+null
+],
+"gPt?": [
+"gamma_Pt",
+"",
+"#da2b2e",
+null
+],
+"gPz3": [
+"gamma_Pz3",
+"",
+"#df4749",
+null
+],
+"gPz3a": [
+"gamma_Pz3",
+"a",
+"#df4749",
+null
+],
+"gS": [
+"gamma_S",
+"",
+"#e35e60",
+null
+],
+"gS-D1": [
+"gamma_S",
+"D1",
+"#e35e60",
+null
+],
+"gSn": [
+"gamma_S",
+"n",
+"#e35e60",
+null
+],
+"gaD1": [
+"gamma_D1",
+"",
+"#e56c6e",
+null
+],
+"gaP1": [
+"gamma_P1",
+"",
+"#ec9192",
+null
+],
+"gamma1_Pt2": [
+"gamma",
+"1_Pt2",
+"#e35e60",
+null
+],
+"gamma_-gammadelta_D1": [
+"gamma_D1",
+"",
+"#e56c6e",
+null
+],
+"gamma_D1": [
+"gamma_D1",
+"",
+"#e56c6e",
+null
+],
+"gamma_D2": [
+"gamma_D2",
+"",
+"#e56c6e",
+null
+],
+"gamma_P": [
+"gamma_P",
+"",
+"#ec9192",
+null
+],
+"gamma_P_2": [
+"gamma_P",
+"",
+"#ec9192",
+null
+],
+"gamma_Pt2": [
+"gamma_Pt2",
+"",
+"#db2e30",
+null
+],
+"gamma_a_D1": [
+"gamma_D1",
+"",
+"#e56c6e",
+null
+],
+"gamma_delta_a_D1": [
+"gamma_D1",
+"",
+"#e56c6e",
+null
+],
+"gamma_pi_D2": [
+"gamma_D2",
+"",
+"#e56c6e",
+null
+],
+"gammadelta_P": [
+"gamma_P",
+"",
+"#ec9192",
+null
+],
+"gammapi_P": [
+"gamma_P",
+"",
+"#ec9192",
+null
+],
+"gd1D2": [
+"gamma_D2",
+"",
+"#e56c6e",
+null
+],
+"gdC3-P": [
+"gamma_C3",
+"P",
+"#e97e80",
+null
+],
+"gdD2": [
+"gamma_D2",
+"",
+"#e56c6e",
+null
+],
+"gdO2": [
+"gamma_O2",
+"",
+"#e15052",
+null
+],
+"gdO3-S1": [
+"gamma_O3",
+"S1",
+"#e15052",
+null
+],
+"gdS2": [
+"gamma_S2",
+"",
+"#e35e60",
+null
+],
+"gdaD": [
+"gamma_D",
+"",
+"#e56c6e",
+null
+],
+"gdaD1": [
+"gamma_D1",
+"",
+"#e56c6e",
+null
+],
+"gdpiD1": [
+"gamma_D1",
+"",
+"#e56c6e",
+null
+],
+"gpD2": [
+"gamma_D2",
+"",
+"#e56c6e",
+null
+],
+"gpD3": [
+"gamma_D3",
+"",
+"#e56c6e",
+null
+],
+"gpO2": [
+"gamma_O2",
+"",
+"#e15052",
+null
+],
+"gpiD2": [
+"gamma_D2",
+"",
+"#e56c6e",
+null
+],
+"iP": [
+"gamma_P",
+"",
+"#ec9192",
+null
+],
+"kdD2": [
+"delta_D2",
+"",
+"#d06b8e",
+null
+],
+"mPg2-3": [
+"Eocene",
+"",
+"#fdb46c",
+null
+],
+"mbD3": [
+"nu_D3",
+"mb",
+"#b777a0",
+null
+],
+"nO": [
+"nu_O",
+"",
+"#a95d8f",
+null
+],
+"nuA": [
+"nu_Ar",
+"",
+"#8e2a6b",
+null
+],
+"nuC1-2": [
+"nu_C1-2",
+"",
+"#c088ac",
+null
+],
+"nuO": [
+"nu_O",
+"",
+"#a95d8f",
+null
+],
+"nu_a_D1": [
+"nu_D1",
+"",
+"#b777a0",
+null
+],
+"pS-D1": [
+"pi_S",
+"D1",
+"#ef8497",
+null
+],
+"plD3": [
+"pi_D3",
+"",
+"#f08fa0",
+null
+],
+"plPz3": [
+"pi_Pz3",
+"",
+"#ed7389",
+null
+],
+"s": [
+"nu",
+"s",
+"#b06a97",
+null
+],
+"sPz1": [
+"Paleozoic",
+"",
+"#99c08d",
+null
+],
+"sSn": [
+"Silurian",
+"n",
+"#b3e1b6",
+null
+],
+"sigmaO": [
+"nu_O",
+"",
+"#a95d8f",
+null
+],
+"sigma_O": [
+"nu_O",
+"",
+"#a95d8f",
+null
+],
+"v": [
+"nu",
+"v",
+"#b06a97",
+null
+],
+"vO": [
+"nu_O",
+"",
+"#a95d8f",
+null
+],
+"vO3": [
+"nu_O3",
+"",
+"#a95d8f",
+null
+],
+"vaD1": [
+"nu_D1",
+"va",
+"#b777a0",
+null
+],
+"vmpC1": [
+"nu_C1",
+"",
+"#c088ac",
+null
+],
+"xS-D1": [
+"pi_S",
+"D1",
+"#ef8497",
+null
+],
+"xiD2": [
+"pi_D2",
+"",
+"#f08fa0",
+null
+]
+}

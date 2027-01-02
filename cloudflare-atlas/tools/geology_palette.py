@@ -1,21 +1,32 @@
 """
-Shared unified geologic age parser and color palette for Kazakhstan 1:200k maps.
+Shared geologic age parser and ICS color palette for Kazakhstan 1:200k maps.
 Single source of truth imported by both:
-  - /workspace/geologykz-cf/cloudflare-atlas/tools/build-digitized-layer.py
+  - cloudflare-atlas/tools/build-digitized-layer.py
   - /workspace/tomo/audit/digitize-pipeline/pipeline/palette.py
 
-Design rules:
-  1. Ignore scan/legend hex colors completely; every polygon is colored strictly
-     from its normalized geologic age (level1_age).
-  2. The same geologic age always gets the exact same color on every sheet.
-  3. Related ages within a system get subtle graded shades on a standard
-     geologic color scheme (younger slightly lighter, older slightly deeper).
-  4. Unknown/unmapped ages return UNKNOWN_COLOR (#d4d4d4) and are flagged by QC
-     rather than silently hidden.
+Layout (durable, see tools/ics/README.md):
+  tools/ics/ics_colors.json   versioned official CGMW/ICS colour table (RGB)
+  tools/ics/soviet_ics_map.py documented Soviet notation -> ICS unit mapping
+  tools/geology_palette.py    this facade: series parser + ICS mapping + colours
+
+Rules:
+  1. Scan/legend hex colours are never used; colour comes only from the unit code.
+  2. The same geologic age gets the same colour on every sheet.
+  3. Colour is the official CGMW RGB of the most specific ICS unit the code
+     supports: stage > epoch/series > period.
+  4. Unknown ages get UNKNOWN_COLOR and are flagged by QC for review.
 """
+import json
+import os
 import re
+import sys
 
 UNKNOWN_COLOR = "#d4d4d4"
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ICS_DIR = os.path.join(HERE, "ics")
+if ICS_DIR not in sys.path:
+    sys.path.insert(0, ICS_DIR)
 
 # Graded unified stratigraphic palette keyed on normalized level1_age.
 # Matched exact-first, then longest-prefix-first with boundary check so
@@ -226,6 +237,8 @@ def parse_two_level_code(code):
         "C2+C3": ("C2-3", ""),
         "Pg2-Pg3^chg": ("Pg2-3", "chg"),
         "d1O3-S1": ("delta_O3-S1", ""),
+        # "Tr" on these sheets is Tertiary (Paleogene + Neogene), not Triassic
+        "Tr": ("Kz", "Tr"),
     }
     if c_clean in ocr_map:
         return ocr_map[c_clean]
@@ -348,10 +361,29 @@ def parse_two_level_code(code):
     return (c_clean, "")
 
 
+
+def _ics_system(unit):
+    u = unit
+    while u in ICS_PARENT and ICS_PARENT[u] not in ("Paleozoic", "Cenozoic", "Proterozoic"):
+        u = ICS_PARENT[u]
+    return {
+        "Quaternary": "Q", "Neogene": "N", "Paleogene": "PG", "Cenozoic": "KZ",
+        "Cretaceous": "K", "Jurassic": "J", "Triassic": "T", "Permian": "P",
+        "Carboniferous": "C", "Devonian": "D", "Silurian": "S", "Ordovician": "O",
+        "Cambrian": "CM", "Paleozoic": "PZ", "Proterozoic": "PT",
+        "Neoproterozoic": "PT", "Mesoproterozoic": "PT", "Paleoproterozoic": "PT",
+        "Archean": "PT",
+    }.get(u)
+
+
 def broad_system(age):
     a = (age or "").upper()
     if not a or a == "UNKNOWN":
         return "UNKNOWN"
+    if age in ICS_UNIT_COLOR:
+        sys_ = _ics_system(age)
+        if sys_:
+            return sys_
     for pre in ("KZ", "PG", "CR", "CM", "PT", "PR", "AR", "PZ", "GAMMA", "DELTA", "NU", "PI"):
         if a.startswith(pre):
             if pre == "CR":
@@ -405,3 +437,84 @@ def is_known_age(age):
     if not a or a == "UNKNOWN":
         return False
     return unified_age_color(a) != UNKNOWN_COLOR
+
+
+
+# Official CGMW/ICS colours, loaded from the versioned data file.
+with open(os.path.join(ICS_DIR, "ics_colors.json"), encoding="utf-8") as _f:
+    ICS_TABLE = json.load(_f)
+ICS_RGB = {u["name"]: tuple(u["rgb"]) for u in ICS_TABLE["units"]}
+ICS_RANK = {u["name"]: u["rank"] for u in ICS_TABLE["units"]}
+
+
+def _hex(rgb):
+    return "#%02x%02x%02x" % tuple(int(v) for v in rgb)
+
+
+def ics_color(name):
+    return _hex(ICS_RGB[name])
+
+
+
+
+from soviet_ics_map import (  # noqa: E402
+    ICS_UNIT_COLOR,
+    ICS_PARENT,
+    ics_unit_for,
+    is_ancestor,
+    same_lineage,
+    intrusive_color as _intrusive_color,
+)
+
+_missing = sorted({v for v in ICS_UNIT_COLOR.values()} - set(ICS_RGB))
+if _missing:
+    raise RuntimeError("ICS units missing from tools/ics/ics_colors.json: %s" % ", ".join(_missing))
+
+_parse_series_level = parse_two_level_code
+
+
+def parse_series_age(code):
+    """Series-level (age, suite) from the original Soviet parser, before ICS refinement."""
+    return _parse_series_level(code)
+
+
+def parse_two_level_code(code):
+    """(ics_unit, suite). The first value is the most specific ICS unit the code supports."""
+    age, suite = _parse_series_level(code)
+    return ics_unit_for(code, age), suite
+
+
+def unified_age_color(age):
+    a = (age or "").strip()
+    if not a or a == "UNKNOWN":
+        return UNKNOWN_COLOR
+    if a in ICS_UNIT_COLOR:
+        return ics_color(ICS_UNIT_COLOR[a])
+    if a.lower().startswith(("gamma", "delta", "nu", "pi")):
+        return _intrusive_color(a)
+    # Legacy series-level ages (older data) still resolve through the same mapping.
+    u = ics_unit_for(a, _parse_series_level(a)[0])
+    if u in ICS_UNIT_COLOR:
+        return ics_color(ICS_UNIT_COLOR[u])
+    return UNKNOWN_COLOR
+
+
+def is_known_age(age):
+    a = (age or "").strip()
+    if not a or a == "UNKNOWN":
+        return False
+    return unified_age_color(a) != UNKNOWN_COLOR
+
+
+def review_reason(code):
+    """None if the code maps to a known ICS unit or intrusive family, else a reason for QC review."""
+    c = str(code or "").strip()
+    age, _suite = _parse_series_level(c)
+    if not c:
+        return "empty_code"
+    if age == "UNKNOWN":
+        return "unknown_code"
+    unit = ics_unit_for(c, age)
+    if unit in ICS_UNIT_COLOR or unit.lower().startswith(("gamma", "delta", "nu", "pi")):
+        return None
+    return "unmapped_code"

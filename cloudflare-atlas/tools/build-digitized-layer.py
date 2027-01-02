@@ -72,6 +72,9 @@ from geology_palette import (
     ages_compatible,
     unified_age_color,
     is_known_age,
+    same_lineage,
+    is_ancestor,
+    ICS_UNIT_COLOR,
 )
 
 def log(*a):
@@ -138,6 +141,10 @@ def seam_harmonize_rule(age_a, age_b):
     if age_a == "UNKNOWN" or age_b == "UNKNOWN":
         return (1, "unknown_to_named_neighbor", 1e9)
     if ages_compatible(age_a, age_b):
+        # Keep real stage/series differences (e.g. Tournaisian vs Visean). Only a
+        # coarser label and a finer label of the same ground may be reconciled.
+        if age_a in ICS_UNIT_COLOR and age_b in ICS_UNIT_COLOR and not same_lineage(age_a, age_b):
+            return None
         return (2, "same_system_subdivision", 1e9)
     sa, sb = broad_system(age_a), broad_system(age_b)
     pair = tuple(sorted([sa, sb]))
@@ -268,6 +275,9 @@ def _harmonize_seams(all_polys, sheet_scores):
         # Decide preferred (winner, loser) order
         if rname == "unknown_to_named_neighbor":
             order = [(i, j)] if cur_i != "UNKNOWN" else [(j, i)]
+        elif rname == "same_system_subdivision" and cur_i in ICS_UNIT_COLOR and cur_j in ICS_UNIT_COLOR and cur_i != cur_j:
+            # Keep the finer ICS unit so stage detail is not lost at the seam.
+            order = [(i, j)] if is_ancestor(cur_j, cur_i) else [(j, i)]
         else:
             si = sheet_scores.get(all_polys[i]["sheet"], 8.0)
             sj = sheet_scores.get(all_polys[j]["sheet"], 8.0)
